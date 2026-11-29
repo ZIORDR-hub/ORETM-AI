@@ -60,9 +60,101 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      a[href*="netlify"],
+      a[href*="netlify" i],
+      [id*="netlify"],
+      [id*="netlify" i],
+      [class*="netlify"],
+      [class*="netlify" i],
+      iframe[src*="netlify"],
+      iframe[src*="netlify" i],
+      [aria-label*="netlify" i],
+      [title*="netlify" i] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
   </head>
   <body class="bg-[#F7F9FD] dark:bg-[#121318] text-[#1A1C22] dark:text-[#E6E1E5] antialiased selection:bg-[var(--m3-accent-soft)]">
     <div id="root"></div>
+    <script>
+      (function () {
+        var NETLIFY_SELECTOR =
+          'a[href*="netlify"], a[href*="netlify" i], [id*="netlify"], [id*="netlify" i], [class*="netlify"], [class*="netlify" i], iframe[src*="netlify"], iframe[src*="netlify" i], [aria-label*="netlify" i], [title*="netlify" i]';
+
+        function forceHide(el) {
+          if (!el || el === document.documentElement || el === document.body || el.id === 'root') {
+            return;
+          }
+          try {
+            el.style.setProperty('display', 'none', 'important');
+            el.style.setProperty('visibility', 'hidden', 'important');
+            el.style.setProperty('opacity', '0', 'important');
+            el.style.setProperty('width', '0px', 'important');
+            el.style.setProperty('height', '0px', 'important');
+            el.style.setProperty('pointer-events', 'none', 'important');
+            el.setAttribute('aria-hidden', 'true');
+          } catch (e) {}
+        }
+
+        function isInsideRoot(el) {
+          var root = document.getElementById('root');
+          return Boolean(root && (el === root || root.contains(el)));
+        }
+
+        function scanAndHideNetlify(target) {
+          try {
+            var scope = target && target.nodeType === 1 ? target : document;
+            if (scope.matches && scope.matches(NETLIFY_SELECTOR)) {
+              forceHide(scope);
+            }
+            if (scope.querySelectorAll) {
+              var matched = scope.querySelectorAll(NETLIFY_SELECTOR);
+              for (var i = 0; i < matched.length; i++) {
+                forceHide(matched[i]);
+              }
+            }
+            if (target && target.nodeType === 1 && !isInsideRoot(target)) {
+              var text = (target.textContent || '').toLowerCase();
+              if (text.indexOf('powered by netlify') !== -1) {
+                forceHide(target);
+              }
+            }
+          } catch (e) {}
+        }
+
+        scanAndHideNetlify(document.documentElement);
+
+        if (typeof MutationObserver !== 'undefined') {
+          var observer = new MutationObserver(function (mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+              var m = mutations[i];
+              if (m.type === 'attributes' && m.target) {
+                scanAndHideNetlify(m.target);
+              } else if (m.addedNodes && m.addedNodes.length) {
+                for (var j = 0; j < m.addedNodes.length; j++) {
+                  var node = m.addedNodes[j];
+                  if (node && node.nodeType === 1) {
+                    scanAndHideNetlify(node);
+                  }
+                }
+              }
+            }
+          });
+          observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['href', 'src', 'id', 'class', 'style'],
+          });
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

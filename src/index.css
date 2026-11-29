@@ -778,3 +778,26 @@ svg.lucide {
 :root[data-battery-saver='on'] .m3-pretty-card {
   box-shadow: none !important;
 }
+
+/* Force-hide any external Powered by Netlify badge, link, or iframe */
+a[href*="netlify"],
+a[href*="netlify" i],
+[id*="netlify"],
+[id*="netlify" i],
+[class*="netlify"],
+[class*="netlify" i],
+iframe[src*="netlify"],
+iframe[src*="netlify" i],
+[aria-label*="netlify" i],
+[title*="netlify" i] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  max-width: 0 !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
