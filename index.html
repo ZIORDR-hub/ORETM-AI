@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#121318" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ORETM AI" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>ORETM AI</title>
+    <meta name="description" content="Персональный ИИ-ассистент в стиле Material You для Android 15." />
+    <meta property="og:title" content="ORETM AI" />
+    <meta property="og:description" content="Персональный ИИ-ассистент в стиле Material You для Android 15." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Montserrat:wght@500;600;700&family=Nunito:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var activeId = localStorage.getItem('oretm_ai_active_profile_v1') || 'guest';
+          var raw = localStorage.getItem('oretm_ai_settings_v2_' + activeId) || localStorage.getItem('oretm_ai_settings_v1');
+          var parsed = raw ? JSON.parse(raw) : {};
+          var theme = parsed.theme || 'dark';
+          var incognito = Boolean(parsed.incognitoMode);
+          var isDark = incognito || theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (incognito) {
+            document.documentElement.dataset.incognito = 'on';
+          }
+          if (!isDark) {
+            document.documentElement.classList.remove('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#F7F9FD');
+          } else {
+            document.documentElement.classList.add('dark');
+            var metaDark = document.querySelector('meta[name="theme-color"]');
+            if (metaDark) metaDark.setAttribute('content', incognito ? '#141519' : '#121318');
+          }
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (reg) {
+                var swUrl =
+                  (reg.active && reg.active.scriptURL) ||
+                  (reg.installing && reg.installing.scriptURL) ||
+                  (reg.waiting && reg.waiting.scriptURL) ||
+                  '';
+                if (swUrl.indexOf('dev-sw.js') !== -1) {
+                  reg.unregister();
+                }
+              });
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F7F9FD] dark:bg-[#121318] text-[#1A1C22] dark:text-[#E6E1E5] antialiased selection:bg-[var(--m3-accent-soft)]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

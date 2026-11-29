@@ -1,0 +1,48 @@
+<svg width="512" height="512" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6AA8FA"/>
+      <stop offset="100%" stop-color="#5D9DF5"/>
+    </linearGradient>
+    <linearGradient id="blueSide" x1="66" y1="62" x2="112" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5CB3FF"/>
+      <stop offset="45%" stop-color="#1B7BFF"/>
+      <stop offset="100%" stop-color="#0044EA"/>
+    </linearGradient>
+    <linearGradient id="blueFace" x1="158" y1="68" x2="86" y2="178" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E82FF"/>
+      <stop offset="55%" stop-color="#0E64F2"/>
+      <stop offset="100%" stop-color="#0447DB"/>
+    </linearGradient>
+    <linearGradient id="blueTail" x1="92" y1="166" x2="124" y2="202" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0048EC"/>
+      <stop offset="100%" stop-color="#126EFF"/>
+    </linearGradient>
+    <linearGradient id="whiteRim" x1="108" y1="88" x2="172" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#E6F0FF"/>
+      <stop offset="100%" stop-color="#C4DBFE"/>
+    </linearGradient>
+    <linearGradient id="whiteFace" x1="178" y1="90" x2="118" y2="174" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="55%" stop-color="#EDF4FF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#D3E4FF" stop-opacity="0.92"/>
+    </linearGradient>
+    <filter id="drop" x="-18%" y="-18%" width="142%" height="145%">
+      <feDropShadow dx="-4" dy="8" stdDeviation="7" flood-color="#002D9C" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bg)"/>
+
+  <path d="M86 164 L86 184 C86 190 90 194 96 196 L112 203 C117 205 123 203 127 198 L142 180 L110 162 Z" fill="url(#blueTail)"/>
+  <path d="M62 114 C62 96 71 83 84 76 L124 55 C135 49 147 50 156 56 L172 67 L170 144 L108 181 L81 174 C69 169 62 157 62 141 Z" fill="url(#blueSide)"/>
+  <path d="M85 113 C85 98 94 87 107 81 L147 64 C162 58 178 68 178 85 L178 126 C178 140 169 152 156 158 L115 177 C99 184 85 173 85 156 Z" fill="url(#blueFace)"/>
+  <path d="M89 80 L127 59 C136 54 146 54 155 59" stroke="#89CAFF" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+
+  <g filter="url(#drop)">
+    <path d="M104 128 C104 114 112 103 124 98 L161 81 C170 77 180 78 187 83 L194 88 L192 152 L134 182 L117 177 C109 173 104 164 104 153 Z" fill="url(#whiteRim)"/>
+    <path d="M116 130 C116 116 124 106 137 100 L174 84 C188 78 202 87 202 103 L202 136 C202 149 194 160 181 166 L144 183 C129 190 116 180 116 164 Z" fill="url(#whiteFace)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2.2"/>
+    <path d="M126 117 C131 110 138 106 146 102 L175 90 C183 87 190 90 193 96" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

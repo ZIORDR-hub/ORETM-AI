@@ -1,0 +1,780 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --accent-color: #2B59C3;
+    --m3-accent: var(--accent-color);
+    --m3-accent-hover: #2349A6;
+    --m3-accent-container: #D8E2FF;
+    --m3-on-accent: #FFFFFF;
+    --m3-on-accent-container: #0D214D;
+    --m3-accent-ink: #2B59C3;
+    --m3-accent-soft: rgba(43, 89, 195, 0.12);
+    --m3-logo-flower-start: #C9DFFF;
+    --m3-logo-flower-end: #9EC5FF;
+    --m3-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --m3-anim-duration: 240ms;
+    --m3-anim-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --m3-blur-px: 18px;
+    --m3-card-radius: 24px;
+  }
+
+  .dark {
+    --accent-color: #5D9DF5;
+    --m3-accent: var(--accent-color);
+    --m3-accent-hover: #77AEF8;
+    --m3-accent-container: #26447D;
+    --m3-on-accent: #181A1F;
+    --m3-on-accent-container: #E8F0FE;
+    --m3-accent-ink: #8AB4F8;
+    --m3-accent-soft: rgba(93, 157, 245, 0.16);
+    --m3-logo-flower-start: #BBD6FF;
+    --m3-logo-flower-end: #85B6FF;
+  }
+
+  html,
+  body {
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Android 15 Material You smooth curve utility (scales dynamically with 60/90/120/144Hz & effect preset) */
+.m3-transition {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow, backdrop-filter, border-radius;
+  transition-duration: var(--m3-anim-duration, 240ms);
+  transition-timing-function: var(--m3-anim-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* GPU compositor layer hint for silky 120Hz / 144Hz motion */
+.m3-gpu {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+:root[data-refresh-hz='120'] .m3-gpu,
+:root[data-refresh-hz='144'] .m3-gpu {
+  will-change: transform, opacity;
+}
+
+/* Airier Material You card micro-elevation & tactile hover */
+.m3-airy-card {
+  transition:
+    transform var(--m3-anim-duration, 240ms) var(--m3-anim-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--m3-anim-duration, 240ms) var(--m3-anim-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color var(--m3-anim-duration, 240ms) var(--m3-anim-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@media (hover: hover) {
+  .m3-airy-card:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-airy-card:hover {
+    transform: none;
+  }
+}
+
+:root[data-battery-saver='on'] .m3-airy-card:hover {
+  transform: none;
+}
+
+/* Long chat virtualization optimization: skips offscreen layout/paint cleanly */
+.chat-msg-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+
+/* Clean, unobtrusive Material scrollbar */
+.chat-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 128, 148, 0.24);
+  border-radius: 9999px;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 128, 148, 0.4);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Material You Range Slider */
+input[type='range'].m3-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].m3-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--m3-accent);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dark input[type='range'].m3-slider::-webkit-slider-thumb {
+  background: var(--m3-accent);
+  border: 3px solid #1E2028;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+input[type='range'].m3-slider::-webkit-slider-thumb:active {
+  transform: scale(1.12);
+}
+
+input[type='range'].m3-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--m3-accent);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.dark input[type='range'].m3-slider::-moz-range-thumb {
+  background: var(--m3-accent);
+  border: 3px solid #1E2028;
+}
+
+@keyframes m3-pulse-bar {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleY(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.m3-typing-bar {
+  animation: m3-pulse-bar 1.1s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@keyframes oretm-text-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.oretm-shimmer-text {
+  background-image: linear-gradient(
+    110deg,
+    #0e2348 0%,
+    #2557c5 26%,
+    #62a6ff 50%,
+    #2557c5 74%,
+    #0e2348 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: oretm-text-shimmer 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-typing-bar {
+    animation: none;
+    opacity: 0.7;
+  }
+  .oretm-shimmer-text {
+    animation: none;
+    background-position: 50% 50%;
+  }
+  .m3-transition {
+    transition-duration: 1ms;
+  }
+}
+
+/* Google Material Symbols Rounded minimalist linear icon discipline (strict 1.75px stroke) */
+svg.lucide {
+  stroke-width: 1.75 !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: color 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.m3-icon-badge {
+  border-radius: 14px;
+  background-color: var(--m3-accent-soft);
+  color: var(--m3-accent-ink);
+  transition: background-color 250ms cubic-bezier(0.2, 0, 0, 1), color 250ms cubic-bezier(0.2, 0, 0, 1), border-color 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-icon-style='tonal'] .m3-icon-badge {
+  border-radius: 9999px;
+  background-color: var(--m3-accent-container);
+  color: var(--m3-on-accent-container);
+}
+
+:root[data-icon-style='outlined'] .m3-icon-badge {
+  border-radius: 14px;
+  background-color: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--m3-accent-ink) 28%, transparent);
+  color: var(--m3-accent-ink);
+}
+
+/* Automatic OretmLogo container switching (Standard rounded square vs 9-petal Material You Flower) */
+.oretm-auto-flower {
+  display: none;
+}
+
+:root[data-logo-shape='flower'] .oretm-auto-standard {
+  display: none;
+}
+
+:root[data-logo-shape='flower'] .oretm-auto-flower {
+  display: block;
+}
+
+:root[data-logo-shape='flower'] .oretm-emblem-group {
+  transform: translate(128px, 128px) scale(0.82) translate(-128px, -128px);
+}
+
+/* Cultural Adaptive Background Patterns (subtle, high-legibility Material You layers) */
+.cultural-canvas-bg {
+  position: relative;
+}
+
+.cultural-canvas-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-cultural-theme='ru'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' viewBox='0 0 84 84'%3E%3Cpath d='M42 10 C49 20 49 32 42 42 C35 32 35 20 42 10 Z M42 74 C49 64 49 52 42 42 C35 52 35 64 42 74 Z M10 42 C20 35 32 35 42 42 C32 49 20 49 10 42 Z M74 42 C64 35 52 35 42 42 C52 49 64 49 74 42 Z' fill='none' stroke='%2318479E' stroke-width='1.4'/%3E%3Ccircle cx='42' cy='42' r='4.5' fill='none' stroke='%23689CF0' stroke-width='1.4'/%3E%3Cpath d='M0 0 Q14 14 28 0 M56 0 Q70 14 84 0 M0 84 Q14 70 28 84 M56 84 Q70 70 84 84' fill='none' stroke='%2318479E' stroke-width='1.1'/%3E%3C/svg%3E");
+  background-size: 84px 84px;
+}
+
+:root[data-cultural-theme='zh'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M8 8h48v48H8zM18 18h28v28H18zM32 0v18M32 46v18M0 32h18M46 32h18' fill='none' stroke='%23C83E37' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='32' r='4' fill='none' stroke='%23D4A017' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+:root[data-cultural-theme='ja'] .cultural-canvas-bg::before {
+  opacity: 0.095;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M0 40 Q20 28 40 40 T80 40' fill='none' stroke='%23FFB7C5' stroke-width='1.5'/%3E%3Cpath d='M24 20c3-4 8-3 9 2-5 2-9 1-9-2zm34 38c3-4 8-3 9 2-5 2-9 1-9-2z' fill='%23FFB7C5'/%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+:root[data-cultural-theme='tr'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 L60 32 L32 60 L4 32 Z' fill='none' stroke='%230D9488' stroke-width='1.4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%231E3A8A' stroke-width='1.3'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+:root[data-cultural-theme='ar'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpolygon points='36,6 44,28 66,36 44,44 36,66 28,44 6,36 28,28' fill='none' stroke='%23107A57' stroke-width='1.3'/%3E%3Crect x='22' y='22' width='28' height='28' fill='none' stroke='%23D4A853' stroke-width='1.1'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='pt'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='6' fill='none' stroke='%231D63B8' stroke-width='1.2'/%3E%3Cpath d='M32 10 Q42 22 54 32 Q42 42 32 54 Q22 42 10 32 Q22 22 32 10 Z' fill='none' stroke='%231D63B8' stroke-width='1.3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23C75B39'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+:root[data-cultural-theme='kk'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M16 36 C16 20, 28 20, 28 28 C28 33, 22 33, 22 29 M56 36 C56 20, 44 20, 44 28 C44 33, 50 33, 50 29 M36 16 C20 16, 20 28, 28 28 M36 56 C52 56, 52 44, 44 44' fill='none' stroke='%230099BA' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='36' r='5' fill='none' stroke='%23E8B931' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='es'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23F59E0B' stroke-width='1.3'/%3E%3Cpath d='M32 6v10M32 48v10M6 32h10M48 32h10M14 14l7 7M43 43l7 7M50 14l-7 7M21 43l-7 7' stroke='%23C2410C' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+:root[data-cultural-theme='ms'] .cultural-canvas-bg::before {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 12 C52 22 52 34 40 40 C28 34 28 22 40 12 Z M40 68 C52 58 52 46 40 40 C28 46 28 58 40 68 Z M12 40 C22 28 34 28 40 40 C34 52 22 52 12 40 Z M68 40 C58 28 46 28 40 40 C46 52 58 52 68 40 Z' fill='none' stroke='%230F8B6D' stroke-width='1.4'/%3E%3Ccircle cx='40' cy='40' r='5' fill='none' stroke='%23D4A017' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='12' r='3' fill='none' stroke='%23D4A017' stroke-width='1.2'/%3E%3Ccircle cx='68' cy='68' r='3' fill='none' stroke='%23D4A017' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+:root[data-cultural-theme='mn'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M8 20 H28 V8 H14 V14 H22 M44 20 H64 V8 H50 V14 H58 M8 56 H28 V44 H14 V50 H22 M44 56 H64 V44 H50 V50 H58' fill='none' stroke='%232C7BB6' stroke-width='1.4'/%3E%3Cpath d='M28 36 H44 M36 28 V44' stroke='%23B87333' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='uk'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M36 10 L46 20 L36 30 L26 20 Z M36 42 L46 52 L36 62 L26 52 Z M10 36 L20 26 L30 36 L20 46 Z M42 36 L52 26 L62 36 L52 46 Z' fill='none' stroke='%230066CC' stroke-width='1.35'/%3E%3Cpath d='M32 36 L36 32 L40 36 L36 40 Z' fill='%23EAB308'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='en'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M0 36 H72 M36 0 V72' stroke='%231B3B82' stroke-width='1.2'/%3E%3Cpath d='M0 0 L72 72 M72 0 L0 72' stroke='%23C8102E' stroke-width='0.9'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='el'] .cultural-canvas-bg::before {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M4 52 V12 H44 V40 H20 V24 H32 V32 H26' fill='none' stroke='%230D5EAF' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+:root[data-cultural-theme='fr'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76' viewBox='0 0 76 76'%3E%3Cpath d='M38 14 C44 24 44 34 38 40 C32 34 32 24 38 14 Z M24 40 C30 34 36 38 38 44 C30 46 24 44 24 40 Z M52 40 C46 34 40 38 38 44 C46 46 52 44 52 40 Z M38 44 V58' fill='none' stroke='%233B499B' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='2.5' fill='%23A78BFA'/%3E%3C/svg%3E");
+  background-size: 76px 76px;
+}
+
+:root[data-cultural-theme='de'] .cultural-canvas-bg::before {
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Crect x='10' y='10' width='22' height='22' fill='none' stroke='%23334155' stroke-width='1.4'/%3E%3Ccircle cx='50' cy='21' r='11' fill='none' stroke='%23D97706' stroke-width='1.4'/%3E%3Cpolygon points='21,40 33,62 9,62' fill='none' stroke='%23D97706' stroke-width='1.3'/%3E%3Cline x1='40' y1='52' x2='62' y2='52' stroke='%23334155' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='ka'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Ccircle cx='36' cy='36' r='16' fill='none' stroke='%238C1D3A' stroke-width='1.3'/%3E%3Cpath d='M36 14 Q48 24 36 36 Q24 48 36 58 M14 36 Q24 24 36 36 Q48 48 58 36' fill='none' stroke='%23D96B43' stroke-width='1.3'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='az'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M36 14 C48 20 50 38 36 56 C22 44 24 26 32 20 C36 18 40 22 36 28' fill='none' stroke='%230097A7' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='38' r='4' fill='none' stroke='%23E11D48' stroke-width='1.3'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='be'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68'%3E%3Cpolygon points='34,8 46,20 34,32 22,20' fill='none' stroke='%232563EB' stroke-width='1.35'/%3E%3Cpolygon points='34,36 46,48 34,60 22,48' fill='none' stroke='%232563EB' stroke-width='1.35'/%3E%3Cpath d='M12 34 L22 24 M56 34 L46 24 M12 34 L22 44 M56 34 L46 44' stroke='%23DC2626' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 68px 68px;
+}
+
+:root[data-cultural-theme='bg'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Ccircle cx='36' cy='36' r='10' fill='none' stroke='%23D81B60' stroke-width='1.4'/%3E%3Cpath d='M36 16 C42 22 42 30 36 36 C30 30 30 22 36 16 M36 56 C42 50 42 42 36 36 C30 42 30 50 36 56 M16 36 C22 30 30 30 36 36 C30 42 22 42 16 36 M56 36 C50 30 42 30 36 36 C42 42 50 42 56 36' fill='none' stroke='%23059669' stroke-width='1.25'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='bs'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68'%3E%3Cpolygon points='34,8 40,26 58,26 43,38 49,56 34,45 19,56 25,38 10,26 28,26' fill='none' stroke='%231E40AF' stroke-width='1.35'/%3E%3Ccircle cx='34' cy='34' r='4' fill='%23EAB308'/%3E%3C/svg%3E");
+  background-size: 68px 68px;
+}
+
+:root[data-cultural-theme='it'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76' viewBox='0 0 76 76'%3E%3Cpath d='M16 58 Q38 18 60 18' fill='none' stroke='%234D7C0F' stroke-width='1.4'/%3E%3Cellipse cx='30' cy='34' rx='6' ry='3' transform='rotate(-35 30 34)' fill='none' stroke='%234D7C0F' stroke-width='1.3'/%3E%3Cellipse cx='46' cy='28' rx='6' ry='3' transform='rotate(20 46 28)' fill='none' stroke='%23C2410C' stroke-width='1.3'/%3E%3C/svg%3E");
+  background-size: 76px 76px;
+}
+
+:root[data-cultural-theme='ky'] .cultural-canvas-bg::before {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Ccircle cx='36' cy='36' r='16' fill='none' stroke='%230284C7' stroke-width='1.4'/%3E%3Cpath d='M24 24 Q36 36 48 48 M48 24 Q36 36 24 48' stroke='%23EAB308' stroke-width='1.35'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='nl'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68'%3E%3Cpath d='M0 24 Q17 16 34 24 T68 24 M0 46 Q17 38 34 46 T68 46' fill='none' stroke='%231D4ED8' stroke-width='1.35'/%3E%3Cpath d='M34 12 C39 18 39 24 34 28 C29 24 29 18 34 12 Z' fill='none' stroke='%23EA580C' stroke-width='1.35'/%3E%3C/svg%3E");
+  background-size: 68px 68px;
+}
+
+:root[data-cultural-theme='ne'] .cultural-canvas-bg::before {
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpolyline points='6,56 26,24 44,50 58,28 74,56' fill='none' stroke='%231E3A8A' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='40' cy='16' r='5' fill='none' stroke='%23DC143C' stroke-width='1.35'/%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+:root[data-cultural-theme='hi'] .cultural-canvas-bg::before {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Ccircle cx='36' cy='36' r='18' fill='none' stroke='%23EA580C' stroke-width='1.3'/%3E%3Cpolygon points='36,14 42,30 58,36 42,42 36,58 30,42 14,36 30,30' fill='none' stroke='%230D9488' stroke-width='1.3'/%3E%3Ccircle cx='36' cy='36' r='4' fill='%23F59E0B'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+:root[data-cultural-theme='kebab-tea'] .cultural-canvas-bg::before {
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76' viewBox='0 0 76 76'%3E%3Cpath d='M26 24 H50 L46 52 H30 Z' fill='none' stroke='%23C2591C' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M23 56 H53' stroke='%23D97706' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M32 14 Q36 9 33 5 M43 14 Q47 9 44 5' fill='none' stroke='%23F59E0B' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='20' r='3' fill='none' stroke='%23D97706' stroke-width='1.2'/%3E%3Ccircle cx='62' cy='58' r='3.5' fill='none' stroke='%23C2591C' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 76px 76px;
+}
+
+.dark[data-cultural-theme] .cultural-canvas-bg::before {
+  opacity: 0.065;
+}
+
+/* Paper Grain / Tactile Micro-Noise Overlay */
+.paper-grain-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0;
+  transition: opacity var(--m3-anim-duration, 240ms) var(--m3-anim-ease, ease);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+}
+
+:root[data-paper-grain='on'] .paper-grain-overlay {
+  opacity: 0.042;
+}
+
+.dark[data-paper-grain='on'] .paper-grain-overlay {
+  opacity: 0.036;
+}
+
+/* Frosted Glass & Dynamic Blur Slider (--m3-blur-px: 0px..30px)
+   GPU layer isolation prevents backdrop-filter flicker during scroll */
+.m3-glass-bar,
+.m3-glass-surface {
+  transform: translate3d(0, 0, 0);
+  isolation: isolate;
+}
+
+:root[data-glass-blur='on'] .m3-glass-surface {
+  backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(175%) !important;
+  background-color: rgba(255, 255, 255, 0.80) !important;
+  border-color: rgba(255, 255, 255, 0.62) !important;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+}
+
+.dark[data-glass-blur='on'] .m3-glass-surface {
+  background-color: rgba(24, 27, 36, 0.80) !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+:root[data-glass-blur='on'] .m3-glass-bar {
+  backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(175%) !important;
+  background-color: rgba(247, 249, 253, 0.76) !important;
+}
+
+.dark[data-glass-blur='on'] .m3-glass-bar {
+  background-color: rgba(18, 19, 24, 0.78) !important;
+}
+
+:root[data-glass-blur='off'] .m3-glass-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ================================================================
+   4 OS DESIGN SYSTEMS (Material You / iOS Liquid Glass / HyperOS / HarmonyOS)
+   ================================================================ */
+
+/* 1. Material You (Android 15): matte pastel cards, 24px radius, clean flat contours */
+:root[data-design-system='material-you'] .m3-shell-card {
+  border-radius: 24px;
+  box-shadow: none;
+}
+
+/* 2. iOS 18 / 26 (Apple Liquid Glass): translucent frosted glass on bars/surfaces + crisp luminous rim on scrolling cards */
+:root[data-design-system='ios-liquid-glass'] .m3-shell-card {
+  border-radius: 22px;
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.075),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05) !important;
+}
+
+.dark[data-design-system='ios-liquid-glass'] .m3-shell-card {
+  background-color: rgba(28, 31, 42, 0.88);
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+:root[data-design-system='ios-liquid-glass'] .m3-glass-surface,
+:root[data-design-system='ios-liquid-glass'] .m3-glass-bar {
+  border-radius: 22px;
+  backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(185%) !important;
+}
+
+:root[data-design-system='ios-liquid-glass'] .m3-glass-bar {
+  border-radius: 0 !important;
+}
+
+:root[data-design-system='ios-liquid-glass'][data-glass-blur='off'] .m3-glass-surface,
+:root[data-design-system='ios-liquid-glass'][data-glass-blur='off'] .m3-glass-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 3. Xiaomi HyperOS 3 / 4: 28px squircles, dynamic gradient halos around active buttons, airy typography */
+:root[data-design-system='hyperos'] body {
+  letter-spacing: 0.008em;
+}
+
+:root[data-design-system='hyperos'] .m3-shell-card {
+  border-radius: 28px;
+}
+
+:root[data-design-system='hyperos'] .m3-accent-btn {
+  box-shadow:
+    0 6px 20px -4px color-mix(in srgb, var(--m3-accent) 48%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--m3-accent) 26%, transparent) !important;
+}
+
+/* 4. Huawei HarmonyOS: spatial minimalism, 18px clean high-contrast cards, accent rings */
+:root[data-design-system='harmonyos'] .m3-shell-card {
+  border-radius: 18px;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+}
+
+.dark[data-design-system='harmonyos'] .m3-shell-card {
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+
+:root[data-design-system='harmonyos'] .m3-accent-btn {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-accent) 30%, transparent) !important;
+}
+
+/* ================================================================
+   GLOW / GLARE DIFFUSION ENGINE
+   ================================================================ */
+:root[data-glow-effect='on'] .m3-glow-surface {
+  box-shadow:
+    0 10px 32px -6px color-mix(in srgb, var(--m3-accent) 24%, rgba(15, 23, 42, 0.08)),
+    0 0 18px -6px color-mix(in srgb, var(--m3-accent) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.dark[data-glow-effect='on'] .m3-glow-surface {
+  box-shadow:
+    0 12px 36px -6px rgba(0, 0, 0, 0.55),
+    0 0 24px -6px color-mix(in srgb, var(--m3-accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+:root[data-glow-effect='on'] .m3-glow-surface:focus-within {
+  box-shadow:
+    0 12px 38px -4px color-mix(in srgb, var(--m3-accent) 36%, rgba(15, 23, 42, 0.12)),
+    0 0 26px -4px color-mix(in srgb, var(--m3-accent) 34%, transparent) !important;
+}
+
+/* Pretty Effects Mode (Ambient background gradient aura & card elevation) */
+.cultural-canvas-bg::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity var(--m3-anim-duration, 250ms) var(--m3-anim-ease, ease);
+  background:
+    radial-gradient(620px circle at 12% 10%, var(--m3-accent-soft), transparent 62%),
+    radial-gradient(540px circle at 88% 82%, color-mix(in srgb, var(--m3-accent) 11%, transparent), transparent 60%);
+}
+
+:root[data-pretty-effects='on'] .cultural-canvas-bg::after {
+  opacity: 1;
+}
+
+:root[data-pretty-effects='on'] .m3-pretty-card {
+  box-shadow:
+    0 10px 30px -8px color-mix(in srgb, var(--m3-accent) 18%, rgba(15, 23, 42, 0.08)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.dark[data-pretty-effects='on'] .m3-pretty-card {
+  box-shadow:
+    0 14px 34px -10px rgba(0, 0, 0, 0.55),
+    0 0 0 1px color-mix(in srgb, var(--m3-accent) 16%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+/* ================================================================
+   CHAT BUBBLE STYLE VARIANTS
+   ================================================================ */
+.m3-user-bubble {
+  border-radius: 24px 24px 6px 24px;
+}
+
+:root[dir='rtl'] .m3-user-bubble {
+  border-radius: 24px 24px 24px 6px;
+}
+
+/* Messenger with tail (iMessage / Telegram style) */
+:root[data-bubble-style='messenger'] .m3-user-bubble {
+  border-radius: 20px 20px 4px 20px;
+}
+
+:root[dir='rtl'][data-bubble-style='messenger'] .m3-user-bubble {
+  border-radius: 20px 20px 20px 4px;
+}
+
+:root[data-bubble-style='messenger'] .m3-ai-surface {
+  border-radius: 20px 20px 20px 4px !important;
+}
+
+:root[dir='rtl'][data-bubble-style='messenger'] .m3-ai-surface {
+  border-radius: 20px 20px 4px 20px !important;
+}
+
+/* Minimalist clean hairline cards */
+:root[data-bubble-style='minimal'] .m3-user-bubble {
+  border-radius: 16px;
+  box-shadow: none !important;
+}
+
+:root[data-bubble-style='minimal'] .m3-ai-surface {
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+/* Volumetric Glass */
+:root[data-bubble-style='glass'] .m3-user-bubble {
+  border-radius: 24px 24px 8px 24px;
+  backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(170%);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--m3-accent) 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+:root[data-bubble-style='glass'] .m3-ai-surface {
+  backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--m3-blur-px, 18px)) saturate(170%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+:root[data-bubble-style='soft'] .m3-user-bubble {
+  border-radius: 28px;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--m3-accent) 16%, transparent);
+}
+
+:root[data-bubble-style='soft'] .m3-ai-surface {
+  border-radius: 28px !important;
+}
+
+:root[data-bubble-style='sharp'] .m3-user-bubble {
+  border-radius: 12px 12px 3px 12px;
+}
+
+:root[data-bubble-style='sharp'] .m3-ai-surface {
+  border-radius: 12px !important;
+}
+
+:root[data-bubble-style='classic'] .m3-user-bubble {
+  border-radius: 18px 18px 4px 18px;
+}
+
+/* ================================================================
+   INCOGNITO GRAPHITE PRIVATE THEME OVERRIDE
+   ================================================================ */
+:root[data-incognito='on'],
+:root[data-incognito='on'] body,
+:root[data-incognito='on'] .cultural-canvas-bg {
+  background-color: #141519 !important;
+  color: #ECEEF2;
+}
+
+:root[data-incognito='on'] .cultural-canvas-bg::after {
+  background:
+    radial-gradient(620px circle at 15% 10%, rgba(160, 168, 182, 0.08), transparent 64%),
+    radial-gradient(540px circle at 88% 82%, rgba(120, 128, 144, 0.07), transparent 62%);
+}
+
+:root[data-incognito='on'] .m3-glass-bar {
+  background-color: rgba(20, 21, 25, 0.9) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+:root[data-incognito='on'] .m3-shell-card,
+:root[data-incognito='on'] .m3-ai-surface {
+  background-color: #1C1E24 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #ECEEF2;
+}
+
+:root[data-incognito='on'] aside.m3-glass-surface {
+  background-color: #17191E !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Battery & Data Saver 60Hz Performance Mode */
+:root[data-battery-saver='on'] .m3-glass-bar,
+:root[data-battery-saver='on'] .m3-glass-surface,
+:root[data-battery-saver='on'] .m3-user-bubble,
+:root[data-battery-saver='on'] .m3-ai-surface {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root[data-battery-saver='on'] .cultural-canvas-bg::after,
+:root[data-battery-saver='on'] .paper-grain-overlay {
+  display: none !important;
+}
+
+:root[data-battery-saver='on'] .m3-glow-surface,
+:root[data-battery-saver='on'] .m3-pretty-card {
+  box-shadow: none !important;
+}
