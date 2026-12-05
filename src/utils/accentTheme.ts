@@ -1006,7 +1006,7 @@ export function getActiveCulturalTheme(
 
 export const KEBAB_TEA_THEME = {
   id: 'kebab-tea' as const,
-  title: 'Кебаб с Чаем 🥙☕',
+  title: 'Кебаб с Чаем',
   subtitle: 'Эксклюзивная пряная янтарно-чайная тема',
   badgeText: 'Кебаб с Чаем',
   secondaryHex: '#D97706',
@@ -1035,13 +1035,44 @@ export const KEBAB_TEA_THEME = {
   },
 };
 
+export const NEW_YEAR_THEME = {
+  id: 'new-year' as const,
+  title: 'Новогодняя тема',
+  subtitle: 'Зимний хвойно-сапфировый глянец, мягкий снег и тёплые золотые гирлянды',
+  badgeText: 'Новый Год',
+  secondaryHex: '#E11D48',
+  swatchHex: '#0F766E',
+  light: {
+    accent: '#0F766E',
+    accentHover: '#115E59',
+    accentContainer: '#CCFBF1',
+    onAccent: '#FFFFFF',
+    onAccentContainer: '#042F2E',
+    accentInk: '#0D9488',
+    accentSoft: 'rgba(15, 118, 110, 0.14)',
+    flowerStart: '#F59E0B',
+    flowerEnd: '#0F766E',
+  },
+  dark: {
+    accent: '#34D399',
+    accentHover: '#6EE7B7',
+    accentContainer: '#0B3B36',
+    onAccent: '#04231F',
+    onAccentContainer: '#D1FAE5',
+    accentInk: '#5EEAD4',
+    accentSoft: 'rgba(52, 211, 153, 0.18)',
+    flowerStart: '#FBBF24',
+    flowerEnd: '#10B981',
+  },
+};
+
 export function applyAccentCssVariables(
   paletteId: AccentPalette,
   isDark: boolean,
   responseLanguage?: import('../types/chat').ResponseLanguage,
   autoCountryStyle?: boolean,
   incognitoMode?: boolean,
-  specialChatTheme?: 'kebab-tea' | null
+  specialChatTheme?: 'kebab-tea' | 'new-year' | null
 ) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -1060,6 +1091,24 @@ export function applyAccentCssVariables(
     root.style.setProperty('--m3-cultural-secondary', '#7D8594');
     root.dataset.accentPalette = 'graphite';
     delete root.dataset.culturalTheme;
+    return;
+  }
+
+  if (specialChatTheme === 'new-year') {
+    const tokens = isDark ? NEW_YEAR_THEME.dark : NEW_YEAR_THEME.light;
+    root.style.setProperty('--accent-color', tokens.accent);
+    root.style.setProperty('--m3-accent', tokens.accent);
+    root.style.setProperty('--m3-accent-hover', tokens.accentHover);
+    root.style.setProperty('--m3-accent-container', tokens.accentContainer);
+    root.style.setProperty('--m3-on-accent', tokens.onAccent);
+    root.style.setProperty('--m3-on-accent-container', tokens.onAccentContainer);
+    root.style.setProperty('--m3-accent-ink', tokens.accentInk);
+    root.style.setProperty('--m3-accent-soft', tokens.accentSoft);
+    root.style.setProperty('--m3-logo-flower-start', tokens.flowerStart);
+    root.style.setProperty('--m3-logo-flower-end', tokens.flowerEnd);
+    root.style.setProperty('--m3-cultural-secondary', NEW_YEAR_THEME.secondaryHex);
+    root.dataset.accentPalette = 'emerald';
+    root.dataset.culturalTheme = 'new-year';
     return;
   }
 

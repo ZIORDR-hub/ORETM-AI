@@ -1,17 +1,71 @@
 import { useEffect } from 'react';
-import { Check, Coins, Crown, Sparkles, X } from 'lucide-react';
+import { Check, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   formatConvertedEurPrice,
   getPlanMeta,
   getRegionCurrencyMeta,
+  type OretmikPackMeta,
   type SubscriptionTierId,
   type TokenPackMeta,
 } from '../utils/tokenEconomy';
+import type { JarTierId } from '../types/chat';
+import type { ChestTierId } from '../utils/winterEventPass';
+import {
+  ChestBrandIcon,
+  CloverLuckIcon,
+  GlassJarBrandIcon,
+  OretmikBrandIcon,
+  StoreBrandIcon,
+  TokenBrandIcon,
+  TokenPackBrandIcon,
+  VipBrandIcon,
+} from './BrandIcons';
 
 export type CheckoutSelection =
   | { kind: 'plan'; tierId: SubscriptionTierId }
-  | { kind: 'pack'; pack: TokenPackMeta };
+  | { kind: 'pack'; pack: TokenPackMeta }
+  | { kind: 'oretmik-pack'; pack: OretmikPackMeta }
+  | {
+      kind: 'bundle';
+      title: string;
+      subtitle: string;
+      baseEur: number;
+      oldEur?: number;
+      features: string[];
+    }
+  | {
+      kind: 'chest';
+      name: string;
+      tier: ChestTierId;
+      quantity?: number;
+      baseEur: number;
+      features: string[];
+    }
+  | {
+      kind: 'jar';
+      jarTier: JarTierId;
+      name: string;
+      quantity?: number;
+      baseEur: number;
+      features: string[];
+    }
+  | {
+      kind: 'luck-booster';
+      boosterId: string;
+      name: string;
+      luckGain: number;
+      baseEur: number;
+      features: string[];
+    }
+  | {
+      kind: 'cosmetic';
+      title: string;
+      subtitle: string;
+      baseEur: number;
+      oldEur?: number;
+      features: string[];
+    };
 
 interface PremiumSheetProps {
   isOpen: boolean;
@@ -42,25 +96,66 @@ export function PremiumSheet({
   const region = getRegionCurrencyMeta(regionId);
 
   const isPack = selection?.kind === 'pack';
+  const isOretmikPack = selection?.kind === 'oretmik-pack';
+  const isBundle = selection?.kind === 'bundle';
+  const isChest = selection?.kind === 'chest';
+  const isJar = selection?.kind === 'jar';
+  const isLuckBooster = selection?.kind === 'luck-booster';
+  const isCosmetic = selection?.kind === 'cosmetic';
+
   const selectedPlan =
     selection?.kind === 'plan'
       ? getPlanMeta(selection.tierId)
       : getPlanMeta('premium');
 
-  const title = isPack
-    ? `Набор ${selection.pack.tokens} жетонов`
+  const chestQty = isChest && selection.quantity && selection.quantity > 1 ? selection.quantity : 1;
+  const jarQty = isJar && selection.quantity && selection.quantity > 1 ? selection.quantity : 1;
+
+  const title = isOretmikPack
+    ? selection.pack.title
+    : isPack
+    ? `${selection.pack.title} (${selection.pack.tokens} ж.)`
+    : isBundle || isCosmetic || isLuckBooster
+    ? 'title' in selection
+      ? selection.title
+      : selection.name
+    : isChest
+    ? chestQty > 1
+      ? `${selection.name} x${chestQty}`
+      : selection.name
+    : isJar
+    ? jarQty > 1
+      ? `${selection.name} x${jarQty}`
+      : selection.name
     : selectedPlan.name;
 
-  const priceText = isPack
+  const priceText = isOretmikPack
     ? formatConvertedEurPrice(selection.pack.baseEur, region)
+    : isPack
+    ? formatConvertedEurPrice(selection.pack.baseEur, region)
+    : isBundle || isChest || isJar || isLuckBooster || isCosmetic
+    ? formatConvertedEurPrice(selection.baseEur, region)
     : `${formatConvertedEurPrice(selectedPlan.baseEurMonthly, region)} / мес`;
 
-  const highlights = isPack
+  const oldPriceText =
+    (isBundle || isCosmetic) && selection.oldEur
+      ? formatConvertedEurPrice(selection.oldEur, region)
+      : null;
+
+  const highlights = isOretmikPack
+    ? [
+        `+${selection.pack.oretmiki} Оретмиков для ИИ-генераций фото, GIF, музыки, ИИ-камеры и видео`,
+        `Этот набор также можно обменять за ${selection.pack.tokenExchangePrice} Жетонов прямо сейчас!`,
+        'Автоматический возврат Оретмиков при ошибке или перегрузке API',
+      ]
+    : isPack
     ? [
         `Мгновенное пополнение баланса на ${selection.pack.tokens} жетонов`,
-        'Жетоны не сгорают и работают для фото, GIF, видео, Code Studio и улучшения фото',
-        'Автоматический возврат жетонов при перегрузке или сбое сервера',
+        'Жетоны работают для сундуков, стеклянных банок, кастомизации и обмена на Оретмики',
+        'Автоматический возврат при перегрузке или сбое сервера',
       ]
+    : isBundle || isChest || isJar || isLuckBooster || isCosmetic
+    ? selection.features
     : selectedPlan.features;
 
   return (
@@ -93,11 +188,26 @@ export function PremiumSheet({
 
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-10 h-10 m3-icon-badge flex items-center justify-center shrink-0">
-                  {isPack ? (
-                    <Coins className="w-5 h-5" />
+                <span className="w-11 h-11 m3-icon-badge flex items-center justify-center shrink-0">
+                  {isOretmikPack ? (
+                    <OretmikBrandIcon className="w-7 h-7" />
+                  ) : isPack ? (
+                    <TokenPackBrandIcon
+                      iconPath={selection.pack.iconPath}
+                      className="w-8 h-8"
+                    />
+                  ) : isChest ? (
+                    <ChestBrandIcon tier={selection.tier} className="w-8 h-8" />
+                  ) : isJar ? (
+                    <GlassJarBrandIcon tier={selection.jarTier} className="w-8 h-8" />
+                  ) : isLuckBooster ? (
+                    <CloverLuckIcon className="w-6 h-6 text-emerald-500" />
+                  ) : isBundle ? (
+                    <TokenBrandIcon className="w-7 h-7" />
+                  ) : isCosmetic ? (
+                    <StoreBrandIcon className="w-6 h-6" />
                   ) : (
-                    <Crown className="w-5 h-5" />
+                    <VipBrandIcon className="w-6 h-6" />
                   )}
                 </span>
                 <div className="min-w-0">
@@ -107,8 +217,13 @@ export function PremiumSheet({
                   >
                     {title}
                   </h2>
-                  <p className="text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5] tabular-nums">
-                    {priceText} · {region.flag} {region.currencyCode}
+                  <p className="text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5] tabular-nums flex items-center gap-1.5">
+                    {oldPriceText && (
+                      <span className="line-through opacity-60">{oldPriceText}</span>
+                    )}
+                    <span>
+                      {priceText} · {region.countryRu} ({region.currencyCode})
+                    </span>
                   </p>
                 </div>
               </div>
@@ -123,7 +238,7 @@ export function PremiumSheet({
               </button>
             </div>
 
-            {/* Required Payment Unavailable Notice */}
+            {/* Payment Unavailable Notice */}
             <div
               style={{
                 backgroundColor: 'var(--m3-accent-container)',
@@ -132,8 +247,8 @@ export function PremiumSheet({
               className="rounded-[22px] border border-[var(--m3-accent)]/25 px-4 py-4 mb-5 flex items-start gap-3"
             >
               <Sparkles className="w-5 h-5 shrink-0 mt-0.5" />
-              <p className="font-display text-[15.5px] font-semibold leading-snug text-balance">
-                Оплата реальными деньгами пока что не работает и скоро станет доступна!
+              <p className="font-display text-[15px] font-semibold leading-snug text-balance">
+                Оплата реальными деньгами пока что не работает и скоро станет доступна! Сундуки и кастомизацию можно открывать за Жетоны прямо сейчас.
               </p>
             </div>
 
@@ -157,11 +272,29 @@ export function PremiumSheet({
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenStoreView(isPack ? 'plans' : 'store');
+                    onOpenStoreView(
+                      isPack ||
+                        isOretmikPack ||
+                        isBundle ||
+                        isChest ||
+                        isJar ||
+                        isLuckBooster ||
+                        isCosmetic
+                        ? 'plans'
+                        : 'store'
+                    );
                   }}
                   className="flex-1 min-h-[46px] px-4 rounded-full bg-[#EEF2FA] dark:bg-[#252836] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] active:scale-[0.98] transition-all"
                 >
-                  {isPack ? 'Смотреть тарифы' : 'Магазин жетонов'}
+                  {isPack ||
+                  isOretmikPack ||
+                  isBundle ||
+                  isChest ||
+                  isJar ||
+                  isLuckBooster ||
+                  isCosmetic
+                    ? 'Смотреть Планы'
+                    : 'Открыть Магазин'}
                 </button>
               )}
               <button

@@ -20,6 +20,8 @@ import {
 import { useI18n } from '../i18n';
 import { getFeatureI18n } from '../i18n/featureTranslations';
 import type { FontSizeOption, GroundingSource } from '../types/chat';
+import { ORETMIK_COSTS } from '../utils/tokenEconomy';
+import { OretmikBrandIcon } from './BrandIcons';
 import { LensIcon } from './LensIcon';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
@@ -38,6 +40,8 @@ interface AiCameraOverlayProps {
     signal: AbortSignal;
   }) => Promise<{ text: string; sources?: GroundingSource[] }>;
   onContinueInChat: () => void;
+  oretmikBalance?: number;
+  onOpenStoreOretmiki?: () => void;
 }
 
 function getCameraSourceDomain(uri: string): string {
@@ -87,6 +91,8 @@ export function AiCameraOverlay({
   onClose,
   onAnalyzeCapture,
   onContinueInChat,
+  oretmikBalance = 0,
+  onOpenStoreOretmiki,
 }: AiCameraOverlayProps) {
   const { language, t } = useI18n();
   const f = getFeatureI18n(language);
@@ -454,6 +460,15 @@ export function AiCameraOverlay({
                     {f.aiCameraTitle}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenStoreOretmiki?.()}
+                  title="Баланс Оретмиков"
+                  className="ml-1 px-2 py-0.5 rounded-full bg-white/12 hover:bg-white/20 text-[11px] font-mono font-bold text-sky-200 inline-flex items-center gap-1 tabular-nums"
+                >
+                  <OretmikBrandIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{oretmikBalance} · {ORETMIK_COSTS.aiCamera} Ор.</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-2">

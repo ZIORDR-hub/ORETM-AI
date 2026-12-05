@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
-  Coins,
   Crop,
   Download,
   Film,
@@ -18,7 +17,8 @@ import {
   Upload,
 } from 'lucide-react';
 import type { ChatSession, MediaAttachment } from '../types/chat';
-import { TOKEN_COSTS } from '../utils/tokenEconomy';
+import { ORETMIK_COSTS } from '../utils/tokenEconomy';
+import { OretmikBrandIcon } from './BrandIcons';
 
 interface PhotoFilters {
   brightness: number; // 50..200
@@ -52,7 +52,7 @@ interface MediaStudioViewProps {
   onAttachEditedPhotoToChat: (attachment: MediaAttachment) => void;
   onAskAiAboutMedia: (prompt: string, attachments?: MediaAttachment[]) => Promise<string>;
   onAskAiPhotoEnhance?: (prompt: string, attachments?: MediaAttachment[]) => Promise<string>;
-  tokenBalance?: number;
+  oretmikBalance?: number;
   onOpenStore?: () => void;
 }
 
@@ -70,7 +70,7 @@ export function MediaStudioView({
   onAttachEditedPhotoToChat,
   onAskAiAboutMedia,
   onAskAiPhotoEnhance,
-  tokenBalance = 0,
+  oretmikBalance = 0,
   onOpenStore,
 }: MediaStudioViewProps) {
   const [mediaKind, setMediaKind] = useState<'photo' | 'video'>('photo');
@@ -362,7 +362,7 @@ export function MediaStudioView({
       const msg =
         err instanceof Error && err.message.trim()
           ? err.message
-          : 'Не удалось выполнить ИИ-улучшение. 1 жетон возвращён на баланс.';
+          : 'Не удалось выполнить ИИ-улучшение. 1 Оретмик возвращён на баланс.';
       setAiEnhanceSummary(msg);
     } finally {
       setIsAiEnhancing(false);
@@ -561,10 +561,10 @@ export function MediaStudioView({
               type="button"
               onClick={onOpenStore}
               className="min-h-[42px] px-3.5 rounded-full bg-white dark:bg-[#1E2028] border border-black/[0.07] dark:border-white/[0.08] text-xs font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1.5 active:scale-[0.96] m3-transition tabular-nums"
-              title="Открыть Магазин жетонов"
+              title="Открыть магазин Оретмиков"
             >
-              <Coins className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent)' }} />
-              <span>{tokenBalance}</span>
+              <OretmikBrandIcon className="w-4 h-4" />
+              <span>{oretmikBalance}</span>
             </button>
           )}
           <input
@@ -797,7 +797,7 @@ export function MediaStudioView({
                     <span>
                       {isAiEnhancing
                         ? 'Улучшаем...'
-                        : `Улучшение фото (${TOKEN_COSTS.photoEnhance} жетон)`}
+                        : `Улучшение фото (${ORETMIK_COSTS.photoEnhance} Оретм.)`}
                     </span>
                   </button>
 

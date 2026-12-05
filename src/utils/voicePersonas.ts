@@ -6,7 +6,7 @@ import type {
 
 export interface VoicePersonaMeta {
   id: VoicePersonaId;
-  badgeEmoji: string;
+  iconKey: string;
   gradient: string;
   defaultRate: number;
   defaultPitch: number;
@@ -22,7 +22,7 @@ export interface VoicePersonaMeta {
 export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   {
     id: 'classic-woman',
-    badgeEmoji: '👩',
+    iconKey: 'user',
     gradient: 'linear-gradient(135deg, #60A5FA 0%, #818CF8 100%)',
     defaultRate: 1.0,
     defaultPitch: 1.15,
@@ -37,7 +37,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'man',
-    badgeEmoji: '👨',
+    iconKey: 'user',
     gradient: 'linear-gradient(135deg, #2563EB 0%, #1E40AF 100%)',
     defaultRate: 0.95,
     defaultPitch: 0.72,
@@ -52,7 +52,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'spongebob',
-    badgeEmoji: '🧽',
+    iconKey: 'smile',
     gradient: 'linear-gradient(135deg, #FACC15 0%, #38BDF8 100%)',
     defaultRate: 1.28,
     defaultPitch: 1.75,
@@ -67,7 +67,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'patrick',
-    badgeEmoji: '⭐',
+    iconKey: 'star',
     gradient: 'linear-gradient(135deg, #F472B6 0%, #A855F7 100%)',
     defaultRate: 0.78,
     defaultPitch: 0.55,
@@ -82,7 +82,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'robot',
-    badgeEmoji: '🤖',
+    iconKey: 'bot',
     gradient: 'linear-gradient(135deg, #64748B 0%, #0EA5E9 100%)',
     defaultRate: 0.92,
     defaultPitch: 0.85,
@@ -98,7 +98,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'child',
-    badgeEmoji: '🧒',
+    iconKey: 'sparkle',
     gradient: 'linear-gradient(135deg, #FBBF24 0%, #FB7185 100%)',
     defaultRate: 1.1,
     defaultPitch: 1.6,
@@ -113,7 +113,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'president',
-    badgeEmoji: '🏛️',
+    iconKey: 'landmark',
     gradient: 'linear-gradient(135deg, #1E3A8A 0%, #D97706 100%)',
     defaultRate: 0.88,
     defaultPitch: 0.68,
@@ -128,7 +128,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'british',
-    badgeEmoji: '🎩',
+    iconKey: 'coffee',
     gradient: 'linear-gradient(135deg, #0F766E 0%, #3B82F6 100%)',
     defaultRate: 0.96,
     defaultPitch: 0.95,
@@ -144,7 +144,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'news-anchor',
-    badgeEmoji: '🎙️',
+    iconKey: 'mic',
     gradient: 'linear-gradient(135deg, #EF4444 0%, #2563EB 100%)',
     defaultRate: 1.14,
     defaultPitch: 0.96,
@@ -159,7 +159,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'whisper',
-    badgeEmoji: '🌙',
+    iconKey: 'crescent',
     gradient: 'linear-gradient(135deg, #312E81 0%, #6D28D9 100%)',
     defaultRate: 0.82,
     defaultPitch: 0.9,
@@ -174,7 +174,7 @@ export const VOICE_PERSONAS: VoicePersonaMeta[] = [
   },
   {
     id: 'cyber-ai',
-    badgeEmoji: '💠',
+    iconKey: 'cyber',
     gradient: 'linear-gradient(135deg, #06B6D4 0%, #6366F1 100%)',
     defaultRate: 1.06,
     defaultPitch: 1.18,

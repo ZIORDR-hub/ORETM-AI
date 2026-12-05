@@ -2,8 +2,8 @@ export type ModelTier = 'gemini-3.5-flash-lite' | 'gemini-3.5-flash' | 'gemini-3
 export type ApiProvider = 'gemini' | 'openrouter';
 
 export type OpenRouterModelId =
+  | 'openrouter/auto'
   | 'openrouter/free'
-  | 'google/gemini-2.0-flash-exp:free'
   | 'meta-llama/llama-3.3-70b-instruct:free'
   | 'deepseek/deepseek-r1:free'
   | string;
@@ -82,11 +82,29 @@ export type DesignSystemOption =
   | 'ios-liquid-glass'
   | 'hyperos'
   | 'harmonyos';
+export type ShellStyleOption = 'material-you' | 'liquid-glass';
+export type BubbleRadiusOption = 'sharp' | 'standard' | 'smooth';
+export type UiDensityOption = 'compact' | 'normal' | 'spacious';
+export type AiDepthOption = 'fast' | 'balanced' | 'deep';
+export type OretmPersonaId = 'classic' | 'mentor' | 'techno-genius' | 'philosopher';
+export type SocialCreditSoundId = 'up' | 'high' | 'down' | 'custom';
+export type AnimatedBgId =
+  | 'aurora-live'
+  | 'oneshot-rain'
+  | 'space-particles'
+  | 'hyperos-liquid'
+  | 'freiberg-snow'
+  | 'cyber-grid-live'
+  | 'new-year-snow';
+export type AnimatedBgScope = 'off' | 'profile' | 'chat' | 'system';
 export type BubbleStyleOption =
   | 'material-you'
   | 'messenger'
   | 'minimal'
   | 'glass'
+  | 'neon'
+  | 'cyberpunk'
+  | 'gradient'
   | 'soft'
   | 'sharp'
   | 'classic';
@@ -174,7 +192,9 @@ export type AppFontFamily =
   | 'classic'
   | 'tech'
   | 'rounded'
-  | 'elegant';
+  | 'elegant'
+  | 'handwritten';
+export type LoadingStyleOption = 'minimal' | 'neon-wave' | 'ziordr-pulse' | 'matrix';
 export type MainView =
   | 'chat'
   | 'library'
@@ -188,7 +208,47 @@ export type MainView =
   | 'shopping-list'
   | 'profile'
   | 'translator'
-  | 'writer-studio';
+  | 'writer-studio'
+  | 'plugins'
+  | 'music-studio';
+
+export type AiSuperpowerId = 'flash' | 'universal' | 'architect' | 'rebel' | 'deepthink';
+
+export type BuiltInPluginId =
+  | 'music-studio'
+  | 'live-search'
+  | 'tutor-gdz'
+  | 'social-guardian'
+  | 'vip-cat'
+  | 'sponsor-council';
+
+export interface CustomPluginItem {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  prompt: string;
+  enabled: boolean;
+  createdAt: number;
+}
+
+export type MusicGenreId =
+  | 'phonk'
+  | 'lofi'
+  | 'pop'
+  | 'cyberpunk'
+  | 'rap'
+  | 'turkish-beat';
+
+export interface GeneratedMusicTrack {
+  id: string;
+  title: string;
+  prompt: string;
+  genre: MusicGenreId;
+  bpm: number;
+  lyrics: string;
+  createdAt: number;
+}
 
 export type ProfileInterestId =
   | 'study'
@@ -205,7 +265,70 @@ export interface UserExtendedProfile {
   bio: string;
   interests: ProfileInterestId[];
   profilePrivate: boolean;
+  crownEquipped?: boolean;
+  activeProfileThemeId?: string | null;
+  activeOrnamentId?: string | null;
+  nicknameColorId?: string | null;
   registeredAt: number;
+}
+
+export type SoundPresetOption = 'material' | 'arcade' | 'crystal' | 'soft';
+
+export type JarTierId = 'plain' | 'dense' | 'tinted' | 'titanium';
+
+export interface ChestDropSummary {
+  chestName: string;
+  chestTier?:
+    | 'bronze'
+    | 'silver'
+    | 'legendary'
+    | 'banana'
+    | 'chinese'
+    | 'turkish'
+    | 'kazakh'
+    | 'spanish'
+    | 'italian'
+    | 'polish'
+    | 'german'
+    | 'greek'
+    | 'portuguese'
+    | 'romanian'
+    | 'mongolian'
+    | 'uzbek'
+    | 'japanese'
+    | 'malaysian'
+    | 'indonesian'
+    | 'panamanian';
+  tokens: number;
+  socialCredit: number;
+  anthropics: number;
+  oretmiki?: number;
+  luckDelta?: number;
+  title?: string;
+  frameId?: string;
+  profileThemeId?: string;
+  profileThemeName?: string;
+  ornamentId?: string;
+  ornamentName?: string;
+  crownUnlocked?: boolean;
+  isEmptyConsolation?: boolean;
+}
+
+export interface JarDropSummary {
+  jarTier: JarTierId;
+  jarName: string;
+  tokens: number;
+  socialCredit: number;
+  anthropics: number;
+  oretmiki?: number;
+  luckDelta: number;
+  title?: string;
+  frameId?: string;
+  profileThemeId?: string;
+  profileThemeName?: string;
+  crownUnlocked?: boolean;
+  isEmptyConsolation?: boolean;
+  rarityLabel: string;
 }
 
 export type WriterStyleId = 'official' | 'friendly' | 'creative' | 'academic';
@@ -415,7 +538,7 @@ export interface AppSettings {
   videoModel: VideoModelId;
   theme: ThemeMode;
   accentColor: AccentPalette;
-  specialChatTheme?: 'kebab-tea' | null;
+  specialChatTheme?: 'kebab-tea' | 'new-year' | null;
   iconStyle: IconStyleOption;
   logoShape: LogoShapeOption;
   fontSize: FontSizeOption;
@@ -423,6 +546,7 @@ export interface AppSettings {
   desktopMode: boolean;
   designSystem: DesignSystemOption;
   bubbleStyle: BubbleStyleOption;
+  chatBackgroundId?: string | null;
   sendAnimation: SendAnimationOption;
   replyAnimation: ReplyAnimationOption;
   refreshRateHz: RefreshRateOption;
@@ -459,6 +583,22 @@ export interface AppSettings {
   integrationWalletWaitlist: boolean;
   integrationPasswords: SavedPasswordItem[];
   hapticsAndSound: boolean;
+  soundEffectsEnabled: boolean;
+  soundPreset: SoundPresetOption;
+  soundVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  socialCreditSoundId: SocialCreditSoundId;
+  customSocialCreditSound: string | null;
+  loadingStyle: LoadingStyleOption;
+  shellStyle: ShellStyleOption;
+  bubbleRadius: BubbleRadiusOption;
+  uiDensity: UiDensityOption;
+  animatedBgId: AnimatedBgId;
+  animatedBgScope: AnimatedBgScope;
+  aiDepth: AiDepthOption;
+  oretmPersona: OretmPersonaId;
+  autoChatTitles: boolean;
   notifyOnComplete: boolean;
   incognitoMode: boolean;
   maskKeysInUi: boolean;
@@ -468,4 +608,7 @@ export interface AppSettings {
   batterySaver60Hz: boolean;
   longChatOptimization: boolean;
   chatWindowSize: 40 | 80 | 120;
+  aiSuperpower: AiSuperpowerId;
+  enabledPlugins: BuiltInPluginId[];
+  customPlugins: CustomPluginItem[];
 }

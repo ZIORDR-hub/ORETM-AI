@@ -5,10 +5,9 @@ import {
   AudioLines,
   Clapperboard,
   Code2,
-  Coins,
-  Crown,
   FileText,
   Film,
+  Gamepad2,
   Image as ImageIcon,
   Languages,
   ListChecks,
@@ -18,6 +17,7 @@ import {
   Palette,
   PenTool,
   Plus,
+  Puzzle,
   ShieldAlert,
   ShoppingBag,
   Sparkles,
@@ -25,6 +25,7 @@ import {
   StickyNote,
   Wand2,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   PHOTO_DAILY_LIMIT,
@@ -46,9 +47,11 @@ import {
   formatBanCountdown,
 } from '../utils/generationModeration';
 import { getImageStylePresetMeta } from '../utils/imageStyles';
-import { TOKEN_COSTS } from '../utils/tokenEconomy';
+import { ORETMIK_COSTS } from '../utils/tokenEconomy';
 import { LensIcon } from './LensIcon';
 import { OfflineIndicator } from './PWAInstallBanner';
+import { OretmikBrandIcon, VipBrandIcon } from './BrandIcons';
+import { playAppSound } from '../utils/soundEngine';
 
 interface ChatInputProps {
   value: string;
@@ -84,7 +87,11 @@ interface ChatInputProps {
   integrationCodeStudioEnabled?: boolean;
   integrationNotesEnabled?: boolean;
   tokenBalance?: number;
+  oretmikBalance?: number;
   onOpenStore?: () => void;
+  onOpenStoreOretmiki?: () => void;
+  onOpenGames?: () => void;
+  onOpenTemplates?: () => void;
 }
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
@@ -138,8 +145,12 @@ export function ChatInput({
   integrationShoppingEnabled = true,
   integrationCodeStudioEnabled = true,
   integrationNotesEnabled = true,
-  tokenBalance = 0,
+  tokenBalance: _tokenBalance = 0,
+  oretmikBalance = 0,
   onOpenStore,
+  onOpenStoreOretmiki,
+  onOpenGames,
+  onOpenTemplates,
 }: ChatInputProps) {
   const { language, t } = useI18n();
   const f = getFeatureI18n(language);
@@ -407,7 +418,7 @@ export function ChatInput({
                   />
                   <span>{t.createImage}</span>
                   <span className="font-mono tabular-nums text-[11px] opacity-80">
-                    {TOKEN_COSTS.image} ж. · {dailyQuota.photoRemaining}/{PHOTO_DAILY_LIMIT}
+                    {ORETMIK_COSTS.image} Ор. · {dailyQuota.photoRemaining}/{PHOTO_DAILY_LIMIT}
                   </span>
                 </button>
 
@@ -440,7 +451,7 @@ export function ChatInput({
                   />
                   <span>{t.videoAi}</span>
                   <span className="font-mono tabular-nums text-[11px] opacity-80">
-                    {TOKEN_COSTS.video} ж. · {dailyQuota.videoRemaining}/{VIDEO_DAILY_LIMIT}
+                    {ORETMIK_COSTS.video} Ор. · {dailyQuota.videoRemaining}/{VIDEO_DAILY_LIMIT}
                   </span>
                 </button>
 
@@ -473,7 +484,7 @@ export function ChatInput({
                   />
                   <span>{f.gifMode}</span>
                   <span className="font-mono tabular-nums text-[11px] opacity-80">
-                    {TOKEN_COSTS.gif} ж.
+                    {ORETMIK_COSTS.gif} Ор.
                   </span>
                 </button>
 
@@ -584,7 +595,7 @@ export function ChatInput({
                   <Wand2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
                   <span>{t.mediaStudio}</span>
                   <span className="font-mono tabular-nums text-[10.5px] opacity-75">
-                    {TOKEN_COSTS.photoEnhance} ж.
+                    {ORETMIK_COSTS.photoEnhance} Ор.
                   </span>
                 </button>
 
@@ -600,7 +611,7 @@ export function ChatInput({
                     <Code2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
                     <span>{t.code}</span>
                     <span className="font-mono tabular-nums text-[10.5px] opacity-75">
-                      {TOKEN_COSTS.codeStudio} ж.
+                      {ORETMIK_COSTS.codeStudio} Ор.
                     </span>
                   </button>
                 )}
@@ -653,6 +664,30 @@ export function ChatInput({
                 >
                   <PenTool className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
                   <span>Сочинение текстов</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsExpanded(false);
+                    onOpenTool('plugins');
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-full bg-[#FFFFFF] hover:bg-[#EEF2FA] dark:bg-[#1E2028] dark:hover:bg-[#272A35] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                >
+                  <Puzzle className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
+                  <span>Плагины</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsExpanded(false);
+                    onOpenTool('music-studio');
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-full bg-[#FFFFFF] hover:bg-[#EEF2FA] dark:bg-[#1E2028] dark:hover:bg-[#272A35] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                >
+                  <Music className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
+                  <span>Студия Музыки</span>
                 </button>
               </div>
             </motion.div>
@@ -758,10 +793,10 @@ export function ChatInput({
                 )}
                 <span className="text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] truncate tabular-nums">
                   {isVideoMode
-                    ? `${TOKEN_COSTS.video} ж. · `
+                    ? `${ORETMIK_COSTS.video} Ор. · `
                     : isGifMode
-                    ? `${f.gifMode} · ${TOKEN_COSTS.gif} ж. · `
-                    : `${TOKEN_COSTS.image} ж. · `}
+                    ? `${f.gifMode} · ${ORETMIK_COSTS.gif} Ор. · `
+                    : `${ORETMIK_COSTS.image} Ор. · `}
                   {formatTemplate(t.quotaLeftToday, {
                     remaining: activeRemaining,
                     limit: activeLimit,
@@ -770,15 +805,15 @@ export function ChatInput({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {onOpenStore && (
+                {(onOpenStoreOretmiki || onOpenStore) && (
                   <button
                     type="button"
-                    onClick={onOpenStore}
+                    onClick={onOpenStoreOretmiki ?? onOpenStore}
                     className="min-h-[34px] px-2.5 rounded-full bg-[#F3F6FC] dark:bg-[#242836] border border-black/[0.06] dark:border-white/[0.08] text-[11px] font-mono font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1 active:scale-[0.96] m3-transition"
-                    title="Открыть Магазин жетонов"
+                    title="Открыть магазин Оретмиков"
                   >
-                    <Coins className="w-3 h-3" style={{ color: 'var(--m3-accent)' }} />
-                    <span>{tokenBalance}</span>
+                    <OretmikBrandIcon className="w-3.5 h-3.5" />
+                    <span>{oretmikBalance}</span>
                   </button>
                 )}
                 {(isImageMode || isGifMode) && onOpenImageStyles && (
@@ -875,7 +910,7 @@ export function ChatInput({
                       <Lock className="w-3 h-3 shrink-0" />
                       <span>{m.label}</span>
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold opacity-90">
-                        <Crown className="w-2.5 h-2.5" />
+                        <VipBrandIcon className="w-3 h-3" />
                         {m.badge}
                       </span>
                     </button>
@@ -915,7 +950,7 @@ export function ChatInput({
                       {dailyQuota.videoRemaining <= 0 ? (
                         <Lock className="w-3 h-3 shrink-0" />
                       ) : (
-                        <Crown className="w-3 h-3 shrink-0 text-[#D4A017] dark:text-[#F5C451]" />
+                        <VipBrandIcon className="w-3.5 h-3.5 shrink-0" />
                       )}
                       <span>{m.label}</span>
                       <span className="text-[10px] opacity-75">
@@ -927,6 +962,38 @@ export function ChatInput({
                   );
                 })}
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Compact Mini-Games & Quick Templates Strip above Capsule */}
+        {(onOpenGames || onOpenTemplates) && (
+          <div className="mb-1.5 px-1 flex items-center gap-1.5 overflow-x-auto chat-scroll">
+            {onOpenGames && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsToolsExpanded(false);
+                  onOpenGames();
+                }}
+                className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+              >
+                <Gamepad2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+                <span>Игры</span>
+              </button>
+            )}
+            {onOpenTemplates && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsToolsExpanded(false);
+                  onOpenTemplates();
+                }}
+                className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+              >
+                <Zap className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+                <span>Шаблоны</span>
+              </button>
             )}
           </div>
         )}
@@ -1020,7 +1087,12 @@ export function ChatInput({
               ref={textareaRef}
               rows={1}
               value={value}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value.length > value.length) {
+                  playAppSound('type');
+                }
+                onChange(e.target.value);
+              }}
               onKeyDown={handleKeyDown}
               placeholder={placeholderText}
               aria-label={placeholderText}

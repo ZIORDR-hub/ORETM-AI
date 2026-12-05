@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Globe,
   Info,
   Mail,
   Search,
@@ -183,10 +184,9 @@ export function WelcomeAuthCard({
                 }}
                 className="mt-3 min-h-[40px] max-w-full px-4 py-1.5 rounded-full border border-[var(--m3-accent)]/25 hover:brightness-95 dark:hover:brightness-110 inline-flex items-center justify-center gap-2 text-xs font-semibold active:scale-[0.97] m3-transition shadow-xs"
               >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  {isRu
-                    ? '🌐 Начать с языка...'
-                    : `🌐 Start in language...`}
+                  {isRu ? 'Начать с языка...' : 'Start in language...'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-[#1B1D26]/85 text-[#111318] dark:text-[#F0F2F8] text-[11px] font-medium shrink-0">
                   {activeLangMeta.nativeName}

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
-  Award,
   Check,
-  Coins,
+  Flame,
+  Gift,
   Palette,
   Sparkles,
   Tag,
@@ -12,13 +12,17 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  CLAUDE_TRIO_LOGO,
+  DEEPSEEK_TRIO_LOGO,
   ONESHOT_NIKO_STICKER_IMAGE,
+  ORETM_TRIO_LOGO,
   PROMOCODES_CATALOG,
   type SocialCreditState,
   formatSocialCreditScore,
   getSocialCreditTierInfo,
 } from '../utils/socialCredit';
 import { SocialCreditIcon } from './SocialCreditBadge';
+import { TitleBrandIcon, TokenBrandIcon } from './BrandIcons';
 
 export interface PromocodeRedeemHandlerResult {
   ok: boolean;
@@ -106,7 +110,7 @@ export function PromocodeRedeemPanel({
                     : 'bg-amber-400/20 border-amber-500/40 text-amber-800 dark:text-amber-200'
                 }`}
               >
-                <Award className="w-3.5 h-3.5 shrink-0" />
+                <TitleBrandIcon className="w-4 h-4 shrink-0" />
                 <span>{tier.label}</span>
               </span>
             )}
@@ -117,7 +121,7 @@ export function PromocodeRedeemPanel({
               transition={{ type: 'spring', stiffness: 460, damping: 24 }}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F2F4FA] dark:bg-[#232632] text-xs font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] tabular-nums"
             >
-              <Coins className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent)' }} />
+              <TokenBrandIcon className="w-4 h-4 shrink-0" />
               <span>{tokenBalance} ж.</span>
             </motion.div>
           </div>
@@ -206,7 +210,9 @@ export function PromocodeRedeemPanel({
       </motion.form>
 
       {/* Unlocked Exclusive Rewards */}
-      {(socialCredit.unlockedKebabTheme || socialCredit.unlockedOneShotSticker) && (
+      {(socialCredit.unlockedKebabTheme ||
+        socialCredit.unlockedOneShotSticker ||
+        socialCredit.unlockedFourthLobotryasBadge) && (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -225,7 +231,7 @@ export function PromocodeRedeemPanel({
                 </span>
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-[#3D220A] dark:text-[#FFE4C4]">
-                    Эксклюзивная тема «Кебаб с Чаем 🥙☕»
+                    Эксклюзивная тема «Кебаб с Чаем»
                   </div>
                   <div className="text-xs text-[#7C4A1A] dark:text-[#E5BA88]">
                     Тёплый янтарно-чайный градиент и узор восточных специй
@@ -245,13 +251,20 @@ export function PromocodeRedeemPanel({
                         }
                       : undefined
                   }
-                  className={`min-h-[40px] px-4 rounded-full text-xs font-semibold active:scale-[0.96] transition-all shrink-0 ${
+                  className={`min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.96] transition-all shrink-0 ${
                     isKebabThemeActive
                       ? 'shadow-xs'
                       : 'bg-white dark:bg-[#1B1D26] text-[#111318] dark:text-[#F0F2F8] border border-black/10 dark:border-white/15'
                   }`}
                 >
-                  {isKebabThemeActive ? 'Активна ✓' : 'Включить тему'}
+                  {isKebabThemeActive ? (
+                    <>
+                      <span>Активна</span>
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                    </>
+                  ) : (
+                    <span>Включить тему</span>
+                  )}
                 </button>
               )}
             </div>
@@ -271,6 +284,42 @@ export function PromocodeRedeemPanel({
                 </div>
                 <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
                   Отображается рядом с вашим аватаром в разделе «Профиль»
+                </div>
+              </div>
+            </div>
+          )}
+
+          {socialCredit.unlockedFourthLobotryasBadge && (
+            <div className="rounded-2xl p-[1.5px] bg-gradient-to-r from-amber-400 via-orange-500 to-sky-500">
+              <div className="rounded-[15px] bg-[#FFF9F0] dark:bg-[#1A1D2B] p-3.5 flex items-center gap-3">
+                <div className="flex -space-x-2 shrink-0">
+                  <img
+                    src={ORETM_TRIO_LOGO}
+                    alt="ORETM"
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-xl object-cover ring-2 ring-white dark:ring-[#1A1D2B]"
+                  />
+                  <img
+                    src={DEEPSEEK_TRIO_LOGO}
+                    alt="DeepSeek"
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-xl object-cover ring-2 ring-white dark:ring-[#1A1D2B]"
+                  />
+                  <img
+                    src={CLAUDE_TRIO_LOGO}
+                    alt="Claude"
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-xl object-cover ring-2 ring-white dark:ring-[#1A1D2B]"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1.5">
+                    <span>Бейдж «Четвёртый Лоботряс»</span>
+                    <Flame className="w-4 h-4 text-amber-500 shrink-0" />
+                  </div>
+                  <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                    Закреплён в вашем Профиле как почётный участник союза Трёх Лоботрясов
+                  </div>
                 </div>
               </div>
             </div>
@@ -345,8 +394,8 @@ export function PromocodeRedeemPanel({
                     <X className="w-4 h-4" />
                   </button>
 
-                  <div className="w-16 h-16 rounded-3xl mx-auto bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-3xl select-none">
-                    🍲
+                  <div className="w-16 h-16 rounded-3xl mx-auto bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 select-none">
+                    <Gift className="w-8 h-8" />
                   </div>
 
                   <p className="font-display text-lg sm:text-xl font-bold leading-snug text-[#111318] dark:text-[#F0F2F8] px-1">

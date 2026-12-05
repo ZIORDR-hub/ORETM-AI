@@ -105,7 +105,7 @@ export function getVideoModelLabel(id: VideoModelId): string {
 }
 
 export const NSFW_AI_REPLY_TEXT =
-  'Слышь, ты не охренел такое генерировать?! 🚫🔞';
+  'Слышь, ты не охренел такое генерировать?!';
 
 function normalizeForModeration(input: string): string {
   return input

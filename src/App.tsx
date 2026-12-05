@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   Brain,
   Check,
@@ -14,8 +15,10 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Smile,
+  Snowflake,
   SquarePen,
   Trash2,
+  TreePine,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -24,16 +27,22 @@ import {
   VIDEO_DAILY_LIMIT,
   WEEK_DURATION_MS,
   WINDOW_DURATION_MS,
+  type AiSuperpowerId,
   type AppSettings,
+  type BuiltInPluginId,
   type ChatMessage,
   type ChatSession,
+  type ChestDropSummary,
   type CodeDraft,
   type CodeLanguage,
+  type CustomPluginItem,
   type DailyQuota,
   type FreeImageModelId,
   type GenerationBanState,
   type GroundingSource,
   type InputMode,
+  type JarDropSummary,
+  type JarTierId,
   type KeepNote,
   type LibraryItem,
   type MainView,
@@ -74,15 +83,22 @@ import {
 } from './utils/accentTheme';
 import {
   applyAppearanceAttributes,
+  normalizeAiDepth,
   normalizeAnimationEffect,
   normalizeBlurAmount,
+  normalizeBubbleRadius,
   normalizeBubbleStyle,
   normalizeDesignSystem,
   normalizeFontFamily,
+  normalizeLoadingStyle,
+  normalizeOretmPersona,
   normalizeRefreshRateHz,
   normalizeReplyAnimation,
   normalizeSendAnimation,
+  normalizeShellStyle,
+  normalizeUiDensity,
 } from './utils/appearanceEngine';
+import { AnimatedBackdrop } from './components/AnimatedBackdrop';
 import {
   applyImageStyleToPrompt,
   normalizeImageStylePreset,
@@ -109,8 +125,10 @@ import {
   normalizeVideoModel,
 } from './utils/generationModeration';
 import {
+  ORETMIK_COSTS,
+  ORETMIK_MAX,
+  ORETMIK_PACKS,
   PROMO_DAYS_TOTAL,
-  TOKEN_COSTS,
   createFreshTokenEconomy,
   createReceiptNumber,
   getDailyGiftStatus,
@@ -124,8 +142,13 @@ import {
   type TokenTransactionRecord,
 } from './utils/tokenEconomy';
 import {
+  SOCIAL_CREDIT_MAX,
+  SOCIAL_CREDIT_MIN,
+  SOCIAL_CREDIT_NEGATIVE_MILESTONES,
+  SOCIAL_CREDIT_POSITIVE_MILESTONES,
   SOCIAL_CREDIT_TEMP_BAN_THRESHOLD,
   applyScorePenaltyWithBanCheck,
+  clampSocialCreditScore,
   createFreshSocialCreditState,
   detectSocialCreditViolation,
   evaluatePromocode,
@@ -147,7 +170,36 @@ import {
   ProjectsView,
   ScheduledTasksView,
 } from './components/DrawerViews';
-import { PlansAndStoreView } from './components/PlansAndStoreView';
+import {
+  PlansAndStoreView,
+  type StoreInitialTab,
+  type StorePurchaseItemPayload,
+} from './components/PlansAndStoreView';
+import { ChestOpeningModal } from './components/ChestOpeningModal';
+import {
+  JarOpeningModal,
+  type ActiveJarSession,
+} from './components/JarOpeningModal';
+import {
+  STORE_CHEST_OFFERS,
+  STORE_PROMO_ANTHROPIC_EXCHANGE,
+  STORE_PROMO_BANANA_CHEST,
+  STORE_PROMO_FREE_CHEST_LUCK_MINUS,
+  type StoreBundleOfferMeta,
+} from './utils/storeCatalog';
+import {
+  LUCK_BOOSTERS,
+  SOCIAL_CREDIT_LUCK_EXCHANGE,
+  clampLuck,
+  createFreshLootInventory,
+  formatLuck,
+  getGlassJarSpec,
+  getLuckInventoryStorageKey,
+  loadLuckAndInventoryForProfile,
+  rollJarLoot,
+  saveLuckAndInventoryForProfile,
+  type LootInventoryState,
+} from './utils/luckAndJars';
 import type { PromocodeRedeemHandlerResult } from './components/PromocodeRedeemPanel';
 import { MediaStudioView } from './components/MediaStudioView';
 import { CodeStudioView } from './components/CodeStudioView';
@@ -181,6 +233,99 @@ import {
   AiCameraOverlay,
   type AiCameraMode,
 } from './components/AiCameraOverlay';
+import { PluginsView } from './components/PluginsView';
+import { MusicStudioView } from './components/MusicStudioView';
+import { TriLobotryasaModal } from './components/TriLobotryasaModal';
+import { ChatGamesModal } from './components/ChatGamesModal';
+import { QuickPromptsModal } from './components/QuickPromptsModal';
+import { QuoteCardModal } from './components/QuoteCardModal';
+import {
+  isAtaturkTrigger,
+  isTriLobotryasaTrigger,
+  matchBrandedReaction,
+  parseSponsorCouncilCommand,
+} from './utils/brandedReactions';
+import {
+  AI_SUPERPOWERS,
+  SPONSOR_COUNCIL_PROMPT,
+  VIP_ALL_PLUGINS,
+  buildActivePluginsPrompt,
+  buildSponsorCouncilOfflineReply,
+  getOretmDynamicMoodStatus,
+} from './utils/pluginsAndMusic';
+import {
+  FORTUNE_EXTRA_SPIN_COST,
+  getFortuneWheelStorageKey,
+  loadFortuneWheelForProfile,
+  type FortuneSegment,
+  type FortuneWheelState,
+} from './utils/fortuneWheel';
+import {
+  ATATURK_REWARD_TITLE,
+  AVATAR_FRAMES,
+  EVENT_PASS_LEVELS,
+  EVENT_QUESTS,
+  WINTER_VIP_MASTER_KEY,
+  createFreshWinterEventPassState,
+  formatEventCountdown,
+  getLocalEventDateKey,
+  getSocialCreditAnthropicBonus,
+  getWinterEventRemainingMs,
+  getWinterEventStorageKey,
+  loadWinterEventPassForProfile,
+  normalizeEventDailyQuests,
+  rollChestLoot,
+  type AvatarFrameId,
+  type ChestTierId,
+  type EventQuestId,
+  type WinterEventPassState,
+} from './utils/winterEventPass';
+import { WinterEventPassModal } from './components/WinterEventPassModal';
+import { AtaturkEasterEggModal } from './components/AtaturkEasterEggModal';
+import { AdventCalendarModal } from './components/AdventCalendarModal';
+import { IronCrateTeaserModal } from './components/IronCrateTeaserModal';
+import { FreibergRpgModal } from './components/FreibergRpgModal';
+import { freibergAudio } from './utils/freibergRpgAudio';
+import {
+  getSocialCreditTrackStorageKey,
+  loadSocialCreditTrackForProfile,
+  saveSocialCreditTrackForProfile,
+  type SocialCreditTrackMilestone,
+  type SocialCreditTrackState,
+} from './utils/socialCreditTrack';
+import {
+  ADVENT_DAYS,
+  ADVENT_PLUS_TRIAL_MS,
+  createFreshAdventState,
+  getAdventAvailableMaxDay,
+  getAdventStorageKey,
+  isAdventCalendarVisible,
+  loadAdventStateForProfile,
+  saveAdventStateForProfile,
+  type AdventCalendarState,
+} from './utils/adventCalendar';
+import {
+  configureSoundEngine,
+  installAudioUnlockListeners,
+  playAppSound,
+  playSocialCreditEventSound,
+  type SocialCreditSoundKind,
+  type SoundEffectKind,
+} from './utils/soundEngine';
+import {
+  AdventBrandIcon,
+  AnthropicBrandIcon,
+  ChestBrandIcon,
+  CloverLuckIcon,
+  FrameBrandIcon,
+  GlassJarBrandIcon,
+  MaterialFeatureIcon,
+  OretmikBrandIcon,
+  SocialCreditBrandIcon,
+  TitleBrandIcon,
+  TokenBrandIcon,
+  VipBrandIcon,
+} from './components/BrandIcons';
 
 const PROFILES_STORAGE_KEY = 'oretm_ai_profiles_v1';
 const ACTIVE_PROFILE_STORAGE_KEY = 'oretm_ai_active_profile_v1';
@@ -203,7 +348,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   systemInstruction: '',
   responseStyle: 'detailed',
   responseLanguage: 'ru',
-  autoCountryStyle: true,
+  autoCountryStyle: false,
   memoryEnabled: true,
   memoryFacts: [],
   autoDetectImageCommand: true,
@@ -214,6 +359,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   accentColor: 'blue',
   specialChatTheme: null,
+  chatBackgroundId: null,
   iconStyle: 'material-you',
   logoShape: 'standard',
   fontSize: 'medium',
@@ -257,6 +403,22 @@ const DEFAULT_SETTINGS: AppSettings = {
   integrationWalletWaitlist: false,
   integrationPasswords: [],
   hapticsAndSound: true,
+  soundEffectsEnabled: true,
+  soundPreset: 'material',
+  soundVolume: 0.85,
+  musicVolume: 0.65,
+  sfxVolume: 0.85,
+  socialCreditSoundId: 'up',
+  customSocialCreditSound: null,
+  loadingStyle: 'minimal',
+  shellStyle: 'material-you',
+  bubbleRadius: 'standard',
+  uiDensity: 'normal',
+  animatedBgId: 'aurora-live',
+  animatedBgScope: 'off',
+  aiDepth: 'balanced',
+  oretmPersona: 'classic',
+  autoChatTitles: true,
   notifyOnComplete: true,
   incognitoMode: false,
   maskKeysInUi: false,
@@ -266,6 +428,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   batterySaver60Hz: false,
   longChatOptimization: true,
   chatWindowSize: 80,
+  aiSuperpower: 'universal',
+  enabledPlugins: ['music-studio', 'live-search'],
+  customPlugins: [],
 };
 
 function createFreshUsage(now = Date.now()): UsageStats {
@@ -286,31 +451,32 @@ function createFreshUsage(now = Date.now()): UsageStats {
 const IMAGE_COMMAND_REGEX =
   /^(?:пожалуйста[,.\s]+)?(?:нарисуй|сгенерируй(?:\s+мне)?(?:\s+картинку|\s+изображение|\s+фото|\s+арт)?|создай(?:\s+мне)?(?:\s+картинку|\s+изображение|\s+фото|\s+арт)|сделай(?:\s+мне)?(?:\s+картинку|\s+изображение|\s+фото))(?:\s+|$)/i;
 
-function playFeedback(enabled: boolean, kind: 'tap' | 'done' = 'tap') {
-  if (!enabled) return;
+function SyncScAudioOnMount({ kind }: { kind: SocialCreditSoundKind }) {
+  useLayoutEffect(() => {
+    playSocialCreditEventSound(kind);
+  }, [kind]);
+  return null;
+}
+
+function playFeedback(hapticsEnabled: boolean, kind: SoundEffectKind = 'tap') {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(kind === 'done' ? [6, 20, 6] : 8);
+    if (
+      hapticsEnabled &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function'
+    ) {
+      navigator.vibrate(
+        kind === 'done' ||
+          kind === 'advent' ||
+          kind === 'purchase' ||
+          kind === 'promo' ||
+          kind === 'tokens' ||
+          kind === 'oretmik'
+          ? [8, 22, 8]
+          : 8
+      );
     }
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(kind === 'done' ? 660 : 480, ctx.currentTime);
-    gain.gain.setValueAtTime(0.018, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.045);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.05);
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 120);
+    playAppSound(kind);
   } catch {
     // Ignore audio/vibration restrictions
   }
@@ -335,11 +501,23 @@ function createEmptySession(projectId?: string): ChatSession {
   };
 }
 
-function deriveSessionTitle(messages: ChatMessage[]): string {
+function deriveSessionTitle(
+  messages: ChatMessage[],
+  smartEnabled = true
+): string {
   const firstUser = messages.find((m) => m.role === 'user');
   if (!firstUser) return 'Новый чат';
   const raw = firstUser.text.trim() || firstUser.attachments?.[0]?.name || 'Новый чат';
-  return raw.length > 42 ? `${raw.slice(0, 42)}…` : raw;
+  if (!smartEnabled) {
+    return raw.length > 42 ? `${raw.slice(0, 42)}…` : raw;
+  }
+  const cleaned = raw
+    .replace(/^(?:привет[,!.\s]*|пожалуйста[,.\s]*|можешь\s+|помоги\s+|расскажи(?:\s+мне)?(?:\s+про)?\s+|объясни(?:\s+мне)?\s+|что такое\s+)/i, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+  const base = cleaned.length >= 4 ? cleaned : raw;
+  const capitalized = base.charAt(0).toUpperCase() + base.slice(1);
+  return capitalized.length > 42 ? `${capitalized.slice(0, 42)}…` : capitalized;
 }
 
 function loadSavedProfiles(): UserProfile[] {
@@ -434,6 +612,22 @@ function loadExtendedProfileForProfile(
           typeof parsed.registeredAt === 'number' && Number.isFinite(parsed.registeredAt)
             ? parsed.registeredAt
             : fallbackProfile?.signedInAt || Date.now(),
+        crownEquipped:
+          typeof parsed.crownEquipped === 'boolean'
+            ? parsed.crownEquipped
+            : undefined,
+        activeProfileThemeId:
+          typeof parsed.activeProfileThemeId === 'string' && parsed.activeProfileThemeId
+            ? parsed.activeProfileThemeId
+            : null,
+        activeOrnamentId:
+          typeof parsed.activeOrnamentId === 'string' && parsed.activeOrnamentId
+            ? parsed.activeOrnamentId
+            : null,
+        nicknameColorId:
+          typeof parsed.nicknameColorId === 'string' && parsed.nicknameColorId
+            ? parsed.nicknameColorId
+            : null,
       };
     }
   } catch {
@@ -448,6 +642,9 @@ function loadExtendedProfileForProfile(
     interests: [],
     profilePrivate: false,
     registeredAt: fallbackProfile?.signedInAt || Date.now(),
+    activeProfileThemeId: null,
+    activeOrnamentId: null,
+    nicknameColorId: null,
   };
 }
 
@@ -596,10 +793,13 @@ function loadSettingsForProfile(profileId: string): AppSettings {
       model: normalizedModel,
       customApiKey: typeof parsed.customApiKey === 'string' ? parsed.customApiKey : '',
       openRouterApiKey: openRouterKey,
-      openRouterModel:
-        typeof parsed.openRouterModel === 'string' && parsed.openRouterModel.trim()
-          ? parsed.openRouterModel
-          : 'openrouter/free',
+      openRouterModel: (() => {
+        const m =
+          typeof parsed.openRouterModel === 'string' && parsed.openRouterModel.trim()
+            ? parsed.openRouterModel.trim()
+            : 'openrouter/free';
+        return m === 'google/gemini-2.0-flash-exp:free' ? 'openrouter/auto' : m;
+      })(),
       enableGrounding: parsed.enableGrounding !== false,
       temperature,
       nickname: typeof parsed.nickname === 'string' ? parsed.nickname : '',
@@ -619,7 +819,18 @@ function loadSettingsForProfile(profileId: string): AppSettings {
           ? parsed.responseStyle
           : 'detailed',
       responseLanguage: normalizeLanguage(parsed.responseLanguage),
-      autoCountryStyle: parsed.autoCountryStyle !== false,
+      autoCountryStyle: (() => {
+        try {
+          const migKey = `oretm_ai_clean_m3_default_v1_${profileId}`;
+          if (!localStorage.getItem(migKey)) {
+            localStorage.setItem(migKey, '1');
+            return false;
+          }
+        } catch {
+          // Ignore storage error
+        }
+        return Boolean(parsed.autoCountryStyle);
+      })(),
       memoryEnabled: parsed.memoryEnabled !== false,
       memoryFacts: Array.isArray(parsed.memoryFacts) ? parsed.memoryFacts : [],
       autoDetectImageCommand: parsed.autoDetectImageCommand !== false,
@@ -634,7 +845,13 @@ function loadSettingsForProfile(profileId: string): AppSettings {
           : 'dark',
       accentColor: normalizeAccentPalette(parsed.accentColor),
       specialChatTheme:
-        parsed.specialChatTheme === 'kebab-tea' ? 'kebab-tea' : null,
+        parsed.specialChatTheme === 'kebab-tea' || parsed.specialChatTheme === 'new-year'
+          ? parsed.specialChatTheme
+          : null,
+      chatBackgroundId:
+        typeof parsed.chatBackgroundId === 'string' && parsed.chatBackgroundId
+          ? parsed.chatBackgroundId
+          : null,
       iconStyle: normalizeIconStyle(parsed.iconStyle),
       logoShape: normalizeLogoShape(parsed.logoShape),
       fontSize:
@@ -708,6 +925,63 @@ function loadSettingsForProfile(profileId: string): AppSettings {
           )
         : [],
       hapticsAndSound: parsed.hapticsAndSound !== false,
+      soundEffectsEnabled: parsed.soundEffectsEnabled !== false,
+      soundPreset:
+        parsed.soundPreset === 'arcade' ||
+        parsed.soundPreset === 'crystal' ||
+        parsed.soundPreset === 'soft'
+          ? parsed.soundPreset
+          : 'material',
+      soundVolume:
+        typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
+          ? Math.max(0, Math.min(1, parsed.soundVolume))
+          : 0.85,
+      musicVolume:
+        typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
+          ? Math.max(0, Math.min(1, parsed.musicVolume))
+          : 0.65,
+      sfxVolume:
+        typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+          ? Math.max(0, Math.min(1, parsed.sfxVolume))
+          : typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
+          ? Math.max(0, Math.min(1, parsed.soundVolume))
+          : 0.85,
+      socialCreditSoundId:
+        parsed.socialCreditSoundId === 'high' ||
+        parsed.socialCreditSoundId === 'down' ||
+        parsed.socialCreditSoundId === 'custom'
+          ? parsed.socialCreditSoundId
+          : 'up',
+      customSocialCreditSound:
+        typeof parsed.customSocialCreditSound === 'string' &&
+        parsed.customSocialCreditSound.startsWith('data:audio/')
+          ? parsed.customSocialCreditSound
+          : null,
+      loadingStyle: normalizeLoadingStyle(parsed.loadingStyle),
+      shellStyle: normalizeShellStyle(
+        parsed.shellStyle,
+        normalizeDesignSystem(parsed.designSystem)
+      ),
+      bubbleRadius: normalizeBubbleRadius(parsed.bubbleRadius),
+      uiDensity: normalizeUiDensity(parsed.uiDensity),
+      animatedBgId:
+        parsed.animatedBgId === 'oneshot-rain' ||
+        parsed.animatedBgId === 'space-particles' ||
+        parsed.animatedBgId === 'hyperos-liquid' ||
+        parsed.animatedBgId === 'freiberg-snow' ||
+        parsed.animatedBgId === 'cyber-grid-live' ||
+        parsed.animatedBgId === 'new-year-snow'
+          ? parsed.animatedBgId
+          : 'aurora-live',
+      animatedBgScope:
+        parsed.animatedBgScope === 'profile' ||
+        parsed.animatedBgScope === 'chat' ||
+        parsed.animatedBgScope === 'system'
+          ? parsed.animatedBgScope
+          : 'off',
+      aiDepth: normalizeAiDepth(parsed.aiDepth),
+      oretmPersona: normalizeOretmPersona(parsed.oretmPersona),
+      autoChatTitles: parsed.autoChatTitles !== false,
       notifyOnComplete: parsed.notifyOnComplete !== false,
       incognitoMode: Boolean(parsed.incognitoMode),
       maskKeysInUi: Boolean(parsed.maskKeysInUi),
@@ -722,6 +996,34 @@ function loadSettingsForProfile(profileId: string): AppSettings {
         parsed.chatWindowSize === 120
           ? parsed.chatWindowSize
           : 80,
+      aiSuperpower:
+        parsed.aiSuperpower === 'flash' ||
+        parsed.aiSuperpower === 'universal' ||
+        parsed.aiSuperpower === 'architect' ||
+        parsed.aiSuperpower === 'rebel' ||
+        parsed.aiSuperpower === 'deepthink'
+          ? parsed.aiSuperpower
+          : 'universal',
+      enabledPlugins: Array.isArray(parsed.enabledPlugins)
+        ? parsed.enabledPlugins.filter(
+            (id): id is BuiltInPluginId =>
+              id === 'music-studio' ||
+              id === 'live-search' ||
+              id === 'tutor-gdz' ||
+              id === 'social-guardian' ||
+              id === 'vip-cat' ||
+              id === 'sponsor-council'
+          )
+        : DEFAULT_SETTINGS.enabledPlugins,
+      customPlugins: Array.isArray(parsed.customPlugins)
+        ? parsed.customPlugins.filter(
+            (p): p is CustomPluginItem =>
+              Boolean(p) &&
+              typeof p.id === 'string' &&
+              typeof p.name === 'string' &&
+              typeof p.prompt === 'string'
+          )
+        : [],
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -803,22 +1105,650 @@ function parseSmartCardsFromText(rawText: string): {
   return result;
 }
 
+const DIRECT_DEPRECATED_OR_MODELS = new Set([
+  'google/gemini-2.0-flash-exp:free',
+  'google/gemini-2.0-flash-thinking-exp:free',
+  'google/gemini-exp-1206:free',
+]);
+
+function buildStandaloneSystemInstruction(payload: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (typeof payload.deviceDateTime === 'string' && payload.deviceDateTime.trim()) {
+    parts.push(`Текущая дата и время устройства: ${payload.deviceDateTime.trim()}.`);
+  }
+  parts.push(
+    'Ты — ORETM AI, турецко-немецкая нейросеть нового поколения от ZIORDR Studio. Отвечай точно, структурно в Markdown (подзаголовки, списки, блоки кода) без пустых вступлений; всегда проверяй логику, расчёты и граничные случаи перед ответом.'
+  );
+  if (typeof payload.responseLanguage === 'string' && payload.responseLanguage.trim()) {
+    const langCode = payload.responseLanguage.trim();
+    parts.push(
+      langCode === 'auto'
+        ? 'Отвечай на том языке, на котором написан последний запрос пользователя.'
+        : `Отвечай строго на языке с кодом "${langCode}", если пользователь явно не попросил перевод.`
+    );
+  }
+  if (payload.responseStyle === 'concise') {
+    parts.push('Формат: отвечай кратко, ёмко и сразу к сути.');
+  } else if (payload.responseStyle === 'friendly') {
+    parts.push('Формат: общайся тепло, живо и дружелюбно.');
+  }
+  if (payload.personalityPreset === 'engineer') {
+    parts.push('Роль: опытный старший инженер-разработчик.');
+  } else if (payload.personalityPreset === 'editor') {
+    parts.push('Роль: внимательный редактор и копирайтер.');
+  } else if (payload.personalityPreset === 'teacher') {
+    parts.push('Роль: терпеливый преподаватель с понятными пошаговыми объяснениями.');
+  } else if (payload.personalityPreset === 'friend') {
+    parts.push('Роль: отзывчивый умный собеседник.');
+  }
+  if (payload.smarterMode) {
+    parts.push(
+      'Режим «Умнее»: глубокий многошаговый анализ задачи, проверка допущений и граничных случаев перед итоговым ответом.'
+    );
+  }
+  if (payload.humorMode) {
+    parts.push(
+      'Режим юмора: лёгкий остроумный тон и уместные аналогии без потери точности.'
+    );
+  }
+  if (payload.chatMode === 'map') {
+    parts.push(
+      'Режим «ИИ-Карта»: в конце ответа добавь JSON-блок ```oretm_map\n{"name":"...","address":"...","lat":0,"lon":0,"summary":"..."}\n```.'
+    );
+  } else if (payload.chatMode === 'music') {
+    parts.push(
+      'Режим «Поиск музыки»: в конце добавь JSON-массив ```oretm_music\n[{"title":"...","artist":"...","album":"...","mood":"..."}]\n```.'
+    );
+  } else if (payload.chatMode === 'shopping') {
+    parts.push(
+      'Режим «Поиск товаров»: в конце добавь JSON-массив ```oretm_shopping\n[{"name":"...","store":"...","priceRange":"...","note":"...","searchQuery":"..."}]\n```.'
+    );
+  }
+  if (typeof payload.nickname === 'string' && payload.nickname.trim()) {
+    parts.push(`Имя пользователя: ${payload.nickname.trim()}.`);
+  }
+  if (typeof payload.aiSuperpower === 'string') {
+    const sp = AI_SUPERPOWERS.find((s) => s.id === payload.aiSuperpower);
+    if (sp) parts.push(sp.systemPromptAddition);
+  }
+  if (payload.oretmPersona === 'mentor') {
+    parts.push('Персона: Дружелюбный наставник — объясняй тепло, пошагово и на примерах.');
+  } else if (payload.oretmPersona === 'techno-genius') {
+    parts.push('Персона: Дерзкий техно-гений — пиши смело, плотно, с инженерными инсайтами.');
+  } else if (payload.oretmPersona === 'philosopher') {
+    parts.push('Персона: Мудрый философ — раскрывай глубокие смыслы и связи.');
+  }
+  if (payload.aiDepth === 'fast') {
+    parts.push('Глубина ответа: БЫСТРО — компактно и сразу к сути.');
+  } else if (payload.aiDepth === 'deep') {
+    parts.push('Глубина ответа: ГЛУБОКИЙ АНАЛИЗ — подробный разбор, нюансы, альтернативы.');
+  }
+  if (typeof payload.socialCredit === 'number' && Number.isFinite(payload.socialCredit)) {
+    const sc = Math.trunc(payload.socialCredit);
+    if (sc >= 120) {
+      parts.push(`Социальный Кредит пользователя высокий (${sc}): отвечай максимально дружелюбно и подробно.`);
+    } else if (sc < 0) {
+      parts.push(`Социальный Кредит пользователя отрицательный (${sc}): отвечай сдержанно и прохладно.`);
+    }
+  }
+  if (Array.isArray(payload.memoryFacts) && payload.memoryFacts.length > 0) {
+    const facts = payload.memoryFacts
+      .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+      .slice(0, 30);
+    if (facts.length > 0) {
+      parts.push(`Факты о пользователе:\n- ${facts.join('\n- ')}`);
+    }
+  }
+  if (typeof payload.userProfileContext === 'string' && payload.userProfileContext.trim()) {
+    parts.push(payload.userProfileContext.trim());
+  }
+  if (typeof payload.projectInstruction === 'string' && payload.projectInstruction.trim()) {
+    parts.push(`Контекст проекта:\n${payload.projectInstruction.trim()}`);
+  }
+  if (typeof payload.activePluginsPrompt === 'string' && payload.activePluginsPrompt.trim()) {
+    parts.push(`Активные плагины:\n${payload.activePluginsPrompt.trim()}`);
+  }
+  if (typeof payload.voicePersonaPrompt === 'string' && payload.voicePersonaPrompt.trim()) {
+    parts.push(`Голосовой стиль ответа:\n${payload.voicePersonaPrompt.trim()}`);
+  }
+  if (typeof payload.systemInstruction === 'string' && payload.systemInstruction.trim()) {
+    parts.push(`Инструкция пользователя:\n${payload.systemInstruction.trim()}`);
+  }
+  return parts.join('\n\n');
+}
+
+function buildOpenAiContentFromMessage(msg: {
+  text?: string;
+  attachments?: Array<{ name?: string; mimeType?: string; dataUrl?: string }>;
+}): string | Array<{ type: string; text?: string; image_url?: { url: string } }> {
+  const atts = Array.isArray(msg.attachments) ? msg.attachments : [];
+  if (atts.length === 0) return msg.text || '';
+
+  const parts: Array<{ type: string; text?: string; image_url?: { url: string } }> = [];
+  for (const att of atts) {
+    if (!att?.dataUrl) continue;
+    if (att.mimeType?.startsWith('image/')) {
+      parts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
+    } else {
+      parts.push({ type: 'text', text: `[Прикреплённый файл: ${att.name || 'file'}]` });
+    }
+  }
+  if (msg.text && msg.text.trim()) {
+    parts.push({ type: 'text', text: msg.text });
+  } else if (parts.length > 0) {
+    parts.push({ type: 'text', text: 'Проанализируй прикреплённые материалы.' });
+  }
+  return parts.length > 0 ? parts : msg.text || '';
+}
+
+async function fetchChatWithApkFallback(
+  payload: Record<string, unknown>,
+  signal: AbortSignal
+): Promise<Response> {
+  const customRaw = typeof payload.customApiKey === 'string' ? payload.customApiKey.trim() : '';
+  const orKey =
+    (typeof payload.openRouterApiKey === 'string' && payload.openRouterApiKey.trim()) ||
+    (customRaw.startsWith('sk-or-') ? customRaw : '');
+
+  let backendErr: unknown = null;
+  try {
+    const backendRes = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    const contentType = backendRes.headers.get('content-type') || '';
+    const canFallbackToDirect =
+      backendRes.status === 404 ||
+      backendRes.status === 405 ||
+      contentType.includes('text/html') ||
+      (!backendRes.ok &&
+        (Boolean(orKey) ||
+          (payload.provider === 'gemini' && Boolean(customRaw) && !customRaw.startsWith('sk-or-'))));
+    if (!canFallbackToDirect) {
+      return backendRes;
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    backendErr = err;
+  }
+
+  const incomingMessages = Array.isArray(payload.messages)
+    ? (payload.messages as Array<{
+        role?: string;
+        text?: string;
+        attachments?: Array<{ name?: string; mimeType?: string; dataUrl?: string }>;
+      }>)
+    : [];
+  const systemText = buildStandaloneSystemInstruction(payload);
+
+  // If Gemini provider + non-OpenRouter Google API key in standalone APK, call Gemini REST directly
+  if (payload.provider === 'gemini' && customRaw && !customRaw.startsWith('sk-or-')) {
+    const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    for (let i = 0; i < geminiModels.length; i++) {
+      const mId = geminiModels[i];
+      try {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            mId
+          )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(customRaw)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemText }] },
+              contents: incomingMessages.map((m) => ({
+                role: m.role === 'model' ? 'model' : 'user',
+                parts: [
+                  ...(Array.isArray(m.attachments)
+                    ? m.attachments
+                        .map((att) => {
+                          if (!att?.dataUrl) return null;
+                          const idx = att.dataUrl.indexOf(',');
+                          if (idx === -1) return null;
+                          return {
+                            inlineData: {
+                              mimeType: att.mimeType || 'image/jpeg',
+                              data: att.dataUrl.slice(idx + 1),
+                            },
+                          };
+                        })
+                        .filter(Boolean)
+                    : []),
+                  { text: m.text || 'Проанализируй вложение.' },
+                ],
+              })),
+            }),
+            signal,
+          }
+        );
+        if (gRes.ok && gRes.body) {
+          const gReader = gRes.body.getReader();
+          const encoder = new TextEncoder();
+          const decoder = new TextDecoder('utf-8');
+          let buf = '';
+          const flushGeminiLine = (
+            rawLine: string,
+            controller: ReadableStreamDefaultController<Uint8Array>
+          ) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed.startsWith('data:')) return;
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr || dataStr === '[DONE]') return;
+            try {
+              const json = JSON.parse(dataStr) as {
+                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              };
+              const txt = json.candidates?.[0]?.content?.parts
+                ?.map((p) => p.text || '')
+                .join('');
+              if (txt) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`));
+              }
+            } catch {
+              // ignore
+            }
+          };
+          const stream = new ReadableStream<Uint8Array>({
+            async start(controller) {
+              try {
+                while (true) {
+                  const { done, value } = await gReader.read();
+                  if (done) break;
+                  buf += decoder.decode(value, { stream: true });
+                  const lines = buf.split('\n');
+                  buf = lines.pop() ?? '';
+                  for (const line of lines) {
+                    flushGeminiLine(line, controller);
+                  }
+                }
+                if (buf.trim()) {
+                  flushGeminiLine(buf, controller);
+                }
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ modelUsed: mId })}\n\n`));
+                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                controller.close();
+              } catch (e) {
+                controller.error(e);
+              }
+            },
+          });
+          return new Response(stream, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+          });
+        }
+        if ((gRes.status === 404 || gRes.status === 429) && i < geminiModels.length - 1) {
+          continue;
+        }
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') throw e;
+      }
+    }
+  }
+
+  if (!orKey) {
+    if (backendErr instanceof Error) throw backendErr;
+    throw new Error(
+      'Серверный маршрут /api/chat недоступен в APK-режиме (404). Укажите свой ключ OpenRouter (sk-or-...) или Gemini API в Настройках → «Модель и API».'
+    );
+  }
+
+  const rawModel =
+    typeof payload.openRouterModel === 'string' && payload.openRouterModel.trim()
+      ? payload.openRouterModel.trim().replace(/:online$/, '')
+      : 'openrouter/auto';
+  const normalizedPrimary = DIRECT_DEPRECATED_OR_MODELS.has(rawModel)
+    ? 'openrouter/auto'
+    : rawModel;
+  const candidateModels = Array.from(
+    new Set([
+      normalizedPrimary,
+      'openrouter/auto',
+      'openrouter/free',
+      'google/gemma-3-27b-it:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'qwen/qwen2.5-vl-72b-instruct:free',
+      'deepseek/deepseek-r1:free',
+    ])
+  );
+
+  const openAiMessages = [
+    ...(systemText ? [{ role: 'system', content: systemText }] : []),
+    ...incomingMessages.map((m) => ({
+      role: m.role === 'model' ? 'assistant' : 'user',
+      content: buildOpenAiContentFromMessage(m),
+    })),
+  ];
+
+  const RETRYABLE_DIRECT_OR_STATUSES = new Set([
+    400, 402, 404, 408, 429, 500, 502, 503, 504,
+  ]);
+  let lastFailStatus = 502;
+  let lastFailErr = '';
+
+  for (let i = 0; i < candidateModels.length; i++) {
+    let usedModel = candidateModels[i];
+    const hasNext = i < candidateModels.length - 1;
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${orKey}`,
+          'HTTP-Referer':
+            typeof window !== 'undefined' ? window.location.origin : 'https://oretm-ai.app',
+          'X-Title': 'ORETM AI',
+        },
+        body: JSON.stringify({
+          model: usedModel,
+          messages: openAiMessages,
+          temperature: typeof payload.temperature === 'number' ? payload.temperature : 1.0,
+          stream: true,
+        }),
+        signal,
+      });
+    } catch (fetchErr) {
+      if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') throw fetchErr;
+      if (hasNext) continue;
+      return new Response(
+        JSON.stringify({ error: 'Не удалось подключиться к https://openrouter.ai.' }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!upstreamRes.ok) {
+      lastFailStatus = upstreamRes.status;
+      lastFailErr = await upstreamRes.text().catch(() => '');
+      if (RETRYABLE_DIRECT_OR_STATUSES.has(upstreamRes.status) && hasNext) {
+        continue;
+      }
+      let cleanErr = `HTTP ${upstreamRes.status}: ошибка OpenRouter.`;
+      try {
+        const parsed = JSON.parse(lastFailErr) as { error?: { message?: string } };
+        if (parsed?.error?.message) {
+          cleanErr = `OpenRouter (${upstreamRes.status}): ${parsed.error.message}`;
+        }
+      } catch {
+        // keep cleanErr
+      }
+      return new Response(JSON.stringify({ error: cleanErr }), {
+        status: upstreamRes.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (!upstreamRes.body) {
+      if (hasNext) continue;
+      return new Response(
+        JSON.stringify({ error: 'OpenRouter не вернул поток ответа.' }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Buffer until the first valid text chunk so empty-stream or mid-stream init errors fall back to openrouter/auto
+    const upstreamReader = upstreamRes.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    const initialChunks: string[] = [];
+    let streamErrorMsg: string | null = null;
+
+    const extractTextsFromLine = (rawLine: string): string[] => {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) return [];
+      const dataStr = line.slice(5).trim();
+      if (!dataStr || dataStr === '[DONE]') return [];
+      try {
+        const parsed = JSON.parse(dataStr) as {
+          model?: string;
+          error?: { message?: string };
+          choices?: Array<{
+            delta?: { content?: string | null };
+            message?: { content?: string | null };
+          }>;
+        };
+        if (parsed.error?.message) {
+          streamErrorMsg = parsed.error.message;
+          return [];
+        }
+        if (parsed.model) usedModel = parsed.model;
+        const txt =
+          parsed.choices?.[0]?.delta?.content ??
+          parsed.choices?.[0]?.message?.content ??
+          '';
+        return txt ? [txt] : [];
+      } catch {
+        return [];
+      }
+    };
+
+    let upstreamFinishedEarly = false;
+    while (initialChunks.length === 0 && !streamErrorMsg) {
+      const { done, value } = await upstreamReader.read();
+      if (done) {
+        if (buffer.trim()) {
+          initialChunks.push(...extractTextsFromLine(buffer));
+          buffer = '';
+        }
+        upstreamFinishedEarly = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const rawLine of lines) {
+        initialChunks.push(...extractTextsFromLine(rawLine));
+      }
+    }
+
+    if ((streamErrorMsg || initialChunks.length === 0) && hasNext) {
+      lastFailErr = streamErrorMsg || 'Empty OpenRouter stream';
+      try {
+        await upstreamReader.cancel();
+      } catch {
+        // ignore cancel error
+      }
+      continue;
+    }
+
+    if (streamErrorMsg) {
+      return new Response(JSON.stringify({ error: `OpenRouter: ${streamErrorMsg}` }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (initialChunks.length === 0) {
+      return new Response(
+        JSON.stringify({
+          error:
+            lastFailErr ||
+            'OpenRouter вернул пустой ответ. Выберите модель «Auto (Умный выбор)» в Настройках.',
+        }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const encoder = new TextEncoder();
+    const normalizedStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          for (const chunkText of initialChunks) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ text: chunkText })}\n\n`)
+            );
+          }
+          if (!upstreamFinishedEarly) {
+            while (true) {
+              const { done, value } = await upstreamReader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() ?? '';
+              for (const rawLine of lines) {
+                for (const txt of extractTextsFromLine(rawLine)) {
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`)
+                  );
+                }
+              }
+            }
+            if (buffer.trim()) {
+              for (const txt of extractTextsFromLine(buffer)) {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`)
+                );
+              }
+            }
+          }
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ modelUsed: usedModel })}\n\n`)
+          );
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+
+    return new Response(normalizedStream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+    });
+  }
+
+  return new Response(
+    JSON.stringify({ error: lastFailErr || `HTTP ${lastFailStatus}: Не удалось получить ответ OpenRouter.` }),
+    { status: lastFailStatus, headers: { 'Content-Type': 'application/json' } }
+  );
+}
+
+async function fetchImageWithApkFallback(
+  params: {
+    prompt: string;
+    imageModel: FreeImageModelId;
+    width: number;
+    height: number;
+    openRouterApiKey: string;
+  },
+  signal: AbortSignal
+): Promise<{
+  ok: boolean;
+  status: number;
+  data: {
+    imageUrl?: string;
+    mimeType?: string;
+    caption?: string;
+    error?: string;
+    moderated?: boolean;
+  };
+}> {
+  let backendUnavailable = false;
+  try {
+    const resp = await fetch('/api/image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal,
+    });
+    const contentType = resp.headers.get('content-type') || '';
+    if (
+      resp.status === 404 ||
+      resp.status === 405 ||
+      contentType.includes('text/html')
+    ) {
+      backendUnavailable = true;
+    } else {
+      const data = (await resp.json().catch(() => ({}))) as {
+        imageUrl?: string;
+        mimeType?: string;
+        caption?: string;
+        error?: string;
+        moderated?: boolean;
+      };
+      return { ok: resp.ok, status: resp.status, data };
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    backendUnavailable = true;
+  }
+
+  if (!backendUnavailable) {
+    return {
+      ok: false,
+      status: 500,
+      data: { error: 'Не удалось получить изображение с сервера.' },
+    };
+  }
+
+  const pollinationsModel =
+    params.imageModel === 'turbo'
+      ? 'turbo'
+      : params.imageModel === 'flux-realism'
+      ? 'flux-realism'
+      : 'flux';
+
+  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+    params.prompt
+  )}?width=${params.width}&height=${params.height}&nologo=true&model=${encodeURIComponent(
+    pollinationsModel
+  )}`;
+
+  try {
+    const imgRes = await fetch(pollinationsUrl, { signal });
+    if (imgRes.ok) {
+      const blob = await imgRes.blob();
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve(typeof reader.result === 'string' ? reader.result : pollinationsUrl);
+        reader.onerror = () => resolve(pollinationsUrl);
+        reader.readAsDataURL(blob);
+      });
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          imageUrl: dataUrl,
+          mimeType: blob.type || 'image/jpeg',
+        },
+      };
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      imageUrl: pollinationsUrl,
+      mimeType: 'image/jpeg',
+    },
+  };
+}
+
 function loadSessionsForProfile(profileId: string): ChatSession[] {
   try {
     const raw = localStorage.getItem(getSessionsKey(profileId));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed
+        const sanitized = parsed
           .filter(
             (s): s is ChatSession =>
               Boolean(s) && typeof s.id === 'string' && Array.isArray(s.messages)
           )
           .map((s) => ({
             ...s,
+            title: typeof s.title === 'string' && s.title ? s.title : 'Новый чат',
             isLocked: Boolean(s.isLocked),
             messages: s.messages.filter((m) => m && !m.isError && !m.isVideoGenerating),
           }));
+        if (sanitized.length > 0) return sanitized;
       }
     }
 
@@ -1024,6 +1954,12 @@ interface AppHeaderProps {
   settings: AppSettings;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
   onOpenModelSettings: () => void;
+  brandMenuCloseRef?: MutableRefObject<(() => void) | null>;
+  onBrandMenuOpenChange?: (open: boolean) => void;
+  dynamicMoodStatus?: string;
+  activeAvatarFrameId?: AvatarFrameId | null;
+  showCrown?: boolean;
+  onOpenFreibergRpg?: () => void;
 }
 
 function AppHeader({
@@ -1047,12 +1983,31 @@ function AppHeader({
   settings,
   onUpdateSettings,
   onOpenModelSettings,
+  brandMenuCloseRef,
+  onBrandMenuOpenChange,
+  dynamicMoodStatus,
+  activeAvatarFrameId,
+  showCrown = false,
+  onOpenFreibergRpg,
 }: AppHeaderProps) {
   const { language, t } = useI18n();
   const s = getSettingsI18n(language);
   const f = getFeatureI18n(language);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const brandMenuRef = useRef<HTMLDivElement>(null);
+  const logoTapTimestampsRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    onBrandMenuOpenChange?.(brandMenuOpen);
+  }, [brandMenuOpen, onBrandMenuOpenChange]);
+
+  useEffect(() => {
+    if (!brandMenuCloseRef) return;
+    brandMenuCloseRef.current = () => setBrandMenuOpen(false);
+    return () => {
+      brandMenuCloseRef.current = null;
+    };
+  }, [brandMenuCloseRef]);
 
   useEffect(() => {
     if (!brandMenuOpen) return;
@@ -1079,6 +2034,7 @@ function AppHeader({
   const isKazakhHeader = culturalLang === 'kk';
   const isMongolianHeader = culturalLang === 'mn';
   const isRussianHeader = culturalLang === 'ru';
+  const isNewYearHeader = !incognitoMode && settings.specialChatTheme === 'new-year';
   const culturalBadgeText =
     !incognitoMode && culturalTheme
       ? s.culturalThemes[culturalTheme.language]?.badge ?? culturalTheme.badgeText
@@ -1087,6 +2043,29 @@ function AppHeader({
   return (
     <header className="m3-glass-bar shrink-0 sticky top-0 z-30 min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-5 py-1.5 bg-[#F7F9FD]/85 dark:bg-[#121318]/85 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.06] flex items-center relative">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {isNewYearHeader && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-4 overflow-hidden flex items-end justify-between px-1"
+          >
+            <div className="absolute inset-x-0 top-0.5 h-[1.5px] bg-gradient-to-r from-emerald-500/45 via-amber-400/55 to-rose-500/45" />
+            {Array.from({ length: 24 }).map((_, idx) => {
+              const palette = ['#10B981', '#F59E0B', '#F43F5E', '#38BDF8'];
+              const col = palette[idx % palette.length];
+              return (
+                <span
+                  key={idx}
+                  className="m3-ny-garland-bulb w-2 h-2.5 rounded-full shrink-0"
+                  style={{
+                    backgroundColor: col,
+                    boxShadow: `0 0 8px 2px ${col}`,
+                    animationDelay: `${(idx % 6) * 0.28}s`,
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
         {isKazakhHeader && (
           <div
             aria-hidden="true"
@@ -1154,18 +2133,40 @@ function AppHeader({
           <div ref={brandMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => setBrandMenuOpen((v) => !v)}
+              onClick={() => {
+                const now = Date.now();
+                const recent = [...logoTapTimestampsRef.current, now].filter(
+                  (ts) => now - ts < 4500
+                );
+                if (recent.length >= 5) {
+                  logoTapTimestampsRef.current = [];
+                  setBrandMenuOpen(false);
+                  onOpenFreibergRpg?.();
+                  return;
+                }
+                logoTapTimestampsRef.current = recent;
+                setBrandMenuOpen((v) => !v);
+              }}
               aria-expanded={brandMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 sm:gap-2 font-display text-[15px] sm:text-[17px] font-semibold tracking-tight text-[#111318] dark:text-[#F0F2F8] px-1.5 py-1 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.97] transition-all text-start"
             >
               <OretmLogo size={28} withBadgeBackground shape={logoShape} />
-              <span>ORETM AI</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 ${
-                  brandMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <span className="flex flex-col items-start min-w-0">
+                <span className="inline-flex items-center gap-1 font-display text-[15px] sm:text-[16.5px] font-semibold tracking-tight text-[#111318] dark:text-[#F0F2F8] leading-tight">
+                  <span>ORETM AI</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 ${
+                      brandMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+                {dynamicMoodStatus && (
+                  <span className="text-[10px] sm:text-[10.5px] font-medium text-[#5A5F72] dark:text-[#9FA4B5] truncate max-w-[140px] sm:max-w-[230px] leading-none mt-0.5">
+                    {dynamicMoodStatus}
+                  </span>
+                )}
+              </span>
             </button>
 
             <AnimatePresence>
@@ -1427,6 +2428,116 @@ function AppHeader({
 
                   <div className="h-px bg-black/[0.06] dark:bg-white/[0.07]" />
 
+                  {/* 5 AI Superpowers Thinking Style Switcher */}
+                  <div className="space-y-1.5">
+                    <div className="px-1 flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5]">
+                        Режим ИИ (Суперсила)
+                      </span>
+                      <span className="text-[10.5px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--m3-accent-ink)' }}>
+                        <MaterialFeatureIcon
+                          iconKey={AI_SUPERPOWERS.find((sp) => sp.id === settings.aiSuperpower)?.iconKey ?? 'sparkle'}
+                          className="w-3 h-3 shrink-0"
+                        />
+                        <span>{AI_SUPERPOWERS.find((sp) => sp.id === settings.aiSuperpower)?.name ?? 'Universal'}</span>
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-1">
+                      {AI_SUPERPOWERS.map((sp) => {
+                        const selected = settings.aiSuperpower === sp.id;
+                        return (
+                          <button
+                            key={sp.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={selected}
+                            onClick={() => onUpdateSettings({ aiSuperpower: sp.id })}
+                            style={
+                              selected
+                                ? {
+                                    backgroundColor: 'var(--m3-accent-container)',
+                                    color: 'var(--m3-on-accent-container)',
+                                  }
+                                : undefined
+                            }
+                            className={`w-full min-h-[38px] px-2.5 py-1 rounded-xl flex items-center justify-between gap-2 text-start m3-transition ${
+                              selected
+                                ? 'font-semibold'
+                                : 'bg-[#F4F6FB] dark:bg-[#252831] text-[#1A1C22] dark:text-[#E6E1E5] hover:bg-[#EAEFF8] dark:hover:bg-[#2D313B]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <MaterialFeatureIcon iconKey={sp.iconKey} className="w-3.5 h-3.5 shrink-0" />
+                              <span className="text-xs truncate">
+                                {sp.name}{' '}
+                                <span className="opacity-70 text-[10.5px]">({sp.analogLabel})</span>
+                              </span>
+                            </span>
+                            {selected && (
+                              <Check
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--m3-accent-ink)' }}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="h-px bg-black/[0.06] dark:bg-white/[0.07]" />
+
+                  {/* AI Response Depth Selector */}
+                  <div className="space-y-1.5">
+                    <div className="px-1 flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5]">
+                        Глубина ответа ИИ
+                      </span>
+                      <span className="text-[10.5px] font-semibold" style={{ color: 'var(--m3-accent-ink)' }}>
+                        {settings.aiDepth === 'fast'
+                          ? 'Быстро'
+                          : settings.aiDepth === 'deep'
+                          ? 'Глубокий анализ'
+                          : 'Баланс'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: 'fast', label: 'Быстро' },
+                          { id: 'balanced', label: 'Баланс' },
+                          { id: 'deep', label: 'Глубоко' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = settings.aiDepth === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onUpdateSettings({ aiDepth: opt.id })}
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: 'var(--m3-accent)',
+                                    color: 'var(--m3-on-accent)',
+                                  }
+                                : undefined
+                            }
+                            className={`min-h-[34px] px-2 rounded-xl text-[11px] font-semibold m3-transition ${
+                              active
+                                ? 'shadow-xs'
+                                : 'bg-[#F4F6FB] dark:bg-[#252831] text-[#323746] dark:text-[#D5D9E6]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="h-px bg-black/[0.06] dark:bg-white/[0.07]" />
+
                   {/* Quick Model Switcher */}
                   <div className="space-y-1">
                     <div className="px-1 flex items-center justify-between gap-2">
@@ -1549,6 +2660,35 @@ function AppHeader({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {!incognitoMode && (
+            <button
+              type="button"
+              onClick={() => {
+                playFeedback(settings.hapticsAndSound, 'done');
+                onUpdateSettings({
+                  specialChatTheme: isNewYearHeader ? null : 'new-year',
+                  autoCountryStyle: false,
+                  chatBackgroundId: null,
+                });
+              }}
+              aria-pressed={isNewYearHeader}
+              aria-label="Новогодний режим"
+              title="Новогодний режим (Снег, гирлянды и зимние пузырьки)"
+              className={`inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full text-xs font-bold transition-all duration-200 active:scale-[0.95] whitespace-nowrap shrink-0 border ${
+                isNewYearHeader
+                  ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white border-emerald-300/70 shadow-[0_0_16px_rgba(16,185,129,0.42)]'
+                  : 'bg-[#EEF4FB] hover:bg-[#E0ECFA] dark:bg-[#1D2430] dark:hover:bg-[#252E3D] border-sky-400/30 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {isNewYearHeader ? (
+                <Snowflake className="w-4 h-4 shrink-0 animate-spin" style={{ animationDuration: '6s' }} />
+              ) : (
+                <TreePine className="w-4 h-4 shrink-0" />
+              )}
+              <span className="hidden min-[430px]:inline">Новый год</span>
+            </button>
+          )}
+
           {hasMessages && onClearCurrentChat && (
             <button
               type="button"
@@ -1599,7 +2739,7 @@ function AppHeader({
                   ? 'Скрытый профиль'
                   : extendedProfile?.displayName || activeProfile?.name || 'Профиль'
               }
-              className="rounded-full p-0.5 ring-2 ring-[var(--m3-accent)]/40 active:scale-[0.94] transition-all duration-200 focus-visible:outline-none shrink-0"
+              className="rounded-full p-0.5 ring-2 ring-[var(--m3-accent)]/40 active:scale-[0.94] transition-all duration-200 focus-visible:outline-none shrink-0 overflow-visible"
             >
               <UserAvatarDisplay
                 name={
@@ -1609,6 +2749,9 @@ function AppHeader({
                 }
                 avatarUrl={extendedProfile?.avatarUrl || activeProfile?.avatarUrl}
                 presetAvatarId={extendedProfile?.presetAvatarId}
+                frameId={activeAvatarFrameId}
+                showCrown={showCrown}
+                crownSizeClass="w-4 h-4 -top-2"
                 sizeClass="w-8 h-8 sm:w-9 sm:h-9 text-xs"
                 iconSizeClass="w-4 h-4"
               />
@@ -1638,16 +2781,16 @@ const QUICK_MODELS: Array<{
   model?: ModelTier;
 }> = [
   {
+    id: 'or-auto',
+    label: 'OpenRouter · Auto Smart',
+    provider: 'openrouter',
+    openRouterModel: 'openrouter/auto',
+  },
+  {
     id: 'or-free',
     label: 'OpenRouter · Auto Free',
     provider: 'openrouter',
     openRouterModel: 'openrouter/free',
-  },
-  {
-    id: 'or-gemini',
-    label: 'OpenRouter · Gemini 2.0 Flash',
-    provider: 'openrouter',
-    openRouterModel: 'google/gemini-2.0-flash-exp:free',
   },
   {
     id: 'or-deepseek',
@@ -1677,7 +2820,8 @@ const QUICK_MODELS: Array<{
 
 function getShortModelChipLabel(settings: AppSettings): string {
   if (settings.provider === 'openrouter') {
-    const m = settings.openRouterModel || 'openrouter/free';
+    const m = settings.openRouterModel || 'openrouter/auto';
+    if (m === 'openrouter/auto') return 'OR · Auto';
     if (m === 'openrouter/free') return 'OR · Free';
     const part = m.split('/').pop() || m;
     return part.replace(/:free$/i, '').slice(0, 18);
@@ -1766,6 +2910,31 @@ export default function App() {
   const [banState, setBanState] = useState<GenerationBanState>(() =>
     loadGenerationBanState(profileId)
   );
+  const [fortuneWheelState, setFortuneWheelState] = useState<FortuneWheelState>(() =>
+    loadFortuneWheelForProfile(profileId)
+  );
+  const fortuneWheelRef = useRef<FortuneWheelState>(fortuneWheelState);
+  fortuneWheelRef.current = fortuneWheelState;
+  const [winterEventState, setWinterEventState] = useState<WinterEventPassState>(() =>
+    loadWinterEventPassForProfile(profileId)
+  );
+  const winterEventRef = useRef<WinterEventPassState>(winterEventState);
+  winterEventRef.current = winterEventState;
+  const [adventState, setAdventState] = useState<AdventCalendarState>(() =>
+    loadAdventStateForProfile(profileId)
+  );
+  const adventStateRef = useRef<AdventCalendarState>(adventState);
+  adventStateRef.current = adventState;
+  const [lootInventory, setLootInventory] = useState<LootInventoryState>(() =>
+    loadLuckAndInventoryForProfile(profileId)
+  );
+  const lootInventoryRef = useRef<LootInventoryState>(lootInventory);
+  lootInventoryRef.current = lootInventory;
+  const [socialCreditTrackState, setSocialCreditTrackState] =
+    useState<SocialCreditTrackState>(() => loadSocialCreditTrackForProfile(profileId));
+  const socialCreditTrackRef = useRef<SocialCreditTrackState>(socialCreditTrackState);
+  socialCreditTrackRef.current = socialCreditTrackState;
+  const [freibergRpgOpen, setFreibergRpgOpen] = useState(false);
   const [nowTs, setNowTs] = useState<number>(() => Date.now());
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>(() =>
     loadScheduledForProfile(profileId)
@@ -1832,25 +3001,65 @@ export default function App() {
   const [pinModalDraft, setPinModalDraft] = useState('');
   const [pinModalError, setPinModalError] = useState('');
   const [speciiEasterEggOpen, setSpeciiEasterEggOpen] = useState(false);
+  const [triLobotryasaEggOpen, setTriLobotryasaEggOpen] = useState(false);
+  const [ataturkEggOpen, setAtaturkEggOpen] = useState(false);
+  const [isEventPassOpen, setIsEventPassOpen] = useState(false);
+  const [isAdventOpen, setIsAdventOpen] = useState(false);
+  const [isIronCrateTeaserOpen, setIsIronCrateTeaserOpen] = useState(false);
+  const [scCatastropheOpen, setScCatastropheOpen] = useState(false);
+  const [scMilestoneBanner, setScMilestoneBanner] = useState<{
+    id: number;
+    title: string;
+    subtitle: string;
+    tone: 'gold-green' | 'red-alarm';
+    soundKind: SocialCreditSoundKind;
+  } | null>(null);
+  const scMilestoneTimerRef = useRef<number | null>(null);
+  const prevScTrackerRef = useRef<{ profileId: string; score: number }>({
+    profileId,
+    score: socialCredit.score,
+  });
+  const pendingChestScRevealRef = useRef<{
+    prevScore: number;
+    currScore: number;
+  } | null>(null);
+  const [isGamesModalOpen, setIsGamesModalOpen] = useState(false);
+  const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState(false);
+  const [quoteCardMessage, setQuoteCardMessage] = useState<ChatMessage | null>(null);
+  const [isBrandMenuOpen, setIsBrandMenuOpen] = useState(false);
+  const [settingsDepth, setSettingsDepth] = useState(0);
+  const settingsBackRef = useRef<(() => boolean) | null>(null);
+  const brandMenuCloseRef = useRef<(() => void) | null>(null);
+  const pushedHistoryDepthRef = useRef(0);
+  const ignorePopCountRef = useRef(0);
   const [storeSubTabOverride, setStoreSubTabOverride] = useState<
-    'plans' | 'store' | 'promocodes' | 'receipts' | null
+    StoreInitialTab | null
   >(null);
+  const [storeChestDrop, setStoreChestDrop] = useState<ChestDropSummary | null>(
+    null
+  );
+  const [activeChestBatchTier, setActiveChestBatchTier] =
+    useState<ChestTierId | null>(null);
+  const [activeJarSession, setActiveJarSession] =
+    useState<ActiveJarSession | null>(null);
   const [socialCreditToast, setSocialCreditToast] = useState<{
     id: number;
     text: string;
     tone: 'warning' | 'success' | 'danger' | 'neutral';
+    scSoundKind?: SocialCreditSoundKind;
   } | null>(null);
   const socialCreditToastTimerRef = useRef<number | null>(null);
 
   const showSocialCreditToast = useCallback(
     (
       text: string,
-      tone: 'warning' | 'success' | 'danger' | 'neutral' = 'neutral'
+      tone: 'warning' | 'success' | 'danger' | 'neutral' = 'neutral',
+      scSoundKind?: SocialCreditSoundKind
     ) => {
       if (socialCreditToastTimerRef.current) {
         window.clearTimeout(socialCreditToastTimerRef.current);
       }
-      setSocialCreditToast({ id: Date.now(), text, tone });
+      setSocialCreditToast({ id: Date.now(), text, tone, scSoundKind });
       socialCreditToastTimerRef.current = window.setTimeout(() => {
         setSocialCreditToast(null);
         socialCreditToastTimerRef.current = null;
@@ -1872,6 +3081,59 @@ export default function App() {
     socialCredit.banKind === 'six_months' && socialCreditBanRemainingMs > 0;
   const isHourlySocialBan =
     socialCredit.banKind === 'hourly' && socialCreditBanRemainingMs > 0;
+
+  const adventTrialRemainingMs =
+    adventState.plusTrialExpiresAt && adventState.plusTrialExpiresAt > nowTs
+      ? adventState.plusTrialExpiresAt - nowTs
+      : 0;
+
+  const effectiveSubscriptionTier: SubscriptionTierId =
+    tokenEconomy.subscriptionTier === 'basic' && adventTrialRemainingMs > 0
+      ? 'plus'
+      : tokenEconomy.subscriptionTier;
+
+  const effectiveTokenEconomy = useMemo<TokenEconomyState>(
+    () =>
+      effectiveSubscriptionTier === tokenEconomy.subscriptionTier
+        ? tokenEconomy
+        : { ...tokenEconomy, subscriptionTier: effectiveSubscriptionTier },
+    [tokenEconomy, effectiveSubscriptionTier]
+  );
+
+  const isVipActive =
+    effectiveSubscriptionTier !== 'basic' ||
+    Boolean(fortuneWheelState.vipPluginsUntil && fortuneWheelState.vipPluginsUntil > nowTs);
+
+  const isCrownUnlocked =
+    isVipActive ||
+    winterEventState.vipPassUnlocked ||
+    winterEventState.crownUnlocked ||
+    tokenEconomy.ownedItemIds.includes('ornament:crown');
+
+  const isCrownEquippedVisible = Boolean(
+    isCrownUnlocked && (extendedProfile.crownEquipped ?? isVipActive)
+  );
+
+  const effectiveActiveAvatarFrameId = useMemo<AvatarFrameId | null>(() => {
+    if (!winterEventState.activeFrameId) return null;
+    if (
+      isVipActive ||
+      winterEventState.unlockedFrames.includes(winterEventState.activeFrameId)
+    ) {
+      return winterEventState.activeFrameId;
+    }
+    return null;
+  }, [winterEventState.activeFrameId, winterEventState.unlockedFrames, isVipActive]);
+
+  const dynamicMoodStatus = useMemo(
+    () =>
+      getOretmDynamicMoodStatus(
+        socialCredit.score,
+        isVipActive,
+        new Date(nowTs)
+      ),
+    [socialCredit.score, isVipActive, nowTs]
+  );
 
   const culturalTheme = useMemo(
     () =>
@@ -1903,7 +3165,7 @@ export default function App() {
     ? incognitoMessages
     : isEphemeralMode
     ? ephemeralMessages
-    : activeSession.messages;
+    : (activeSession?.messages ?? []);
 
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeSession.projectId),
@@ -1953,14 +3215,14 @@ export default function App() {
           const nextMessages = updater(s.messages);
           return {
             ...s,
-            title: deriveSessionTitle(nextMessages),
+            title: deriveSessionTitle(nextMessages, settings.autoChatTitles),
             messages: nextMessages,
             updatedAt: Date.now(),
           };
         })
       );
     },
-    []
+    [settings.autoChatTitles]
   );
 
   // Persist profiles list & active profile ID
@@ -1992,9 +3254,60 @@ export default function App() {
   }, [activeView]);
 
   useEffect(() => {
-    if (!speciiEasterEggOpen && !clearChatModalSessionId && !pinModalState) return;
+    if (
+      !speciiEasterEggOpen &&
+      !triLobotryasaEggOpen &&
+      !ataturkEggOpen &&
+      !isEventPassOpen &&
+      !isAdventOpen &&
+      !isIronCrateTeaserOpen &&
+      !scCatastropheOpen &&
+      !isGamesModalOpen &&
+      !isTemplatesModalOpen &&
+      !quoteCardMessage &&
+      !clearChatModalSessionId &&
+      !pinModalState
+    ) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (scCatastropheOpen) {
+        setScCatastropheOpen(false);
+        return;
+      }
+      if (quoteCardMessage) {
+        setQuoteCardMessage(null);
+        return;
+      }
+      if (isGamesModalOpen) {
+        setIsGamesModalOpen(false);
+        return;
+      }
+      if (isTemplatesModalOpen) {
+        setIsTemplatesModalOpen(false);
+        return;
+      }
+      if (isIronCrateTeaserOpen) {
+        setIsIronCrateTeaserOpen(false);
+        return;
+      }
+      if (ataturkEggOpen) {
+        setAtaturkEggOpen(false);
+        return;
+      }
+      if (isAdventOpen) {
+        setIsAdventOpen(false);
+        return;
+      }
+      if (isEventPassOpen) {
+        setIsEventPassOpen(false);
+        return;
+      }
+      if (triLobotryasaEggOpen) {
+        setTriLobotryasaEggOpen(false);
+        return;
+      }
       if (speciiEasterEggOpen) {
         setSpeciiEasterEggOpen(false);
         return;
@@ -2013,10 +3326,218 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     speciiEasterEggOpen,
+    triLobotryasaEggOpen,
+    ataturkEggOpen,
+    isEventPassOpen,
+    isAdventOpen,
+    isIronCrateTeaserOpen,
+    scCatastropheOpen,
+    isGamesModalOpen,
+    isTemplatesModalOpen,
+    quoteCardMessage,
     clearChatModalSessionId,
     isClearingChatWithSummary,
     pinModalState,
   ]);
+
+  // Unified Native Android Back Button / Edge-Swipe (popstate) Navigation Stack
+  const currentOverlayDepth =
+    (activeView !== 'chat' ? 1 : 0) +
+    (isDrawerOpen ? 1 : 0) +
+    (isSettingsOpen ? Math.max(1, settingsDepth) : 0) +
+    (isBrandMenuOpen ? 1 : 0) +
+    (isAuthOpen ? 1 : 0) +
+    (isWelcomeAuthOpen ? 1 : 0) +
+    (isPremiumOpen ? 1 : 0) +
+    (quotaModalKind ? 1 : 0) +
+    (isVoiceLiveOpen ? 1 : 0) +
+    (isAiCameraOpen ? 1 : 0) +
+    (pinModalState ? 1 : 0) +
+    (clearChatModalSessionId ? 1 : 0) +
+    (forwardingMessage ? 1 : 0) +
+    (speciiEasterEggOpen ? 1 : 0) +
+    (triLobotryasaEggOpen ? 1 : 0) +
+    (ataturkEggOpen ? 1 : 0) +
+    (isEventPassOpen ? 1 : 0) +
+    (isAdventOpen ? 1 : 0) +
+    (isIronCrateTeaserOpen ? 1 : 0) +
+    (scCatastropheOpen ? 1 : 0) +
+    (isGamesModalOpen ? 1 : 0) +
+    (isTemplatesModalOpen ? 1 : 0) +
+    (quoteCardMessage ? 1 : 0) +
+    (storeChestDrop ? 1 : 0) +
+    (activeJarSession ? 1 : 0);
+
+  useEffect(() => {
+    const pushed = pushedHistoryDepthRef.current;
+    if (currentOverlayDepth > pushed) {
+      const diff = currentOverlayDepth - pushed;
+      for (let i = 0; i < diff; i++) {
+        window.history.pushState(
+          { modal: true, oretmLayer: pushed + i + 1 },
+          ''
+        );
+      }
+      pushedHistoryDepthRef.current = currentOverlayDepth;
+    } else if (currentOverlayDepth < pushed) {
+      const diff = pushed - currentOverlayDepth;
+      pushedHistoryDepthRef.current = currentOverlayDepth;
+      ignorePopCountRef.current += diff;
+      window.history.go(-diff);
+    }
+  }, [currentOverlayDepth]);
+
+  const handlePopStateBackRef = useRef<() => void>(() => {});
+  handlePopStateBackRef.current = () => {
+    if (scCatastropheOpen) {
+      setScCatastropheOpen(false);
+      return;
+    }
+    if (activeJarSession) {
+      setActiveJarSession(null);
+      return;
+    }
+    if (storeChestDrop) {
+      pendingChestScRevealRef.current = null;
+      setStoreChestDrop(null);
+      setActiveChestBatchTier(null);
+      return;
+    }
+    if (quoteCardMessage) {
+      setQuoteCardMessage(null);
+      return;
+    }
+    if (isGamesModalOpen) {
+      setIsGamesModalOpen(false);
+      return;
+    }
+    if (isTemplatesModalOpen) {
+      setIsTemplatesModalOpen(false);
+      return;
+    }
+    if (isIronCrateTeaserOpen) {
+      setIsIronCrateTeaserOpen(false);
+      return;
+    }
+    if (ataturkEggOpen) {
+      setAtaturkEggOpen(false);
+      return;
+    }
+    if (isAdventOpen) {
+      setIsAdventOpen(false);
+      return;
+    }
+    if (isEventPassOpen) {
+      setIsEventPassOpen(false);
+      return;
+    }
+    if (triLobotryasaEggOpen) {
+      setTriLobotryasaEggOpen(false);
+      return;
+    }
+    if (speciiEasterEggOpen) {
+      setSpeciiEasterEggOpen(false);
+      return;
+    }
+    if (pinModalState) {
+      setPinModalState(null);
+      return;
+    }
+    if (clearChatModalSessionId) {
+      if (!isClearingChatWithSummary) setClearChatModalSessionId(null);
+      return;
+    }
+    if (forwardingMessage) {
+      setForwardingMessage(null);
+      return;
+    }
+    if (isPremiumOpen) {
+      setIsPremiumOpen(false);
+      return;
+    }
+    if (quotaModalKind) {
+      setQuotaModalKind(null);
+      return;
+    }
+    if (isAuthOpen) {
+      setIsAuthOpen(false);
+      return;
+    }
+    if (isWelcomeAuthOpen) {
+      setIsWelcomeAuthOpen(false);
+      return;
+    }
+    if (isAiCameraOpen) {
+      setIsAiCameraOpen(false);
+      return;
+    }
+    if (isVoiceLiveOpen) {
+      setIsVoiceLiveOpen(false);
+      return;
+    }
+    if (isBrandMenuOpen) {
+      brandMenuCloseRef.current?.();
+      return;
+    }
+    if (isSettingsOpen) {
+      const handledInside = settingsBackRef.current?.();
+      if (!handledInside) {
+        setIsSettingsOpen(false);
+      }
+      return;
+    }
+    if (isDrawerOpen) {
+      setIsDrawerOpen(false);
+      return;
+    }
+    if (activeView !== 'chat') {
+      setStoreSubTabOverride(null);
+      setActiveView('chat');
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (ignorePopCountRef.current > 0) {
+        ignorePopCountRef.current -= 1;
+        return;
+      }
+      pushedHistoryDepthRef.current = Math.max(0, pushedHistoryDepthRef.current - 1);
+      handlePopStateBackRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Extra WebView Pull-to-Refresh guard at top edge
+  useEffect(() => {
+    let startY = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        startY = e.touches[0].clientY;
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const scroller = scrollContainerRef.current;
+      const atTop =
+        (scroller ? scroller.scrollTop <= 0 : true) && window.scrollY <= 0;
+      if (dy > 8 && atTop && !isDrawerOpen && !isSettingsOpen) {
+        // Prevent browser overscroll PTR only when strictly pulling down from top
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest('[class*="overflow-y-auto"]')) {
+          e.preventDefault();
+        }
+      }
+    };
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+    };
+  }, [isDrawerOpen, isSettingsOpen]);
 
   // Apply theme, dynamic accent tokens & persist settings
   useEffect(() => {
@@ -2130,7 +3651,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [sessions, profileId, settings.incognitoMode, isLoading]);
 
-  // Multilingual shimmer splash screen on initial launch + one-time first-run auth card
+  // New Year shimmer splash screen on initial launch (2.5s auto-dismiss or immediate skip)
   useEffect(() => {
     const hasDoneOnboarding = (() => {
       try {
@@ -2140,7 +3661,7 @@ export default function App() {
       }
     })();
 
-    const delayMs = hasDoneOnboarding ? 2400 : 3800;
+    const delayMs = 2500;
     const timerId = window.setTimeout(() => {
       setShowSplash(false);
       if (!hasDoneOnboarding) {
@@ -2246,6 +3767,16 @@ export default function App() {
     setTokenEconomy(loadTokenEconomyForProfile(nextId));
     setSocialCredit(loadSocialCreditForProfile(nextId));
     setBanState(loadGenerationBanState(nextId));
+    setFortuneWheelState(loadFortuneWheelForProfile(nextId));
+    setWinterEventState(loadWinterEventPassForProfile(nextId));
+    setAdventState(loadAdventStateForProfile(nextId));
+    setLootInventory(loadLuckAndInventoryForProfile(nextId));
+    setSocialCreditTrackState(loadSocialCreditTrackForProfile(nextId));
+    setFreibergRpgOpen(false);
+    setStoreChestDrop(null);
+    setActiveChestBatchTier(null);
+    setActiveJarSession(null);
+    setScCatastropheOpen(false);
     setNowTs(Date.now());
     setScheduledTasks(loadScheduledForProfile(nextId));
     setNotes(loadNotesForProfile(nextId));
@@ -2264,6 +3795,30 @@ export default function App() {
     }
   }, [banState, profileId]);
 
+  // Persist Fortune Wheel state per profile
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        getFortuneWheelStorageKey(profileId),
+        JSON.stringify(fortuneWheelState)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fortuneWheelState, profileId]);
+
+  // Persist Winter Event Pass state per profile
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        getWinterEventStorageKey(profileId),
+        JSON.stringify(winterEventState)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [winterEventState, profileId]);
+
   // Persist social credit & redeemed promocodes per profile
   useEffect(() => {
     try {
@@ -2275,6 +3830,253 @@ export default function App() {
       // Ignore storage errors
     }
   }, [socialCredit, profileId]);
+
+  // Persist Advent Calendar & Luck/Inventory state per profile
+  useEffect(() => {
+    saveAdventStateForProfile(profileId, adventState);
+  }, [adventState, profileId]);
+
+  useEffect(() => {
+    saveLuckAndInventoryForProfile(profileId, lootInventory);
+  }, [lootInventory, profileId]);
+
+  useEffect(() => {
+    saveSocialCreditTrackForProfile(profileId, socialCreditTrackState);
+  }, [socialCreditTrackState, profileId]);
+
+  // Unlock AudioContext on first user gesture & sync SoundEngine configuration
+  useEffect(() => {
+    installAudioUnlockListeners();
+  }, []);
+
+  useEffect(() => {
+    configureSoundEngine({
+      soundEffectsEnabled: settings.soundEffectsEnabled,
+      hapticsAndSound: settings.hapticsAndSound,
+      soundPreset: settings.soundPreset,
+      soundVolume: settings.soundVolume,
+      sfxVolume: settings.sfxVolume,
+      musicVolume: settings.musicVolume,
+      socialCreditSoundId: settings.socialCreditSoundId,
+      customSocialCreditSound: settings.customSocialCreditSound,
+    });
+    freibergAudio.setMusicVolume(
+      settings.soundEffectsEnabled ? settings.musicVolume : 0
+    );
+    freibergAudio.setSfxVolume(
+      settings.soundEffectsEnabled ? settings.sfxVolume : 0
+    );
+  }, [
+    settings.soundEffectsEnabled,
+    settings.hapticsAndSound,
+    settings.soundPreset,
+    settings.soundVolume,
+    settings.sfxVolume,
+    settings.musicVolume,
+    settings.socialCreditSoundId,
+    settings.customSocialCreditSound,
+  ]);
+
+  const processSocialCreditTransition = useCallback(
+    (
+      prevScore: number,
+      currScore: number,
+      customToastText?: string,
+      customToastTone: 'warning' | 'success' | 'danger' | 'neutral' = 'success'
+    ) => {
+      if (prevScore === currScore) return;
+      if (currScore > prevScore) {
+        const crossed = [...SOCIAL_CREDIT_POSITIVE_MILESTONES]
+          .reverse()
+          .find((m) => prevScore < m && currScore >= m);
+
+        if (crossed !== undefined) {
+          const now = Date.now();
+          setTokenEconomy((prevTok) => {
+            const nextBalance = prevTok.balance + 2;
+            const planName = getPlanMeta(prevTok.subscriptionTier).name;
+            const tx: TokenTransactionRecord = {
+              id: createId(),
+              receiptNumber: createReceiptNumber(now),
+              type: 'gift',
+              title: `Рубеж Соц. Кредита: ${formatSocialCreditScore(crossed)}`,
+              subtitle: 'Награда Партии (+2 жетона)',
+              deltaTokens: 2,
+              balanceAfter: nextBalance,
+              createdAt: now,
+              amountLabel: '+2 ж.',
+              planName,
+            };
+            return {
+              ...prevTok,
+              balance: nextBalance,
+              transactions: [tx, ...(prevTok.transactions ?? [])].slice(0, 120),
+            };
+          });
+
+          setSocialCreditToast((prevToast) =>
+            prevToast?.scSoundKind ? { ...prevToast, scSoundKind: undefined } : prevToast
+          );
+
+          if (scMilestoneTimerRef.current) {
+            window.clearTimeout(scMilestoneTimerRef.current);
+          }
+          setScMilestoneBanner({
+            id: now,
+            title: `МОЛОДЕЦ! Партия гордится тобой! Ты достиг ${formatSocialCreditScore(crossed)} Социального Кредита!`,
+            subtitle: '+2 жетона начислено в Кошелёк ORETM AI',
+            tone: 'gold-green',
+            soundKind: 'high',
+          });
+          scMilestoneTimerRef.current = window.setTimeout(() => {
+            setScMilestoneBanner(null);
+            scMilestoneTimerRef.current = null;
+          }, 5500);
+        } else {
+          const tier: SocialCreditSoundKind =
+            currScore - prevScore >= 10 || currScore >= 250 ? 'high' : 'up';
+          if (customToastText) {
+            showSocialCreditToast(customToastText, customToastTone, tier);
+          } else {
+            setSocialCreditToast((prevToast) => {
+              const now = Date.now();
+              if (prevToast && now - prevToast.id < 500) {
+                return { ...prevToast, scSoundKind: tier };
+              }
+              if (socialCreditToastTimerRef.current) {
+                window.clearTimeout(socialCreditToastTimerRef.current);
+              }
+              socialCreditToastTimerRef.current = window.setTimeout(() => {
+                setSocialCreditToast(null);
+                socialCreditToastTimerRef.current = null;
+              }, 4500);
+              return {
+                id: now,
+                text: `+${currScore - prevScore} Социального Кредита`,
+                tone: 'success',
+                scSoundKind: tier,
+              };
+            });
+          }
+        }
+      } else {
+        if (currScore <= SOCIAL_CREDIT_MIN) {
+          setSocialCreditToast((prevToast) =>
+            prevToast?.scSoundKind ? { ...prevToast, scSoundKind: undefined } : prevToast
+          );
+          setScCatastropheOpen(true);
+          setFortuneWheelState((prevFw) => ({
+            ...prevFw,
+            unlockedTitles: Array.from(
+              new Set([...prevFw.unlockedTitles, 'Враг Партии №1'])
+            ),
+            activeTitle: 'Враг Партии №1',
+          }));
+        } else {
+          const crossedNeg = [...SOCIAL_CREDIT_NEGATIVE_MILESTONES]
+            .sort((a, b) => a - b)
+            .find((m) => prevScore > m && currScore <= m);
+          if (crossedNeg !== undefined) {
+            setSocialCreditToast((prevToast) =>
+              prevToast?.scSoundKind ? { ...prevToast, scSoundKind: undefined } : prevToast
+            );
+            if (scMilestoneTimerRef.current) {
+              window.clearTimeout(scMilestoneTimerRef.current);
+            }
+            setScMilestoneBanner({
+              id: Date.now(),
+              title: 'ВНИМАНИЕ! Социальный Кредит упал! Партия разочарована!',
+              subtitle: `Достигнут рубеж ${formatSocialCreditScore(crossedNeg)} Социального Кредита`,
+              tone: 'red-alarm',
+              soundKind: 'down',
+            });
+            scMilestoneTimerRef.current = window.setTimeout(() => {
+              setScMilestoneBanner(null);
+              scMilestoneTimerRef.current = null;
+            }, 5500);
+          } else if (customToastText) {
+            showSocialCreditToast(customToastText, customToastTone, 'down');
+          } else {
+            setSocialCreditToast((prevToast) => {
+              const now = Date.now();
+              if (prevToast && now - prevToast.id < 500) {
+                return { ...prevToast, scSoundKind: 'down' };
+              }
+              if (socialCreditToastTimerRef.current) {
+                window.clearTimeout(socialCreditToastTimerRef.current);
+              }
+              socialCreditToastTimerRef.current = window.setTimeout(() => {
+                setSocialCreditToast(null);
+                socialCreditToastTimerRef.current = null;
+              }, 4500);
+              return {
+                id: now,
+                text: `${currScore - prevScore} Социального Кредита`,
+                tone: 'danger',
+                scSoundKind: 'down',
+              };
+            });
+          }
+        }
+      }
+    },
+    [showSocialCreditToast]
+  );
+
+  // Social Credit milestone notifications & synchronous banner/toast sound binding (pre-paint)
+  useLayoutEffect(() => {
+    const prev = prevScTrackerRef.current;
+    if (prev.profileId !== profileId) {
+      prevScTrackerRef.current = { profileId, score: socialCredit.score };
+      return;
+    }
+    const prevScore = prev.score;
+    const currScore = socialCredit.score;
+    if (prevScore === currScore) return;
+    prevScTrackerRef.current = { profileId, score: currScore };
+    processSocialCreditTransition(prevScore, currScore);
+  }, [socialCredit.score, profileId, processSocialCreditTransition]);
+
+  // Periodic 60s clock tick for dynamic header mood & Event Pass countdown
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowTs(Date.now());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Live 1-second timer while Fortune Wheel 10-min VIP or Advent 24h Plus trial is active
+  useEffect(() => {
+    const vipUntil = fortuneWheelState.vipPluginsUntil;
+    const trialUntil = adventState.plusTrialExpiresAt;
+    if (!vipUntil && !trialUntil) return;
+    const now = Date.now();
+    if (vipUntil && vipUntil <= now) {
+      setFortuneWheelState((prev) =>
+        prev.vipPluginsUntil ? { ...prev, vipPluginsUntil: null } : prev
+      );
+    }
+    if (trialUntil && trialUntil <= now) {
+      setAdventState((prev) =>
+        prev.plusTrialExpiresAt ? { ...prev, plusTrialExpiresAt: null } : prev
+      );
+    }
+    if ((!vipUntil || vipUntil <= now) && (!trialUntil || trialUntil <= now)) {
+      return;
+    }
+    setNowTs(now);
+    const id = window.setInterval(() => {
+      const tick = Date.now();
+      setNowTs(tick);
+      if (vipUntil && tick >= vipUntil) {
+        setFortuneWheelState((prev) => ({ ...prev, vipPluginsUntil: null }));
+      }
+      if (trialUntil && tick >= trialUntil) {
+        setAdventState((prev) => ({ ...prev, plusTrialExpiresAt: null }));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [fortuneWheelState.vipPluginsUntil, adventState.plusTrialExpiresAt]);
 
   // Live 1-second timer while generation ban or social credit ban is active
   useEffect(() => {
@@ -2361,6 +4163,10 @@ export default function App() {
         localStorage.removeItem(getTokenEconomyStorageKey(idToRemove));
         localStorage.removeItem(getSocialCreditStorageKey(idToRemove));
         localStorage.removeItem(getGenerationBanStorageKey(idToRemove));
+        localStorage.removeItem(getFortuneWheelStorageKey(idToRemove));
+        localStorage.removeItem(getWinterEventStorageKey(idToRemove));
+        localStorage.removeItem(getAdventStorageKey(idToRemove));
+        localStorage.removeItem(getSocialCreditTrackStorageKey(idToRemove));
         localStorage.removeItem(getScheduledKey(idToRemove));
         localStorage.removeItem(getNotesKey(idToRemove));
         localStorage.removeItem(getShoppingListKey(idToRemove));
@@ -2429,6 +4235,16 @@ export default function App() {
       setTokenEconomy(createFreshTokenEconomy());
       setSocialCredit(createFreshSocialCreditState());
       setBanState({ violationCount: 0, bannedUntil: null, lastViolationAt: null });
+      setFortuneWheelState(loadFortuneWheelForProfile('guest'));
+      setWinterEventState(createFreshWinterEventPassState());
+      setAdventState(createFreshAdventState());
+      setLootInventory(createFreshLootInventory());
+      setSocialCreditTrackState({ claimedThresholds: [] });
+      setFreibergRpgOpen(false);
+      setStoreChestDrop(null);
+      setActiveChestBatchTier(null);
+      setActiveJarSession(null);
+      setScCatastropheOpen(false);
     }
 
     try {
@@ -2442,6 +4258,11 @@ export default function App() {
       localStorage.removeItem(getTokenEconomyStorageKey(targetId));
       localStorage.removeItem(getSocialCreditStorageKey(targetId));
       localStorage.removeItem(getGenerationBanStorageKey(targetId));
+      localStorage.removeItem(getFortuneWheelStorageKey(targetId));
+      localStorage.removeItem(getWinterEventStorageKey(targetId));
+      localStorage.removeItem(getAdventStorageKey(targetId));
+      localStorage.removeItem(getLuckInventoryStorageKey(targetId));
+      localStorage.removeItem(getSocialCreditTrackStorageKey(targetId));
       localStorage.removeItem(getScheduledKey(targetId));
       localStorage.removeItem(getNotesKey(targetId));
       localStorage.removeItem(getShoppingListKey(targetId));
@@ -2480,6 +4301,17 @@ export default function App() {
     },
     [activeProfile, settings.hapticsAndSound]
   );
+
+  const handleToggleCrown = useCallback(() => {
+    playFeedback(settings.hapticsAndSound);
+    setExtendedProfile((prev) => {
+      const currentEquipped = Boolean(prev.crownEquipped ?? isVipActive);
+      return {
+        ...prev,
+        crownEquipped: !currentEquipped,
+      };
+    });
+  }, [isVipActive, settings.hapticsAndSound]);
 
   const updateSettings = useCallback(
     (partial: Partial<AppSettings>) => {
@@ -2617,30 +4449,170 @@ export default function App() {
     });
   }, []);
 
-  const refundTokens = useCallback((amount: number) => {
+  const refundOretmiki = useCallback((amount: number) => {
     if (amount <= 0) return;
     const now = Date.now();
     setTokenEconomy((prev) => {
-      const nextBalance = prev.balance + amount;
+      const nextOretmiki = Math.min(ORETMIK_MAX, (prev.oretmiki ?? 0) + amount);
       const planName = getPlanMeta(prev.subscriptionTier).name;
       const tx: TokenTransactionRecord = {
         id: createId(),
         receiptNumber: createReceiptNumber(now),
         type: 'refund',
-        title: 'Автовозврат жетонов',
-        subtitle: 'Компенсация при сбое или отмене генерации',
-        deltaTokens: amount,
-        balanceAfter: nextBalance,
+        title: 'Автовозврат Оретмиков',
+        subtitle: 'Компенсация при сбое или отмене ИИ-генерации',
+        deltaTokens: 0,
+        balanceAfter: prev.balance,
+        deltaOretmiki: amount,
+        oretmikiAfter: nextOretmiki,
         createdAt: now,
+        amountLabel: `+${amount} Ор.`,
         planName,
       };
-      return {
+      const nextState = {
         ...prev,
-        balance: nextBalance,
+        oretmiki: nextOretmiki,
         transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
       };
+      tokenEconomyRef.current = nextState;
+      return nextState;
     });
   }, []);
+
+  const trySpendOretmiki = useCallback(
+    (amount: number, actionLabel: string): boolean => {
+      if (amount <= 0) return true;
+      const current = tokenEconomyRef.current.oretmiki ?? 0;
+      if (current < amount) {
+        setQuotaModalKind({
+          type: 'oretmiki',
+          required: amount,
+          balance: current,
+          actionLabel,
+        });
+        return false;
+      }
+      const now = Date.now();
+      setTokenEconomy((prev) => {
+        const nextOretmiki = Math.max(0, (prev.oretmiki ?? 0) - amount);
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'oretmik_spend',
+          title: actionLabel,
+          subtitle: 'Оплата ИИ-генерации Оретмиками',
+          deltaTokens: 0,
+          balanceAfter: prev.balance,
+          deltaOretmiki: -amount,
+          oretmikiAfter: nextOretmiki,
+          createdAt: now,
+          amountLabel: `-${amount} Ор.`,
+          planName,
+        };
+        const nextState = {
+          ...prev,
+          oretmiki: nextOretmiki,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+        tokenEconomyRef.current = nextState;
+        return nextState;
+      });
+      return true;
+    },
+    []
+  );
+
+  const awardOretmiki = useCallback(
+    (amount: number, title: string, subtitle: string) => {
+      if (amount <= 0) return;
+      const now = Date.now();
+      setTokenEconomy((prev) => {
+        const nextOretmiki = Math.min(ORETMIK_MAX, (prev.oretmiki ?? 0) + amount);
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'oretmik_pack',
+          title,
+          subtitle,
+          deltaTokens: 0,
+          balanceAfter: prev.balance,
+          deltaOretmiki: amount,
+          oretmikiAfter: nextOretmiki,
+          createdAt: now,
+          amountLabel: `+${amount} Ор.`,
+          planName,
+        };
+        const nextState = {
+          ...prev,
+          oretmiki: nextOretmiki,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+        tokenEconomyRef.current = nextState;
+        return nextState;
+      });
+    },
+    []
+  );
+
+  const handleBuyOretmikPackWithTokens = useCallback(
+    (packId: string) => {
+      const pack = ORETMIK_PACKS.find((p) => p.id === packId);
+      if (!pack) return;
+      const currentTokens = tokenEconomyRef.current.balance;
+      if (currentTokens < pack.tokenExchangePrice) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: pack.tokenExchangePrice,
+          balance: currentTokens,
+          actionLabel: `Обмен: ${pack.title}`,
+        });
+        return;
+      }
+
+      const now = Date.now();
+      setTokenEconomy((prev) => {
+        if (prev.balance < pack.tokenExchangePrice) return prev;
+        const nextBalance = prev.balance - pack.tokenExchangePrice;
+        const nextOretmiki = Math.min(
+          ORETMIK_MAX,
+          (prev.oretmiki ?? 0) + pack.oretmiki
+        );
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'oretmik_exchange',
+          title: `Обмен: ${pack.title}`,
+          subtitle: `Обмен ${pack.tokenExchangePrice} Жетонов на ${pack.oretmiki} Оретмиков`,
+          deltaTokens: -pack.tokenExchangePrice,
+          balanceAfter: nextBalance,
+          deltaOretmiki: pack.oretmiki,
+          oretmikiAfter: nextOretmiki,
+          createdAt: now,
+          amountLabel: `${pack.tokenExchangePrice} ж. → +${pack.oretmiki} Ор.`,
+          planName,
+        };
+        const nextState = {
+          ...prev,
+          balance: nextBalance,
+          oretmiki: nextOretmiki,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+        tokenEconomyRef.current = nextState;
+        return nextState;
+      });
+
+      playFeedback(settings.hapticsAndSound, 'oretmik');
+      showSocialCreditToast(
+        `Получено +${pack.oretmiki} Оретмиков за ${pack.tokenExchangePrice} ж.`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
 
   const trySpendTokens = useCallback(
     (amount: number, actionLabel: string): boolean => {
@@ -2687,18 +4659,24 @@ export default function App() {
     if (!status.available) {
       return { claimed: false, reward: 0 };
     }
-    playFeedback(settings.hapticsAndSound, 'done');
+    playFeedback(settings.hapticsAndSound, 'tokens');
     setTokenEconomy((prev) => {
       const nextBalance = prev.balance + status.rewardAmount;
+      const nextOretmiki = Math.min(
+        ORETMIK_MAX,
+        (prev.oretmiki ?? 0) + status.oretmikBonus
+      );
       const planName = getPlanMeta(prev.subscriptionTier).name;
       const tx: TokenTransactionRecord = {
         id: createId(),
         receiptNumber: createReceiptNumber(now),
         type: 'gift',
         title: `Ежедневный подарок (${status.nextPromoLabel})`,
-        subtitle: 'Начисление по программе ежедневных бонусов',
+        subtitle: `Начислено +${status.rewardAmount} ж. и +${status.oretmikBonus} Оретмик`,
         deltaTokens: status.rewardAmount,
         balanceAfter: nextBalance,
+        deltaOretmiki: status.oretmikBonus,
+        oretmikiAfter: nextOretmiki,
         createdAt: now,
         amountLabel: 'Подарок 0 €',
         planName,
@@ -2706,6 +4684,7 @@ export default function App() {
       return {
         ...prev,
         balance: nextBalance,
+        oretmiki: nextOretmiki,
         lastDailyGiftAt: now,
         promoDaysClaimed: status.isPromoPeriod
           ? Math.min(PROMO_DAYS_TOTAL, prev.promoDaysClaimed + 1)
@@ -2761,7 +4740,7 @@ export default function App() {
       setNowTs(now);
       playFeedback(settings.hapticsAndSound);
       showSocialCreditToast(
-        'Нарушение правил уважения! -15 Социального Кредита 📉',
+        'Нарушение правил уважения! -15 Социального Кредита',
         'danger'
       );
       return next;
@@ -2804,6 +4783,14 @@ export default function App() {
         });
       }
 
+      if ((res.item.deltaAnthropics ?? 0) !== 0) {
+        const deltaAnt = res.item.deltaAnthropics ?? 0;
+        setWinterEventState((prev) => ({
+          ...prev,
+          anthropics: Math.max(0, prev.anthropics + deltaAnt),
+        }));
+      }
+
       if (res.item.unlocksKebabTheme) {
         setSettings((prev) => ({
           ...prev,
@@ -2812,7 +4799,7 @@ export default function App() {
         }));
       }
 
-      playFeedback(settings.hapticsAndSound, 'done');
+      playFeedback(settings.hapticsAndSound, 'promo');
       showSocialCreditToast(
         res.message,
         res.item.deltaSocialCredit < 0 ? 'warning' : 'success'
@@ -2825,6 +4812,1863 @@ export default function App() {
     },
     [settings.hapticsAndSound, showSocialCreditToast]
   );
+
+  const handleAwardTokens = useCallback(
+    (amount: number, title: string, subtitle: string) => {
+      if (amount <= 0) return;
+      const now = Date.now();
+      playFeedback(settings.hapticsAndSound, 'tokens');
+      setTokenEconomy((prev) => {
+        const nextBalance = prev.balance + amount;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'gift',
+          title,
+          subtitle,
+          deltaTokens: amount,
+          balanceAfter: nextBalance,
+          createdAt: now,
+          amountLabel: `+${amount} ж.`,
+          planName,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+      showSocialCreditToast(`${title}: +${amount} ж.`, 'success');
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleCompleteFortuneSpin = useCallback(
+    (segment: FortuneSegment, usedFreeSpin: boolean) => {
+      const now = Date.now();
+      if (!usedFreeSpin) {
+        if (!trySpendTokens(FORTUNE_EXTRA_SPIN_COST, 'Колесо Фортуны ZIORDR')) {
+          return;
+        }
+      }
+
+      if (segment.kind === 'tokens') {
+        setTokenEconomy((prev) => {
+          const nextBalance = prev.balance + segment.amount;
+          const planName = getPlanMeta(prev.subscriptionTier).name;
+          const tx: TokenTransactionRecord = {
+            id: createId(),
+            receiptNumber: createReceiptNumber(now),
+            type: 'gift',
+            title: `Колесо Фортуны: ${segment.label}`,
+            subtitle: 'Розыгрыш ZIORDR в Профиле',
+            deltaTokens: segment.amount,
+            balanceAfter: nextBalance,
+            createdAt: now,
+            amountLabel: 'Фортуна',
+            planName,
+          };
+          return {
+            ...prev,
+            balance: nextBalance,
+            transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+          };
+        });
+      } else if (segment.kind === 'oretmiki') {
+        awardOretmiki(
+          segment.amount,
+          `Колесо Фортуны: ${segment.label}`,
+          'Редкий выигрыш в Колесе Фортуны ZIORDR'
+        );
+      } else if (segment.kind === 'social_credit') {
+        setSocialCredit((prev) => ({
+          ...prev,
+          score: clampSocialCreditScore(prev.score + segment.amount),
+        }));
+      } else if (segment.kind === 'vip_10m') {
+        setSettings((prev) => {
+          const merged = Array.from(
+            new Set([...prev.enabledPlugins, ...VIP_ALL_PLUGINS])
+          );
+          return { ...prev, enabledPlugins: merged, enableGrounding: true };
+        });
+      } else if (segment.kind === 'anthropic') {
+        setWinterEventState((prev) => ({
+          ...prev,
+          anthropics: prev.anthropics + segment.amount,
+        }));
+      } else if (segment.kind === 'frame' && segment.frameId) {
+        const wonFrameId = segment.frameId;
+        setWinterEventState((prev) => ({
+          ...prev,
+          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, wonFrameId])),
+          activeFrameId: prev.activeFrameId ?? wonFrameId,
+        }));
+      }
+
+      setFortuneWheelState((prev) => {
+        const nextUnlocked =
+          segment.kind === 'title' && segment.titleValue
+            ? Array.from(new Set([...prev.unlockedTitles, segment.titleValue]))
+            : prev.unlockedTitles;
+        return {
+          ...prev,
+          lastFreeSpinAt: usedFreeSpin ? now : prev.lastFreeSpinAt,
+          totalSpins: prev.totalSpins + 1,
+          unlockedTitles: nextUnlocked,
+          activeTitle:
+            segment.kind === 'title' && segment.titleValue
+              ? segment.titleValue
+              : prev.activeTitle,
+          vipPluginsUntil:
+            segment.kind === 'vip_10m'
+              ? Math.max(prev.vipPluginsUntil ?? 0, now) + segment.amount
+              : prev.vipPluginsUntil,
+          lastPrizeLabel: segment.label,
+        };
+      });
+
+      setNowTs(now);
+      playFeedback(
+        settings.hapticsAndSound,
+        segment.kind === 'oretmiki' ? 'oretmik' : 'done'
+      );
+      showSocialCreditToast(`Колесо Фортуны: ${segment.label}`, 'success');
+    },
+    [awardOretmiki, settings.hapticsAndSound, showSocialCreditToast, trySpendTokens]
+  );
+
+  const handleSelectFortuneTitle = useCallback(
+    (title: string | null) => {
+      playFeedback(settings.hapticsAndSound);
+      setFortuneWheelState((prev) => ({
+        ...prev,
+        activeTitle: title,
+      }));
+    },
+    [settings.hapticsAndSound]
+  );
+
+  const incrementEventQuest = useCallback((questId: EventQuestId, delta = 1) => {
+    const today = getLocalEventDateKey();
+    const spec = EVENT_QUESTS.find((q) => q.id === questId);
+    if (!spec) return;
+    setWinterEventState((prev) => {
+      const normalized = normalizeEventDailyQuests(prev, today);
+      const curr = normalized.questProgress[questId] ?? 0;
+      const next = Math.min(spec.target, curr + delta);
+      if (next === curr && normalized === prev) return prev;
+      return {
+        ...normalized,
+        questProgress: {
+          ...normalized.questProgress,
+          [questId]: next,
+        },
+      };
+    });
+  }, []);
+
+  const handleClaimEventDailyGift = useCallback(() => {
+    const today = getLocalEventDateKey();
+    if (winterEventRef.current.dailyGiftLastClaimDate === today) return;
+    const bonus = getSocialCreditAnthropicBonus(socialCreditRef.current.score);
+    const total = 5 + bonus;
+    setWinterEventState((prev) => {
+      if (prev.dailyGiftLastClaimDate === today) return prev;
+      return {
+        ...prev,
+        anthropics: prev.anthropics + total,
+        dailyGiftLastClaimDate: today,
+      };
+    });
+    playFeedback(settings.hapticsAndSound, 'done');
+    showSocialCreditToast(`Зимний подарок: +${total} Антропиков`, 'success');
+  }, [settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleClaimEventQuest = useCallback(
+    (questId: EventQuestId) => {
+      const today = getLocalEventDateKey();
+      const spec = EVENT_QUESTS.find((q) => q.id === questId);
+      if (!spec) return;
+      const currentState = normalizeEventDailyQuests(winterEventRef.current, today);
+      if (
+        currentState.questClaimed[questId] ||
+        (currentState.questProgress[questId] ?? 0) < spec.target
+      ) {
+        return;
+      }
+      const bonus = getSocialCreditAnthropicBonus(socialCreditRef.current.score);
+      const reward = spec.baseRewardAnthropics + bonus;
+      setWinterEventState((prev) => {
+        const normalized = normalizeEventDailyQuests(prev, today);
+        if (normalized.questClaimed[questId]) return prev;
+        return {
+          ...normalized,
+          anthropics: normalized.anthropics + reward,
+          questClaimed: {
+            ...normalized.questClaimed,
+            [questId]: true,
+          },
+        };
+      });
+      if (spec.rewardLuck > 0) {
+        setLootInventory((prev) => ({
+          ...prev,
+          luckPercent: clampLuck(prev.luckPercent + spec.rewardLuck),
+        }));
+      }
+      playFeedback(settings.hapticsAndSound, 'luck-up');
+      showSocialCreditToast(
+        `Задание «${spec.title}»: +${reward} Ант. и +${spec.rewardLuck}% Удачи`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleUnlockNextEventLevel = useCallback(() => {
+    const curr = winterEventRef.current;
+    if (curr.unlockedLevel >= EVENT_PASS_LEVELS.length) return;
+    const nextSpec = EVENT_PASS_LEVELS[curr.unlockedLevel];
+    if (!nextSpec || curr.anthropics < nextSpec.costAnthropics) return;
+    setWinterEventState((prev) => {
+      if (prev.unlockedLevel >= EVENT_PASS_LEVELS.length) return prev;
+      const spec = EVENT_PASS_LEVELS[prev.unlockedLevel];
+      if (!spec || prev.anthropics < spec.costAnthropics) return prev;
+      return {
+        ...prev,
+        anthropics: prev.anthropics - spec.costAnthropics,
+        unlockedLevel: prev.unlockedLevel + 1,
+      };
+    });
+    playFeedback(settings.hapticsAndSound, 'done');
+    showSocialCreditToast(
+      `Открыт уровень ${nextSpec.level} Ивент-пасса!`,
+      'success'
+    );
+  }, [settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleClaimEventReward = useCallback(
+    (level: number, track: 'free' | 'vip'): ChestDropSummary | null => {
+      const curr = winterEventRef.current;
+      const spec = EVENT_PASS_LEVELS.find((l) => l.level === level);
+      if (!spec || curr.unlockedLevel < level) return null;
+      if (track === 'vip' && !curr.vipPassUnlocked) return null;
+      const already =
+        track === 'free'
+          ? curr.claimedFreeLevels.includes(level)
+          : curr.claimedVipLevels.includes(level);
+      if (already) return null;
+
+      const reward = track === 'free' ? spec.freeReward : spec.vipReward;
+      let chestDrop: ChestDropSummary | null = null;
+      let unlockedCrownNow = false;
+
+      if (reward.kind === 'tokens' && reward.amount) {
+        handleAwardTokens(
+          reward.amount,
+          `Ивент-пасс Ур. ${level}`,
+          reward.label
+        );
+      } else if (reward.kind === 'crown') {
+        unlockedCrownNow = true;
+        if (reward.amount && reward.amount > 0) {
+          handleAwardTokens(
+            reward.amount,
+            `Ивент-пасс Ур. ${level}`,
+            reward.label
+          );
+        }
+        setExtendedProfile((prev) => ({
+          ...prev,
+          crownEquipped: true,
+        }));
+        showSocialCreditToast('Открыта Корона над аватаркой!', 'success');
+      } else if (reward.kind === 'social_credit' && reward.amount) {
+        setSocialCredit((prev) => ({
+          ...prev,
+          score: clampSocialCreditScore(prev.score + (reward.amount ?? 0)),
+        }));
+        showSocialCreditToast(`Награда Ур. ${level}: ${reward.label}`, 'success');
+      } else if (reward.kind === 'title' && reward.titleValue) {
+        const titleVal = reward.titleValue;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, titleVal])),
+          activeTitle: titleVal,
+        }));
+        showSocialCreditToast(`Получен титул: «${titleVal}»`, 'success');
+      } else if (reward.kind === 'frame' && reward.frameId) {
+        const fId = reward.frameId;
+        setWinterEventState((prev) => ({
+          ...prev,
+          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, fId])),
+          activeFrameId: prev.activeFrameId ?? fId,
+        }));
+        showSocialCreditToast(`Открыта ${reward.label}!`, 'success');
+      } else if (reward.kind === 'chest' && reward.chestTier) {
+        chestDrop = rollChestLoot(
+          reward.chestTier,
+          curr.unlockedFrames,
+          fortuneWheelRef.current.unlockedTitles,
+          lootInventoryRef.current.luckPercent
+        );
+        if (chestDrop.tokens > 0) {
+          handleAwardTokens(
+            chestDrop.tokens,
+            chestDrop.chestName,
+            `Лут сундука Ур. ${level}`
+          );
+        }
+        if (chestDrop.oretmiki && chestDrop.oretmiki > 0) {
+          awardOretmiki(
+            chestDrop.oretmiki,
+            chestDrop.chestName,
+            `Оретмики из сундука Ур. ${level}`
+          );
+        }
+        if (chestDrop.socialCredit > 0) {
+          setSocialCredit((prev) => ({
+            ...prev,
+            score: clampSocialCreditScore(prev.score + chestDrop!.socialCredit),
+          }));
+        }
+        if (chestDrop.luckDelta) {
+          const luckDelta = chestDrop.luckDelta;
+          setLootInventory((prev) => ({
+            ...prev,
+            luckPercent: clampLuck(prev.luckPercent + luckDelta),
+          }));
+        }
+        if (chestDrop.ornamentId) {
+          const ornId = chestDrop.ornamentId;
+          setTokenEconomy((prev) => ({
+            ...prev,
+            ownedItemIds: Array.from(
+              new Set([...prev.ownedItemIds, `ornament:${ornId}`])
+            ),
+          }));
+          setExtendedProfile((prev) => ({
+            ...prev,
+            activeOrnamentId: prev.activeOrnamentId ?? ornId,
+          }));
+        }
+        const extraTitle = chestDrop.title || reward.titleValue;
+        if (extraTitle) {
+          setFortuneWheelState((prev) => ({
+            ...prev,
+            unlockedTitles: Array.from(new Set([...prev.unlockedTitles, extraTitle])),
+            activeTitle: extraTitle,
+          }));
+        }
+      }
+
+      setWinterEventState((prev) => {
+        const claimedFreeLevels =
+          track === 'free'
+            ? Array.from(new Set([...prev.claimedFreeLevels, level]))
+            : prev.claimedFreeLevels;
+        const claimedVipLevels =
+          track === 'vip'
+            ? Array.from(new Set([...prev.claimedVipLevels, level]))
+            : prev.claimedVipLevels;
+        const nextAnthropics =
+          prev.anthropics + (chestDrop?.anthropics ?? 0);
+        const dropFrameId =
+          chestDrop?.frameId &&
+          AVATAR_FRAMES.some((f) => f.id === chestDrop?.frameId)
+            ? (chestDrop.frameId as AvatarFrameId)
+            : null;
+        const nextFrames: AvatarFrameId[] = dropFrameId
+          ? Array.from(new Set([...prev.unlockedFrames, dropFrameId]))
+          : prev.unlockedFrames;
+        return {
+          ...prev,
+          anthropics: nextAnthropics,
+          claimedFreeLevels,
+          claimedVipLevels,
+          unlockedFrames: nextFrames,
+          activeFrameId: prev.activeFrameId ?? dropFrameId ?? null,
+          crownUnlocked: prev.crownUnlocked || unlockedCrownNow,
+        };
+      });
+
+      playFeedback(settings.hapticsAndSound, 'done');
+      return chestDrop;
+    },
+    [
+      awardOretmiki,
+      handleAwardTokens,
+      settings.hapticsAndSound,
+      showSocialCreditToast,
+    ]
+  );
+
+  const handleActivateEventVipKey = useCallback(
+    (rawKey: string): { ok: boolean; message: string } => {
+      const normalized = rawKey.trim().toUpperCase();
+      if (!normalized) {
+        return { ok: false, message: 'Введите VIP-ключ.' };
+      }
+      if (winterEventRef.current.vipPassUnlocked) {
+        return { ok: true, message: 'VIP-пропуск уже активирован в этом профиле.' };
+      }
+      if (normalized !== WINTER_VIP_MASTER_KEY) {
+        return {
+          ok: false,
+          message: 'Неверный VIP-ключ. Получите ключ у @ziordr_studio в Telegram.',
+        };
+      }
+      setWinterEventState((prev) => ({
+        ...prev,
+        vipPassUnlocked: true,
+        crownUnlocked: true,
+      }));
+      setExtendedProfile((prev) =>
+        prev.crownEquipped === undefined ? { ...prev, crownEquipped: true } : prev
+      );
+      playFeedback(settings.hapticsAndSound, 'done');
+      showSocialCreditToast('VIP Ивент-пасс ZIORDR активирован!', 'success');
+      return {
+        ok: true,
+        message: 'VIP-трек Зимнего Сезона и Корона профиля разблокированы!',
+      };
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleEquipAvatarFrame = useCallback(
+    (frameId: AvatarFrameId | null) => {
+      playFeedback(settings.hapticsAndSound);
+      setWinterEventState((prev) => ({
+        ...prev,
+        activeFrameId: frameId,
+      }));
+    },
+    [settings.hapticsAndSound]
+  );
+
+  const handleEquipProfileTheme = useCallback(
+    (themeId: string | null) => {
+      playFeedback(settings.hapticsAndSound);
+      setExtendedProfile((prev) => ({
+        ...prev,
+        activeProfileThemeId: themeId,
+      }));
+    },
+    [settings.hapticsAndSound]
+  );
+
+  const handleEquipOrnament = useCallback(
+    (ornamentId: string | null) => {
+      playFeedback(settings.hapticsAndSound);
+      setExtendedProfile((prev) => ({
+        ...prev,
+        activeOrnamentId: ornamentId,
+      }));
+    },
+    [settings.hapticsAndSound]
+  );
+
+  const handleEquipNicknameColor = useCallback(
+    (colorId: string | null) => {
+      playFeedback(settings.hapticsAndSound);
+      setExtendedProfile((prev) => ({
+        ...prev,
+        nicknameColorId: colorId,
+      }));
+    },
+    [settings.hapticsAndSound]
+  );
+
+  const applyChestDropSideEffects = useCallback(
+    (drop: ChestDropSummary, deferScToReveal = true) => {
+      if (drop.oretmiki && drop.oretmiki > 0) {
+        const gainedOretmiki = drop.oretmiki;
+        setTokenEconomy((prev) => ({
+          ...prev,
+          oretmiki: Math.min(ORETMIK_MAX, (prev.oretmiki ?? 0) + gainedOretmiki),
+        }));
+      }
+
+      if (drop.ornamentId) {
+        const ornId = drop.ornamentId;
+        setTokenEconomy((prev) => ({
+          ...prev,
+          ownedItemIds: Array.from(
+            new Set([...prev.ownedItemIds, `ornament:${ornId}`])
+          ),
+        }));
+        setExtendedProfile((prev) => ({
+          ...prev,
+          activeOrnamentId: prev.activeOrnamentId ?? ornId,
+        }));
+      }
+
+      if (drop.socialCredit > 0) {
+        const prevScore = socialCreditRef.current.score;
+        const nextScore = clampSocialCreditScore(prevScore + drop.socialCredit);
+        const nextScState = { ...socialCreditRef.current, score: nextScore };
+        socialCreditRef.current = nextScState;
+        if (deferScToReveal) {
+          // Suppress immediate SC sound/banner on purchase; reveal handler triggers it on Chest reveal
+          prevScTrackerRef.current = { profileId, score: nextScore };
+          pendingChestScRevealRef.current = { prevScore, currScore: nextScore };
+        }
+        setSocialCredit(nextScState);
+      }
+
+      if (drop.title) {
+        const droppedTitle = drop.title;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(
+            new Set([...prev.unlockedTitles, droppedTitle])
+          ),
+          activeTitle: prev.activeTitle ?? droppedTitle,
+        }));
+      }
+
+      setWinterEventState((prev) => {
+        const dropFrameId =
+          drop.frameId && AVATAR_FRAMES.some((f) => f.id === drop.frameId)
+            ? (drop.frameId as AvatarFrameId)
+            : null;
+        return {
+          ...prev,
+          anthropics: prev.anthropics + drop.anthropics,
+          unlockedFrames: dropFrameId
+            ? Array.from(new Set([...prev.unlockedFrames, dropFrameId]))
+            : prev.unlockedFrames,
+          activeFrameId: prev.activeFrameId ?? dropFrameId ?? null,
+          crownUnlocked: prev.crownUnlocked || Boolean(drop.crownUnlocked),
+        };
+      });
+
+      if (drop.luckDelta) {
+        const delta = drop.luckDelta;
+        setLootInventory((prev) => ({
+          ...prev,
+          luckPercent: clampLuck(prev.luckPercent + delta),
+        }));
+      }
+
+      if (drop.profileThemeId || drop.crownUnlocked) {
+        setExtendedProfile((prev) => ({
+          ...prev,
+          activeProfileThemeId:
+            prev.activeProfileThemeId ?? drop.profileThemeId ?? null,
+          crownEquipped: drop.crownUnlocked ? true : prev.crownEquipped,
+        }));
+      }
+    },
+    [profileId]
+  );
+
+  const handleChestModalReveal = useCallback(
+    (revealedDrop: ChestDropSummary) => {
+      const pendingSc = pendingChestScRevealRef.current;
+      pendingChestScRevealRef.current = null;
+      if (pendingSc && pendingSc.currScore > pendingSc.prevScore) {
+        processSocialCreditTransition(
+          pendingSc.prevScore,
+          pendingSc.currScore,
+          `${revealedDrop.chestName}: +${revealedDrop.socialCredit} Социального Кредита`,
+          'success'
+        );
+      }
+    },
+    [processSocialCreditTransition]
+  );
+
+  const applyJarDropEffects = useCallback(
+    (drop: JarDropSummary) => {
+      const now = Date.now();
+      const dropOretmiki = drop.oretmiki ?? 0;
+      setTokenEconomy((prev) => {
+        const nextBalance = prev.balance + drop.tokens;
+        const nextOretmiki = Math.min(
+          ORETMIK_MAX,
+          (prev.oretmiki ?? 0) + dropOretmiki
+        );
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const newTxs: TokenTransactionRecord[] = [];
+        if (drop.tokens > 0 || dropOretmiki > 0) {
+          newTxs.push({
+            id: createId(),
+            receiptNumber: createReceiptNumber(now),
+            type: 'gift',
+            title: `Лут: ${drop.jarName}`,
+            subtitle: 'Награда из стеклянной банки ORETM AI',
+            deltaTokens: drop.tokens,
+            balanceAfter: nextBalance,
+            deltaOretmiki: dropOretmiki > 0 ? dropOretmiki : undefined,
+            oretmikiAfter: dropOretmiki > 0 ? nextOretmiki : undefined,
+            createdAt: now,
+            amountLabel:
+              dropOretmiki > 0
+                ? `+${drop.tokens} ж. +${dropOretmiki} Ор.`
+                : `+${drop.tokens} ж.`,
+            planName,
+          });
+        }
+        const unlockedItems = [...prev.ownedItemIds];
+        if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
+        if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
+        return {
+          ...prev,
+          balance: nextBalance,
+          oretmiki: nextOretmiki,
+          ownedItemIds: Array.from(new Set(unlockedItems)),
+          transactions: [...newTxs, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      if (drop.socialCredit > 0) {
+        // Strict Jar Audio Channel Separation: advance prevScTrackerRef so Glass Jars
+        // NEVER trigger Social Credit audio or SC milestone banners — strictly glass sounds only.
+        const nextScore = clampSocialCreditScore(
+          socialCreditRef.current.score + drop.socialCredit
+        );
+        const nextScState = { ...socialCreditRef.current, score: nextScore };
+        socialCreditRef.current = nextScState;
+        prevScTrackerRef.current = { profileId, score: nextScore };
+        setSocialCredit(nextScState);
+      }
+
+      if (drop.title) {
+        const droppedTitle = drop.title;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(
+            new Set([...prev.unlockedTitles, droppedTitle])
+          ),
+          activeTitle: prev.activeTitle ?? droppedTitle,
+        }));
+      }
+
+      setWinterEventState((prev) => {
+        const dropFrameId =
+          drop.frameId && AVATAR_FRAMES.some((f) => f.id === drop.frameId)
+            ? (drop.frameId as AvatarFrameId)
+            : null;
+        return {
+          ...prev,
+          anthropics: prev.anthropics + drop.anthropics,
+          unlockedFrames: dropFrameId
+            ? Array.from(new Set([...prev.unlockedFrames, dropFrameId]))
+            : prev.unlockedFrames,
+          activeFrameId: prev.activeFrameId ?? dropFrameId ?? null,
+          crownUnlocked: prev.crownUnlocked || Boolean(drop.crownUnlocked),
+        };
+      });
+
+      if (drop.luckDelta) {
+        const delta = drop.luckDelta;
+        setLootInventory((prev) => ({
+          ...prev,
+          luckPercent: clampLuck(prev.luckPercent + delta),
+        }));
+      }
+
+      if (drop.profileThemeId || drop.crownUnlocked) {
+        setExtendedProfile((prev) => ({
+          ...prev,
+          activeProfileThemeId:
+            prev.activeProfileThemeId ?? drop.profileThemeId ?? null,
+          crownEquipped: drop.crownUnlocked ? true : prev.crownEquipped,
+        }));
+      }
+    },
+    [profileId]
+  );
+
+  const handleBuyChestWithTokens = useCallback(
+    (tier: ChestTierId, quantity = 1) => {
+      const qty = Math.max(1, Math.min(25, Math.trunc(quantity)));
+      const chest = STORE_CHEST_OFFERS.find((c) => c.tier === tier);
+      if (!chest) return;
+      const totalCost = chest.tokenPrice * qty;
+
+      if (tokenEconomyRef.current.balance < totalCost) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: totalCost,
+          balance: tokenEconomyRef.current.balance,
+          actionLabel: qty > 1 ? `${chest.name} x${qty}` : chest.name,
+        });
+        return;
+      }
+
+      const drop = rollChestLoot(
+        tier,
+        winterEventRef.current.unlockedFrames,
+        fortuneWheelRef.current.unlockedTitles,
+        lootInventoryRef.current.luckPercent
+      );
+      const now = Date.now();
+
+      setTokenEconomy((prev) => {
+        if (prev.balance < totalCost) return prev;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const balanceAfterBuy = prev.balance - totalCost;
+        const buyTx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'chest',
+          title: qty > 1 ? `${chest.name} x${qty}` : chest.name,
+          subtitle: 'Покупка сундука в магазине ORETM AI',
+          deltaTokens: -totalCost,
+          balanceAfter: balanceAfterBuy,
+          createdAt: now,
+          amountLabel: `${totalCost} ж.`,
+          planName,
+        };
+        const nextBalance = balanceAfterBuy + drop.tokens;
+        const newTxs: TokenTransactionRecord[] = [];
+        if (drop.tokens > 0) {
+          newTxs.push({
+            id: createId(),
+            receiptNumber: createReceiptNumber(now + 1),
+            type: 'gift',
+            title: `Лут: ${chest.name}`,
+            subtitle: 'Награда из открытого сундука',
+            deltaTokens: drop.tokens,
+            balanceAfter: nextBalance,
+            createdAt: now + 1,
+            amountLabel: `+${drop.tokens} ж.`,
+            planName,
+          });
+        }
+        newTxs.push(buyTx);
+
+        const unlockedItems = [...prev.ownedItemIds];
+        if (drop.profileThemeId) {
+          unlockedItems.push(`theme:${drop.profileThemeId}`);
+        }
+        if (drop.ornamentId) {
+          unlockedItems.push(`ornament:${drop.ornamentId}`);
+        }
+        if (drop.crownUnlocked) {
+          unlockedItems.push('ornament:crown');
+        }
+
+        return {
+          ...prev,
+          balance: nextBalance,
+          ownedItemIds: Array.from(new Set(unlockedItems)),
+          transactions: [...newTxs, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      if (qty > 1) {
+        setLootInventory((prev) => ({
+          ...prev,
+          chests: {
+            ...prev.chests,
+            [tier]: (prev.chests[tier] ?? 0) + (qty - 1),
+          },
+        }));
+      }
+
+      applyChestDropSideEffects(drop);
+      setActiveChestBatchTier(tier);
+      setStoreChestDrop(drop);
+    },
+    [applyChestDropSideEffects, settings.hapticsAndSound]
+  );
+
+  const handleOpenStoredChest = useCallback(
+    (tier: ChestTierId) => {
+      const count = lootInventoryRef.current.chests[tier] ?? 0;
+      if (count <= 0) return;
+
+      const drop = rollChestLoot(
+        tier,
+        winterEventRef.current.unlockedFrames,
+        fortuneWheelRef.current.unlockedTitles,
+        lootInventoryRef.current.luckPercent
+      );
+      const now = Date.now();
+
+      setLootInventory((prev) => ({
+        ...prev,
+        chests: {
+          ...prev.chests,
+          [tier]: Math.max(0, (prev.chests[tier] ?? 0) - 1),
+        },
+      }));
+
+      setTokenEconomy((prev) => {
+        const nextBalance = prev.balance + drop.tokens;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const newTxs: TokenTransactionRecord[] = [];
+        if (drop.tokens > 0) {
+          newTxs.push({
+            id: createId(),
+            receiptNumber: createReceiptNumber(now),
+            type: 'gift',
+            title: `Лут: ${drop.chestName}`,
+            subtitle: 'Открыто из инвентаря ORETM AI',
+            deltaTokens: drop.tokens,
+            balanceAfter: nextBalance,
+            createdAt: now,
+            amountLabel: `+${drop.tokens} ж.`,
+            planName,
+          });
+        }
+        const unlockedItems = [...prev.ownedItemIds];
+        if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
+        if (drop.ornamentId) unlockedItems.push(`ornament:${drop.ornamentId}`);
+        if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
+        return {
+          ...prev,
+          balance: nextBalance,
+          ownedItemIds: Array.from(new Set(unlockedItems)),
+          transactions: [...newTxs, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      applyChestDropSideEffects(drop);
+      setActiveChestBatchTier(tier);
+      setStoreChestDrop(drop);
+    },
+    [applyChestDropSideEffects]
+  );
+
+  const handleBuyJarWithTokens = useCallback(
+    (tier: JarTierId, quantity = 1) => {
+      const qty = Math.max(1, Math.min(25, Math.trunc(quantity)));
+      const spec = getGlassJarSpec(tier);
+      const totalCost = spec.tokenPrice * qty;
+
+      if (tokenEconomyRef.current.balance < totalCost) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: totalCost,
+          balance: tokenEconomyRef.current.balance,
+          actionLabel: qty > 1 ? `${spec.name} x${qty}` : spec.name,
+        });
+        return;
+      }
+
+      const drop = rollJarLoot(
+        tier,
+        winterEventRef.current.unlockedFrames,
+        fortuneWheelRef.current.unlockedTitles,
+        lootInventoryRef.current.luckPercent
+      );
+      const now = Date.now();
+      const nextStoredCount =
+        (lootInventoryRef.current.jars[tier] ?? 0) + (qty - 1);
+
+      setTokenEconomy((prev) => {
+        if (prev.balance < totalCost) return prev;
+        const nextBalance = prev.balance - totalCost;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const buyTx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'chest',
+          title: qty > 1 ? `${spec.name} x${qty}` : spec.name,
+          subtitle: 'Покупка стеклянной банки в магазине ORETM AI',
+          deltaTokens: -totalCost,
+          balanceAfter: nextBalance,
+          createdAt: now,
+          amountLabel: `${totalCost} ж.`,
+          planName,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          transactions: [buyTx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      if (qty > 1) {
+        setLootInventory((prev) => ({
+          ...prev,
+          jars: {
+            ...prev.jars,
+            [tier]: (prev.jars[tier] ?? 0) + (qty - 1),
+          },
+        }));
+      }
+
+      applyJarDropEffects(drop);
+      playFeedback(settings.hapticsAndSound, 'purchase');
+      setActiveJarSession({
+        tier,
+        drop,
+        remainingInInventory: nextStoredCount,
+      });
+    },
+    [applyJarDropEffects, settings.hapticsAndSound]
+  );
+
+  const handleOpenStoredJar = useCallback(
+    (tier: JarTierId) => {
+      const count = lootInventoryRef.current.jars[tier] ?? 0;
+      if (count <= 0) return;
+
+      const drop = rollJarLoot(
+        tier,
+        winterEventRef.current.unlockedFrames,
+        fortuneWheelRef.current.unlockedTitles,
+        lootInventoryRef.current.luckPercent
+      );
+      const remainingAfter = Math.max(0, count - 1);
+
+      setLootInventory((prev) => ({
+        ...prev,
+        jars: {
+          ...prev.jars,
+          [tier]: Math.max(0, (prev.jars[tier] ?? 0) - 1),
+        },
+      }));
+
+      applyJarDropEffects(drop);
+      setActiveJarSession({
+        tier,
+        drop,
+        remainingInInventory: remainingAfter,
+      });
+    },
+    [applyJarDropEffects]
+  );
+
+  const handleBuyLuckBoosterWithTokens = useCallback(
+    (boosterId: string) => {
+      const booster = LUCK_BOOSTERS.find((b) => b.id === boosterId);
+      if (!booster) return;
+
+      if (tokenEconomyRef.current.balance < booster.tokenPrice) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: booster.tokenPrice,
+          balance: tokenEconomyRef.current.balance,
+          actionLabel: booster.name,
+        });
+        return;
+      }
+
+      const now = Date.now();
+      const nextLuck = clampLuck(
+        lootInventoryRef.current.luckPercent + booster.luckGain
+      );
+      setTokenEconomy((prev) => {
+        if (prev.balance < booster.tokenPrice) return prev;
+        const nextBalance = prev.balance - booster.tokenPrice;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'store_item',
+          title: booster.name,
+          subtitle: 'Бустер Удачи в магазине ORETM AI',
+          deltaTokens: -booster.tokenPrice,
+          balanceAfter: nextBalance,
+          createdAt: now,
+          amountLabel: `${booster.tokenPrice} ж.`,
+          planName,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      setLootInventory((prev) => ({
+        ...prev,
+        luckPercent: clampLuck(prev.luckPercent + booster.luckGain),
+      }));
+
+      playFeedback(settings.hapticsAndSound, 'luck-up');
+      showSocialCreditToast(
+        `Удача +${booster.luckGain}%! Текущий уровень: ${formatLuck(nextLuck)}`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleExchangeSocialCreditForLuck = useCallback(
+    (optionId: string) => {
+      const opt = SOCIAL_CREDIT_LUCK_EXCHANGE.find((o) => o.id === optionId);
+      if (!opt) return;
+      if (socialCreditRef.current.score < opt.socialCreditCost) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        showSocialCreditToast(
+          `Нужно минимум ${opt.socialCreditCost} Соц. Кредита для обмена`,
+          'warning'
+        );
+        return;
+      }
+
+      const nextLuck = clampLuck(
+        lootInventoryRef.current.luckPercent + opt.luckGain
+      );
+      setSocialCredit((prev) => ({
+        ...prev,
+        score: clampSocialCreditScore(prev.score - opt.socialCreditCost),
+      }));
+      setLootInventory((prev) => ({
+        ...prev,
+        luckPercent: clampLuck(prev.luckPercent + opt.luckGain),
+      }));
+
+      playFeedback(settings.hapticsAndSound, 'luck-up');
+      showSocialCreditToast(
+        `Обмен: +${opt.luckGain}% Удачи (теперь ${formatLuck(nextLuck)})`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleClaimSocialCreditMilestone = useCallback(
+    (milestone: SocialCreditTrackMilestone) => {
+      if (socialCreditRef.current.score < milestone.threshold) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        return;
+      }
+      if (socialCreditTrackRef.current.claimedThresholds.includes(milestone.threshold)) {
+        return;
+      }
+
+      const now = Date.now();
+      setSocialCreditTrackState((prev) => ({
+        claimedThresholds: Array.from(
+          new Set([...prev.claimedThresholds, milestone.threshold])
+        ),
+      }));
+
+      const gainTokens = milestone.tokens ?? 0;
+      const gainOretmiki = milestone.oretmiki ?? 0;
+      if (gainTokens > 0 || gainOretmiki > 0 || milestone.frameId) {
+        setTokenEconomy((prev) => {
+          const nextBalance = prev.balance + gainTokens;
+          const nextOretmiki = Math.min(
+            ORETMIK_MAX,
+            (prev.oretmiki ?? 0) + gainOretmiki
+          );
+          const planName = getPlanMeta(prev.subscriptionTier).name;
+          const txs: TokenTransactionRecord[] = [];
+          if (gainTokens > 0 || gainOretmiki > 0) {
+            txs.push({
+              id: createId(),
+              receiptNumber: createReceiptNumber(now),
+              type: 'gift',
+              title: `Дорожка Соц. Кредита (${milestone.label})`,
+              subtitle: milestone.rewardTitle,
+              deltaTokens: gainTokens,
+              balanceAfter: nextBalance,
+              deltaOretmiki: gainOretmiki > 0 ? gainOretmiki : undefined,
+              oretmikiAfter: gainOretmiki > 0 ? nextOretmiki : undefined,
+              createdAt: now,
+              amountLabel:
+                gainOretmiki > 0
+                  ? `+${gainTokens} ж. +${gainOretmiki} Ор.`
+                  : `+${gainTokens} ж.`,
+              planName,
+            });
+          }
+          const ownedIds = milestone.frameId
+            ? Array.from(new Set([...prev.ownedItemIds, `frame:${milestone.frameId}`]))
+            : prev.ownedItemIds;
+          return {
+            ...prev,
+            balance: nextBalance,
+            oretmiki: nextOretmiki,
+            ownedItemIds: ownedIds,
+            transactions: [...txs, ...(prev.transactions ?? [])].slice(0, 120),
+          };
+        });
+      }
+
+      if (milestone.chestTier || milestone.jarTier || milestone.luckDelta) {
+        setLootInventory((prev) => {
+          const nextChests = { ...prev.chests };
+          if (milestone.chestTier) {
+            nextChests[milestone.chestTier] =
+              (nextChests[milestone.chestTier] ?? 0) + (milestone.chestCount ?? 1);
+          }
+          const nextJars = { ...prev.jars };
+          if (milestone.jarTier) {
+            nextJars[milestone.jarTier] = (nextJars[milestone.jarTier] ?? 0) + 1;
+          }
+          return {
+            ...prev,
+            chests: nextChests,
+            jars: nextJars,
+            luckPercent: clampLuck(prev.luckPercent + (milestone.luckDelta ?? 0)),
+          };
+        });
+      }
+
+      if (milestone.titleValue) {
+        const nextTitle = milestone.titleValue;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, nextTitle])),
+          activeTitle: prev.activeTitle ?? nextTitle,
+        }));
+      }
+
+      if (milestone.frameId) {
+        const fid = milestone.frameId;
+        setWinterEventState((prev) => ({
+          ...prev,
+          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, fid])),
+          activeFrameId: prev.activeFrameId ?? fid,
+        }));
+      }
+
+      playFeedback(settings.hapticsAndSound, 'chest-reveal');
+      showSocialCreditToast(
+        `Награда за ${milestone.label} Соц. Кредита: ${milestone.rewardTitle}`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleFinalBossFreibergReward = useCallback(() => {
+    const alreadyGranted =
+      fortuneWheelRef.current.unlockedTitles.includes('THISISNOTTHEENDYET') &&
+      tokenEconomyRef.current.ownedItemIds.includes('ornament:pixel-8bit-crown');
+    if (alreadyGranted) {
+      return;
+    }
+
+    const now = Date.now();
+    setLootInventory((prev) => ({
+      ...prev,
+      chests: {
+        ...prev.chests,
+        silver: (prev.chests.silver ?? 0) + 1,
+        german: (prev.chests.german ?? 0) + 1,
+        legendary: (prev.chests.legendary ?? 0) + 1,
+      },
+      jars: {
+        ...prev.jars,
+        titanium: (prev.jars.titanium ?? 0) + 1,
+      },
+    }));
+
+    setWinterEventState((prev) => ({
+      ...prev,
+      unlockedFrames: Array.from(
+        new Set([...prev.unlockedFrames, 'pixel-8bit-freiberg' as AvatarFrameId])
+      ),
+    }));
+
+    setTokenEconomy((prev) => {
+      const planName = getPlanMeta(prev.subscriptionTier).name;
+      const tx: TokenTransactionRecord = {
+        id: createId(),
+        receiptNumber: createReceiptNumber(now),
+        type: 'gift',
+        title: 'ORETM: Freiberg Quest — Победа над ОРЕТМ',
+        subtitle: '3 сундука, Титановая банка, 8-Bit рамка, 8-Bit корона и титул THISISNOTTHEENDYET',
+        deltaTokens: 0,
+        balanceAfter: prev.balance,
+        createdAt: now,
+        amountLabel: 'Секрет 8-Bit',
+        planName,
+      };
+      return {
+        ...prev,
+        ownedItemIds: Array.from(
+          new Set([
+            ...prev.ownedItemIds,
+            'frame:pixel-8bit-freiberg',
+            'ornament:pixel-8bit-crown',
+          ])
+        ),
+        transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+      };
+    });
+
+    setFortuneWheelState((prev) => ({
+      ...prev,
+      unlockedTitles: Array.from(
+        new Set([...prev.unlockedTitles, 'THISISNOTTHEENDYET'])
+      ),
+    }));
+
+    playFeedback(settings.hapticsAndSound, 'chest-reveal');
+    showSocialCreditToast(
+      'Победа над ОРЕТМ! Получены 3 Сундука, Титановая Банка, 8-Bit сет и титул THISISNOTTHEENDYET!',
+      'success'
+    );
+  }, [settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleClaimFreeLuckMinusPromo = useCallback(() => {
+    const curr = lootInventoryRef.current;
+    const now = Date.now();
+    if (curr.promoFreeLuckMinusClaimed || now > curr.promoFreeLuckMinusDeadline) {
+      return;
+    }
+
+    const nextLuck = clampLuck(
+      curr.luckPercent + STORE_PROMO_FREE_CHEST_LUCK_MINUS.luckDelta
+    );
+    const drop = rollChestLoot(
+      'bronze',
+      winterEventRef.current.unlockedFrames,
+      fortuneWheelRef.current.unlockedTitles,
+      nextLuck
+    );
+
+    setLootInventory((prev) => ({
+      ...prev,
+      promoFreeLuckMinusClaimed: true,
+      luckPercent: clampLuck(
+        prev.luckPercent + STORE_PROMO_FREE_CHEST_LUCK_MINUS.luckDelta
+      ),
+    }));
+
+    setTokenEconomy((prev) => {
+      const nextBalance = prev.balance + drop.tokens;
+      const planName = getPlanMeta(prev.subscriptionTier).name;
+      const tx: TokenTransactionRecord = {
+        id: createId(),
+        receiptNumber: createReceiptNumber(now),
+        type: 'promo',
+        title: `${STORE_PROMO_FREE_CHEST_LUCK_MINUS.title}: ${drop.chestName}`,
+        subtitle: 'Бесплатная акция (-1% Удачи)',
+        deltaTokens: drop.tokens,
+        balanceAfter: nextBalance,
+        createdAt: now,
+        amountLabel: drop.tokens > 0 ? `+${drop.tokens} ж.` : 'Акция 0 €',
+        planName,
+      };
+      const unlockedItems = [...prev.ownedItemIds];
+      if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
+      if (drop.ornamentId) unlockedItems.push(`ornament:${drop.ornamentId}`);
+      if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
+      return {
+        ...prev,
+        balance: nextBalance,
+        ownedItemIds: Array.from(new Set(unlockedItems)),
+        transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+      };
+    });
+
+    applyChestDropSideEffects(drop);
+    setActiveChestBatchTier('bronze');
+    setStoreChestDrop(drop);
+    playFeedback(settings.hapticsAndSound, 'luck-down');
+    showSocialCreditToast(
+      `Халявный сундук получен! Удача изменилась на -1% (${formatLuck(nextLuck)})`,
+      'warning'
+    );
+  }, [applyChestDropSideEffects, settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleBuyAnthropicPromo = useCallback(() => {
+    const now = Date.now();
+    if (now > lootInventoryRef.current.promoAnthropicDeadline) return;
+    const cost = STORE_PROMO_ANTHROPIC_EXCHANGE.anthropicCost;
+    if (winterEventRef.current.anthropics < cost) {
+      playFeedback(settings.hapticsAndSound, 'tap');
+      showSocialCreditToast(`Недостаточно Антропиков (нужно ${cost})`, 'warning');
+      return;
+    }
+
+    setWinterEventState((prev) => ({
+      ...prev,
+      anthropics: Math.max(0, prev.anthropics - cost),
+    }));
+
+    handleAwardTokens(
+      STORE_PROMO_ANTHROPIC_EXCHANGE.rewardTokens,
+      STORE_PROMO_ANTHROPIC_EXCHANGE.title,
+      `Обмен за ${cost} Антропика`
+    );
+
+    setSocialCredit((prev) => ({
+      ...prev,
+      score: clampSocialCreditScore(
+        prev.score + STORE_PROMO_ANTHROPIC_EXCHANGE.rewardSocialCredit
+      ),
+    }));
+
+    playFeedback(settings.hapticsAndSound, 'promo');
+    showSocialCreditToast(
+      `Обмен за ${cost} Ант.: +${STORE_PROMO_ANTHROPIC_EXCHANGE.rewardTokens} ж. и +${STORE_PROMO_ANTHROPIC_EXCHANGE.rewardSocialCredit} Соц. Кредит`,
+      'success'
+    );
+  }, [handleAwardTokens, settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleBuyBananaPromoWithTokens = useCallback(() => {
+    const now = Date.now();
+    if (now > lootInventoryRef.current.promoBananaDeadline) return;
+    const price = STORE_PROMO_BANANA_CHEST.tokenPrice;
+    if (tokenEconomyRef.current.balance < price) {
+      playFeedback(settings.hapticsAndSound, 'tap');
+      setQuotaModalKind({
+        type: 'tokens',
+        required: price,
+        balance: tokenEconomyRef.current.balance,
+        actionLabel: STORE_PROMO_BANANA_CHEST.title,
+      });
+      return;
+    }
+
+    const drop = rollChestLoot(
+      'banana',
+      winterEventRef.current.unlockedFrames,
+      fortuneWheelRef.current.unlockedTitles,
+      lootInventoryRef.current.luckPercent
+    );
+
+    setLootInventory((prev) => ({
+      ...prev,
+      promoBananaClaimedCount: prev.promoBananaClaimedCount + 1,
+    }));
+
+    setTokenEconomy((prev) => {
+      if (prev.balance < price) return prev;
+      const planName = getPlanMeta(prev.subscriptionTier).name;
+      const afterBuy = prev.balance - price;
+      const totalGain = STORE_PROMO_BANANA_CHEST.bonusTokens + drop.tokens;
+      const nextBalance = afterBuy + totalGain;
+      const buyTx: TokenTransactionRecord = {
+        id: createId(),
+        receiptNumber: createReceiptNumber(now),
+        type: 'promo',
+        title: STORE_PROMO_BANANA_CHEST.title,
+        subtitle: 'Лимитированная акция дня в магазине ORETM AI',
+        deltaTokens: -price,
+        balanceAfter: afterBuy,
+        createdAt: now,
+        amountLabel: `${price} ж.`,
+        planName,
+      };
+      const lootTx: TokenTransactionRecord = {
+        id: createId(),
+        receiptNumber: createReceiptNumber(now + 1),
+        type: 'gift',
+        title: 'Бонус + Лут Бананового Сундука',
+        subtitle: `+${STORE_PROMO_BANANA_CHEST.bonusTokens} ж. акция и +${drop.tokens} ж. сундук`,
+        deltaTokens: totalGain,
+        balanceAfter: nextBalance,
+        createdAt: now + 1,
+        amountLabel: `+${totalGain} ж.`,
+        planName,
+      };
+      const unlockedItems = [...prev.ownedItemIds];
+      if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
+      if (drop.ornamentId) unlockedItems.push(`ornament:${drop.ornamentId}`);
+      if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
+      return {
+        ...prev,
+        balance: nextBalance,
+        ownedItemIds: Array.from(new Set(unlockedItems)),
+        transactions: [lootTx, buyTx, ...(prev.transactions ?? [])].slice(0, 120),
+      };
+    });
+
+    applyChestDropSideEffects(drop);
+    setActiveChestBatchTier('banana');
+    setStoreChestDrop(drop);
+    playFeedback(settings.hapticsAndSound, 'banana');
+    showSocialCreditToast(
+      `Банановый Сундук открыт! +${STORE_PROMO_BANANA_CHEST.bonusTokens} бонусных ж.`,
+      'success'
+    );
+  }, [applyChestDropSideEffects, settings.hapticsAndSound, showSocialCreditToast]);
+
+  const handleBuyStoreBundle = useCallback(
+    (bundle: StoreBundleOfferMeta) => {
+      if (tokenEconomyRef.current.balance < bundle.tokenPrice) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: bundle.tokenPrice,
+          balance: tokenEconomyRef.current.balance,
+          actionLabel: bundle.title,
+        });
+        return;
+      }
+
+      const now = Date.now();
+      const bonusOr = bundle.grantOretmiki ?? 0;
+
+      setTokenEconomy((prev) => {
+        if (prev.balance < bundle.tokenPrice) return prev;
+        const nextBalance = prev.balance - bundle.tokenPrice;
+        const nextOretmiki = Math.min(
+          ORETMIK_MAX,
+          (prev.oretmiki ?? 0) + bonusOr
+        );
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'promo',
+          title: `Набор «${bundle.title}»`,
+          subtitle: bundle.subtitle,
+          deltaTokens: -bundle.tokenPrice,
+          balanceAfter: nextBalance,
+          deltaOretmiki: bonusOr > 0 ? bonusOr : undefined,
+          oretmikiAfter: bonusOr > 0 ? nextOretmiki : undefined,
+          createdAt: now,
+          amountLabel: `${bundle.tokenPrice} ж.`,
+          planName,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          oretmiki: nextOretmiki,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      setLootInventory((prev) => {
+        const nextChests = { ...prev.chests };
+        for (const [tierKey, qty] of Object.entries(bundle.grantChests ?? {})) {
+          const tier = tierKey as ChestTierId;
+          if (qty && qty > 0) {
+            nextChests[tier] = (nextChests[tier] ?? 0) + qty;
+          }
+        }
+        const nextJars = { ...prev.jars };
+        for (const [jarKey, qty] of Object.entries(bundle.grantJars ?? {})) {
+          const tier = jarKey as JarTierId;
+          if (qty && qty > 0) {
+            nextJars[tier] = (nextJars[tier] ?? 0) + qty;
+          }
+        }
+        return {
+          ...prev,
+          chests: nextChests,
+          jars: nextJars,
+          luckPercent:
+            bundle.grantLuck && bundle.grantLuck !== 0
+              ? clampLuck(prev.luckPercent + bundle.grantLuck)
+              : prev.luckPercent,
+        };
+      });
+
+      playFeedback(settings.hapticsAndSound, 'purchase');
+      showSocialCreditToast(
+        `Набор «${bundle.title}» зачислен в Инвентарь и на баланс!`,
+        'success'
+      );
+    },
+    [settings.hapticsAndSound, showSocialCreditToast]
+  );
+
+  const handleBuyOrEquipStoreItem = useCallback(
+    (payload: StorePurchaseItemPayload) => {
+      const ownedIds = tokenEconomyRef.current.ownedItemIds;
+      const isAlreadyOwned =
+        ownedIds.includes(payload.itemId) ||
+        (payload.kind === 'nickname-color' && payload.tokenPrice === 0) ||
+        (payload.kind === 'frame' &&
+          (isVipActive ||
+            winterEventRef.current.unlockedFrames.includes(payload.frameId))) ||
+        (payload.kind === 'title' &&
+          fortuneWheelRef.current.unlockedTitles.includes(payload.titleValue)) ||
+        (payload.kind === 'ornament' &&
+          Boolean(payload.isCrown) &&
+          (isVipActive ||
+            winterEventRef.current.vipPassUnlocked ||
+            winterEventRef.current.crownUnlocked));
+
+      const applyEquipped = (toggleOffIfActive: boolean) => {
+        if (payload.kind === 'profile-theme') {
+          setExtendedProfile((prev) => ({
+            ...prev,
+            activeProfileThemeId:
+              toggleOffIfActive && prev.activeProfileThemeId === payload.themeId
+                ? null
+                : payload.themeId,
+          }));
+        } else if (payload.kind === 'nickname-color') {
+          setExtendedProfile((prev) => ({
+            ...prev,
+            nicknameColorId:
+              toggleOffIfActive && prev.nicknameColorId === payload.colorId
+                ? null
+                : payload.colorId,
+          }));
+        } else if (payload.kind === 'chat-bg') {
+          const isSame = settings.chatBackgroundId === payload.bgId;
+          updateSettings({
+            chatBackgroundId:
+              toggleOffIfActive && isSame ? null : payload.bgId,
+            specialChatTheme: null,
+            autoCountryStyle: false,
+          });
+        } else if (payload.kind === 'animated-bg') {
+          const isSame =
+            settings.animatedBgId === payload.bgId &&
+            settings.animatedBgScope !== 'off';
+          updateSettings({
+            animatedBgId: payload.bgId,
+            animatedBgScope:
+              toggleOffIfActive && isSame
+                ? 'off'
+                : settings.animatedBgScope === 'off'
+                ? 'system'
+                : settings.animatedBgScope,
+          });
+        } else if (payload.kind === 'bubble-style') {
+          const isSame = settings.bubbleStyle === payload.styleId;
+          updateSettings({
+            bubbleStyle:
+              toggleOffIfActive && isSame ? 'material-you' : payload.styleId,
+          });
+        } else if (payload.kind === 'ornament') {
+          if (payload.isCrown) {
+            if (toggleOffIfActive) {
+              handleToggleCrown();
+            } else {
+              setWinterEventState((prev) => ({ ...prev, crownUnlocked: true }));
+              setExtendedProfile((prev) => ({ ...prev, crownEquipped: true }));
+            }
+          } else {
+            setExtendedProfile((prev) => ({
+              ...prev,
+              activeOrnamentId:
+                toggleOffIfActive &&
+                prev.activeOrnamentId === payload.ornamentId
+                  ? null
+                  : payload.ornamentId,
+            }));
+          }
+        } else if (payload.kind === 'frame') {
+          setWinterEventState((prev) => ({
+            ...prev,
+            unlockedFrames: Array.from(
+              new Set([...prev.unlockedFrames, payload.frameId])
+            ),
+            activeFrameId:
+              toggleOffIfActive && prev.activeFrameId === payload.frameId
+                ? null
+                : payload.frameId,
+          }));
+        } else if (payload.kind === 'title') {
+          setFortuneWheelState((prev) => ({
+            ...prev,
+            unlockedTitles: Array.from(
+              new Set([...prev.unlockedTitles, payload.titleValue])
+            ),
+            activeTitle:
+              toggleOffIfActive && prev.activeTitle === payload.titleValue
+                ? null
+                : payload.titleValue,
+          }));
+        }
+      };
+
+      if (isAlreadyOwned) {
+        playFeedback(settings.hapticsAndSound);
+        applyEquipped(true);
+        return;
+      }
+
+      const payWithOretmiki =
+        payload.kind === 'animated-bg' &&
+        payload.payWith === 'oretmiki' &&
+        typeof payload.oretmikPrice === 'number' &&
+        payload.oretmikPrice > 0;
+
+      if (payWithOretmiki && payload.kind === 'animated-bg') {
+        const orCost = payload.oretmikPrice ?? 2;
+        const currentOretmiki = tokenEconomyRef.current?.oretmiki ?? 0;
+        if (currentOretmiki < orCost) {
+          playFeedback(settings.hapticsAndSound, 'tap');
+          setQuotaModalKind({
+            type: 'oretmiki',
+            required: orCost,
+            balance: currentOretmiki,
+            actionLabel: payload.name,
+          });
+          return;
+        }
+        const now = Date.now();
+        setTokenEconomy((prev) => {
+          const prevOr = prev.oretmiki ?? 0;
+          if (prevOr < orCost) return prev;
+          const nextOr = prevOr - orCost;
+          const planName = getPlanMeta(prev.subscriptionTier).name;
+          const tx: TokenTransactionRecord = {
+            id: createId(),
+            receiptNumber: createReceiptNumber(now),
+            type: 'store_item',
+            title: payload.name,
+            subtitle: 'Покупка живого фона за Оретмики',
+            deltaTokens: 0,
+            deltaOretmiki: -orCost,
+            balanceAfter: prev.balance,
+            oretmikiAfter: nextOr,
+            createdAt: now,
+            amountLabel: `${orCost} Ор.`,
+            planName,
+          };
+          return {
+            ...prev,
+            oretmiki: nextOr,
+            ownedItemIds: Array.from(
+              new Set([...(prev.ownedItemIds ?? []), payload.itemId])
+            ),
+            transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+          };
+        });
+        applyEquipped(false);
+        playFeedback(settings.hapticsAndSound, 'purchase');
+        showSocialCreditToast(`Куплено за Оретмики и включено: ${payload.name}`, 'success');
+        return;
+      }
+
+      if ((tokenEconomyRef.current?.balance ?? 0) < payload.tokenPrice) {
+        playFeedback(settings.hapticsAndSound, 'tap');
+        setQuotaModalKind({
+          type: 'tokens',
+          required: payload.tokenPrice,
+          balance: tokenEconomyRef.current?.balance ?? 0,
+          actionLabel: payload.name,
+        });
+        return;
+      }
+
+      const now = Date.now();
+      setTokenEconomy((prev) => {
+        if ((prev.balance ?? 0) < payload.tokenPrice) return prev;
+        const nextBalance = prev.balance - payload.tokenPrice;
+        const planName = getPlanMeta(prev.subscriptionTier).name;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'store_item',
+          title: payload.name,
+          subtitle: 'Покупка стиля в магазине ORETM AI',
+          deltaTokens: -payload.tokenPrice,
+          balanceAfter: nextBalance,
+          createdAt: now,
+          amountLabel: `${payload.tokenPrice} ж.`,
+          planName,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          ownedItemIds: Array.from(
+            new Set([...(prev.ownedItemIds ?? []), payload.itemId])
+          ),
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+
+      applyEquipped(false);
+      playFeedback(settings.hapticsAndSound, 'purchase');
+      showSocialCreditToast(`Куплено и применено: ${payload.name}`, 'success');
+    },
+    [
+      handleToggleCrown,
+      isVipActive,
+      settings.animatedBgId,
+      settings.animatedBgScope,
+      settings.bubbleStyle,
+      settings.chatBackgroundId,
+      settings.hapticsAndSound,
+      showSocialCreditToast,
+      updateSettings,
+    ]
+  );
+
+  const handleClaimAdventDay = useCallback(
+    (day: number) => {
+      const nowDate = new Date();
+      if (!isAdventCalendarVisible(nowDate)) return;
+      if (day < 1 || day > getAdventAvailableMaxDay(nowDate)) return;
+      if (adventStateRef.current.claimedDays.includes(day)) return;
+      const spec = ADVENT_DAYS.find((d) => d.day === day);
+      if (!spec) return;
+
+      const now = Date.now();
+      setAdventState((prev) => {
+        if (prev.claimedDays.includes(day)) return prev;
+        return {
+          ...prev,
+          claimedDays: [...prev.claimedDays, day].sort((a, b) => a - b),
+          plusTrialExpiresAt:
+            spec.kind === 'plus-trial'
+              ? now + (spec.trialDurationMs ?? ADVENT_PLUS_TRIAL_MS)
+              : prev.plusTrialExpiresAt,
+        };
+      });
+
+      if (spec.itemId) {
+        const ownedId = spec.itemId;
+        setTokenEconomy((prev) => ({
+          ...prev,
+          ownedItemIds: Array.from(new Set([...prev.ownedItemIds, ownedId])),
+        }));
+      }
+
+      if (spec.kind === 'tokens') {
+        const amt = spec.amount ?? 10;
+        handleAwardTokens(amt, `Адвент День ${day}`, spec.title);
+      } else if (spec.kind === 'chest') {
+        const rawDrop = rollChestLoot(
+          spec.chestTier ?? 'bronze',
+          winterEventRef.current.unlockedFrames,
+          fortuneWheelRef.current.unlockedTitles,
+          lootInventoryRef.current.luckPercent
+        );
+        // Zero Anthropics inside Advent chests
+        const drop: ChestDropSummary = { ...rawDrop, anthropics: 0 };
+
+        if (drop.tokens > 0) {
+          setTokenEconomy((prev) => {
+            const nextBalance = prev.balance + drop.tokens;
+            const planName = getPlanMeta(prev.subscriptionTier).name;
+            const tx: TokenTransactionRecord = {
+              id: createId(),
+              receiptNumber: createReceiptNumber(now),
+              type: 'gift',
+              title: `Адвент День ${day}: ${drop.chestName}`,
+              subtitle: 'Лут новогоднего сундука',
+              deltaTokens: drop.tokens,
+              balanceAfter: nextBalance,
+              createdAt: now,
+              amountLabel: `+${drop.tokens} ж.`,
+              planName,
+            };
+            const unlockedItems = [...prev.ownedItemIds];
+            if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
+            if (drop.ornamentId) unlockedItems.push(`ornament:${drop.ornamentId}`);
+            if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
+            return {
+              ...prev,
+              balance: nextBalance,
+              ownedItemIds: Array.from(new Set(unlockedItems)),
+              transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+            };
+          });
+        }
+        applyChestDropSideEffects(drop, true);
+        setActiveChestBatchTier(spec.chestTier ?? 'bronze');
+        setStoreChestDrop(drop);
+      } else if (spec.kind === 'frame' && spec.frameId) {
+        const frameId = spec.frameId;
+        setWinterEventState((prev) => ({
+          ...prev,
+          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, frameId])),
+          activeFrameId: frameId,
+        }));
+      } else if (spec.kind === 'title' && spec.targetId) {
+        const titleVal = spec.targetId;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, titleVal])),
+          activeTitle: titleVal,
+        }));
+      } else if (spec.kind === 'ornament' && spec.targetId) {
+        const ornamentId = spec.targetId;
+        setExtendedProfile((prev) => ({
+          ...prev,
+          activeOrnamentId: ornamentId,
+        }));
+      } else if (spec.kind === 'nickname-color' && spec.targetId) {
+        const colorId = spec.targetId;
+        setExtendedProfile((prev) => ({
+          ...prev,
+          nicknameColorId: colorId,
+        }));
+      } else if (spec.kind === 'profile-theme' && spec.targetId) {
+        const themeId = spec.targetId;
+        setExtendedProfile((prev) => ({
+          ...prev,
+          activeProfileThemeId: themeId,
+        }));
+      } else if (spec.kind === 'chat-bg' && spec.targetId) {
+        setSettings((prev) => ({
+          ...prev,
+          chatBackgroundId: spec.targetId ?? null,
+          specialChatTheme: null,
+          autoCountryStyle: false,
+        }));
+      } else if (spec.kind === 'bubble-style' && spec.bubbleStyle) {
+        const bStyle = spec.bubbleStyle;
+        setSettings((prev) => ({
+          ...prev,
+          bubbleStyle: bStyle,
+        }));
+      } else if (spec.kind === 'font') {
+        const fontId = spec.fontFamily ?? 'handwritten';
+        setSettings((prev) => ({
+          ...prev,
+          fontFamily: fontId,
+        }));
+        if (spec.amount && spec.amount > 0) {
+          handleAwardTokens(spec.amount, `Адвент День ${day}`, spec.title);
+        }
+      } else if (spec.kind === 'plus-trial') {
+        if (spec.amount && spec.amount > 0) {
+          handleAwardTokens(
+            spec.amount,
+            `Адвент День ${day}: ORETM Plus`,
+            spec.title
+          );
+        }
+      }
+
+      if (spec.oretmikBonus && spec.oretmikBonus > 0) {
+        awardOretmiki(
+          spec.oretmikBonus,
+          `Адвент День ${day}: Оретмики`,
+          'Праздничный бонус декабрьского календаря'
+        );
+      }
+
+      playFeedback(settings.hapticsAndSound, 'advent');
+      showSocialCreditToast(`Адвент День ${day}: ${spec.title}`, 'success');
+    },
+    [
+      applyChestDropSideEffects,
+      awardOretmiki,
+      handleAwardTokens,
+      settings.hapticsAndSound,
+      showSocialCreditToast,
+    ]
+  );
+
+  const handleTriggerAtaturkEasterEgg = useCallback(() => {
+    playFeedback(settings.hapticsAndSound, 'done');
+    setAtaturkEggOpen(true);
+    if (!winterEventRef.current.ataturkClaimed) {
+      setWinterEventState((prev) => ({
+        ...prev,
+        ataturkClaimed: true,
+      }));
+      handleAwardTokens(
+        10,
+        'Пасхалка: Мустафа Кемаль Ататюрк',
+        'Историческая награда ZIORDR Studio'
+      );
+      setSocialCredit((prev) => ({
+        ...prev,
+        score: clampSocialCreditScore(prev.score + 10),
+      }));
+      setFortuneWheelState((prev) => ({
+        ...prev,
+        unlockedTitles: Array.from(
+          new Set([...prev.unlockedTitles, ATATURK_REWARD_TITLE])
+        ),
+        activeTitle: prev.activeTitle ?? ATATURK_REWARD_TITLE,
+      }));
+    }
+  }, [handleAwardTokens, settings.hapticsAndSound]);
 
   const generateVideoResponse = useCallback(
     (
@@ -2843,7 +6687,7 @@ export default function App() {
         settled = true;
         videoGenCleanupRef.current = null;
         refundVideoAttempt();
-        refundTokens(TOKEN_COSTS.video);
+        refundOretmiki(ORETMIK_COSTS.video);
         if (activeSettings.notifyOnComplete) {
           playFeedback(activeSettings.hapticsAndSound, 'done');
         }
@@ -2854,7 +6698,7 @@ export default function App() {
                   ...msg,
                   isVideoGenerating: false,
                   isBetaNotice: true,
-                  text: `Генерация видео (${selectedVideoLabel}) в бета-тесте: видео-серверы сейчас перегружены на бесплатном тарифе. Попытка и ${TOKEN_COSTS.video} жетонов возвращены на баланс`,
+                  text: `Генерация видео (${selectedVideoLabel}) в бета-тесте: видео-серверы сейчас перегружены на бесплатном тарифе. Попытка и ${ORETMIK_COSTS.video} Оретмика возвращены на баланс`,
                 }
               : msg
           )
@@ -2867,13 +6711,13 @@ export default function App() {
         settled = true;
         window.clearTimeout(timerId);
         refundVideoAttempt();
-        refundTokens(TOKEN_COSTS.video);
+        refundOretmiki(ORETMIK_COSTS.video);
         updateTargetMessages(target, (prev) =>
           prev.filter((msg) => msg.id !== assistantMsgId)
         );
       };
     },
-    [refundTokens, refundVideoAttempt, updateTargetMessages]
+    [refundOretmiki, refundVideoAttempt, updateTargetMessages]
   );
 
   const generateImageResponse = useCallback(
@@ -2902,37 +6746,22 @@ export default function App() {
       }, IMAGE_CLIENT_TIMEOUT_MS);
 
       try {
-        const response = await fetch('/api/image', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const { ok, status, data } = await fetchImageWithApkFallback(
+          {
             prompt: styledPrompt,
             imageModel: activeSettings.imageModel,
             width: 1024,
             height: 1024,
             openRouterApiKey: activeSettings.openRouterApiKey,
-          }),
-          signal: controller.signal,
-        });
+          },
+          controller.signal
+        );
 
         window.clearTimeout(timeoutId);
 
-        let data: {
-          imageUrl?: string;
-          mimeType?: string;
-          caption?: string;
-          error?: string;
-          moderated?: boolean;
-        } = {};
-        try {
-          data = await response.json();
-        } catch {
-          throw new Error(`HTTP ${response.status}: некорректный ответ сервера.`);
-        }
-
         if (data.moderated) {
           refundPhotoAttempt();
-          refundTokens(TOKEN_COSTS.image);
+          refundOretmiki(ORETMIK_COSTS.image);
           registerNsfwViolation();
           updateTargetMessages(target, (prev) =>
             prev.map((msg) =>
@@ -2948,10 +6777,10 @@ export default function App() {
           return;
         }
 
-        if (!response.ok || !data.imageUrl) {
+        if (!ok || !data.imageUrl) {
           throw new Error(
             data.error ||
-              `HTTP ${response.status}: не удалось сгенерировать изображение.`
+              `HTTP ${status}: не удалось сгенерировать изображение.`
           );
         }
 
@@ -2979,7 +6808,7 @@ export default function App() {
       } catch (err) {
         window.clearTimeout(timeoutId);
         refundPhotoAttempt();
-        refundTokens(TOKEN_COSTS.image);
+        refundOretmiki(ORETMIK_COSTS.image);
         if (err instanceof DOMException && err.name === 'AbortError') {
           if (abortReasonRef.current === 'user') {
             updateTargetMessages(target, (prev) =>
@@ -2994,7 +6823,7 @@ export default function App() {
               msg.id === assistantMsgId
                 ? {
                     ...msg,
-                    text: `Таймаут ожидания: сервис генерации изображений не ответил вовремя. Попытка и ${TOKEN_COSTS.image} жетона возвращены на баланс.`,
+                    text: `Таймаут ожидания: сервис генерации изображений не ответил вовремя. Попытка и ${ORETMIK_COSTS.image} Оретмик возвращены на баланс.`,
                     isError: true,
                     errorType: 'image',
                   }
@@ -3006,8 +6835,8 @@ export default function App() {
 
         const message =
           err instanceof Error
-            ? `${err.message} (${TOKEN_COSTS.image} жетона возвращены на баланс)`
-            : `Ошибка генерации изображения. ${TOKEN_COSTS.image} жетона возвращены на баланс.`;
+            ? `${err.message} (${ORETMIK_COSTS.image} Оретмик возвращён на баланс)`
+            : `Ошибка генерации изображения. ${ORETMIK_COSTS.image} Оретмик возвращён на баланс.`;
         updateTargetMessages(target, (prev) =>
           prev.map((msg) =>
             msg.id === assistantMsgId
@@ -3025,7 +6854,7 @@ export default function App() {
         setIsGeneratingImage(false);
       }
     },
-    [refundPhotoAttempt, refundTokens, registerNsfwViolation, updateTargetMessages]
+    [refundOretmiki, refundPhotoAttempt, registerNsfwViolation, updateTargetMessages]
   );
 
   const generateGifResponse = useCallback(
@@ -3061,33 +6890,25 @@ export default function App() {
         ];
 
         const frameResults = await Promise.all(
-          frameTags.map(async (tag) => {
-            const resp = await fetch('/api/image', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
+          frameTags.map((tag) =>
+            fetchImageWithApkFallback(
+              {
                 prompt: `${styledPrompt}, ${tag}, consistent character and scene`,
                 imageModel: activeSettings.imageModel,
                 width: 512,
                 height: 512,
                 openRouterApiKey: activeSettings.openRouterApiKey,
-              }),
-              signal: controller.signal,
-            });
-            const data = (await resp.json().catch(() => ({}))) as {
-              imageUrl?: string;
-              error?: string;
-              moderated?: boolean;
-            };
-            return { ok: resp.ok, status: resp.status, data };
-          })
+              },
+              controller.signal
+            )
+          )
         );
 
         window.clearTimeout(timeoutId);
 
         if (frameResults.some((r) => r.data.moderated)) {
           refundPhotoAttempt();
-          refundTokens(TOKEN_COSTS.gif);
+          refundOretmiki(ORETMIK_COSTS.gif);
           registerNsfwViolation();
           updateTargetMessages(target, (prev) =>
             prev.map((msg) =>
@@ -3145,7 +6966,7 @@ export default function App() {
       } catch (err) {
         window.clearTimeout(timeoutId);
         refundPhotoAttempt();
-        refundTokens(TOKEN_COSTS.gif);
+        refundOretmiki(ORETMIK_COSTS.gif);
         if (err instanceof DOMException && err.name === 'AbortError') {
           if (abortReasonRef.current === 'user') {
             updateTargetMessages(target, (prev) =>
@@ -3160,7 +6981,7 @@ export default function App() {
               msg.id === assistantMsgId
                 ? {
                     ...msg,
-                    text: `Таймаут ожидания GIF: сервис не успел подготовить кадры вовремя. Попытка и ${TOKEN_COSTS.gif} жетона возвращены на баланс.`,
+                    text: `Таймаут ожидания GIF: сервис не успел подготовить кадры вовремя. Попытка и ${ORETMIK_COSTS.gif} Оретмика возвращены на баланс.`,
                     isError: true,
                     errorType: 'gif',
                   }
@@ -3171,8 +6992,8 @@ export default function App() {
         }
         const message =
           err instanceof Error
-            ? `${err.message} (${TOKEN_COSTS.gif} жетона возвращены на баланс)`
-            : `Ошибка генерации GIF-анимации. ${TOKEN_COSTS.gif} жетона возвращены на баланс.`;
+            ? `${err.message} (${ORETMIK_COSTS.gif} Оретмика возвращены на баланс)`
+            : `Ошибка генерации GIF-анимации. ${ORETMIK_COSTS.gif} Оретмика возвращены на баланс.`;
         updateTargetMessages(target, (prev) =>
           prev.map((msg) =>
             msg.id === assistantMsgId
@@ -3190,7 +7011,7 @@ export default function App() {
         setIsGeneratingImage(false);
       }
     },
-    [refundPhotoAttempt, refundTokens, registerNsfwViolation, updateTargetMessages]
+    [refundOretmiki, refundPhotoAttempt, registerNsfwViolation, updateTargetMessages]
   );
 
   const streamAssistantResponse = useCallback(
@@ -3200,7 +7021,11 @@ export default function App() {
       activeSettings: AppSettings,
       target: { ephemeral: boolean; incognito?: boolean; sessionId: string },
       projectInstruction?: string,
-      chatMode: 'chat' | 'map' | 'music' | 'shopping' = 'chat'
+      chatMode: 'chat' | 'map' | 'music' | 'shopping' = 'chat',
+      extraOptions?: {
+        extraPluginPrompt?: string;
+        sponsorOfflineFallbackQuestion?: string;
+      }
     ) => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -3340,17 +7165,28 @@ export default function App() {
           });
         };
 
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const basePluginsPrompt = buildActivePluginsPrompt(
+          activeSettings.enabledPlugins,
+          activeSettings.customPlugins
+        );
+        const activePluginsPrompt = [
+          extraOptions?.extraPluginPrompt?.trim(),
+          basePluginsPrompt,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+
+        const response = await fetchChatWithApkFallback(
+          {
             messages: payloadMessages,
             provider: activeSettings.provider,
             model: activeSettings.model,
             customApiKey: activeSettings.customApiKey,
             openRouterApiKey: activeSettings.openRouterApiKey,
             openRouterModel: activeSettings.openRouterModel,
-            enableGrounding: activeSettings.enableGrounding,
+            enableGrounding:
+              activeSettings.enableGrounding ||
+              activeSettings.enabledPlugins.includes('live-search'),
             deviceDateTime: new Date().toLocaleString(deviceLocale),
             systemInstruction: activeSettings.systemInstruction,
             personalityPreset: activeSettings.personalityPreset,
@@ -3367,6 +7203,10 @@ export default function App() {
             chatMode,
             temperature: activeSettings.temperature,
             socialCredit: socialCreditRef.current.score,
+            aiSuperpower: activeSettings.aiSuperpower,
+            aiDepth: activeSettings.aiDepth,
+            oretmPersona: activeSettings.oretmPersona,
+            activePluginsPrompt: activePluginsPrompt || undefined,
             userProfileContext:
               !target.ephemeral && !target.incognito
                 ? buildUserProfileContext(
@@ -3374,9 +7214,9 @@ export default function App() {
                     tokenEconomyRef.current.regionId
                   )
                 : undefined,
-          }),
-          signal: controller.signal,
-        });
+          },
+          controller.signal
+        );
 
         if (!response.ok) {
           let errText = `HTTP ${response.status}: ошибка соединения с сервером.`;
@@ -3401,9 +7241,24 @@ export default function App() {
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
         let accumulatedText = '';
+        let displayedLength = 0;
+        let lastFlushTs = 0;
         let collectedSources: GroundingSource[] = [];
 
-        const processLine = (rawLine: string) => {
+        const flushTextToUi = (force = false) => {
+          const now = performance.now();
+          if (!force && now - lastFlushTs < 24) return;
+          lastFlushTs = now;
+          displayedLength = accumulatedText.length;
+          const snapshot = accumulatedText;
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMsgId ? { ...msg, text: snapshot } : msg
+            )
+          );
+        };
+
+        const processLine = async (rawLine: string) => {
           const line = rawLine.trim();
           if (!line.startsWith('data:')) return;
           const dataStr = line.slice(5).trim();
@@ -3425,12 +7280,22 @@ export default function App() {
             throw new Error(parsed.error);
           }
           if (parsed.text) {
-            accumulatedText += parsed.text;
-            updateTargetMessages(target, (prev) =>
-              prev.map((msg) =>
-                msg.id === assistantMsgId ? { ...msg, text: accumulatedText } : msg
-              )
-            );
+            const chunk = parsed.text;
+            if (chunk.length > 28) {
+              // Smoothly pace larger OpenRouter chunks word-by-word for live streaming cadence
+              const tokens = chunk.match(/\S+\s*/g) ?? [chunk];
+              for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
+                if (controller.signal.aborted) break;
+                accumulatedText += tokens[tIdx];
+                if (tIdx % 2 === 1 || tIdx === tokens.length - 1) {
+                  flushTextToUi(true);
+                  await new Promise((r) => window.setTimeout(r, 12));
+                }
+              }
+            } else {
+              accumulatedText += chunk;
+              flushTextToUi(accumulatedText.length - displayedLength >= 8);
+            }
           }
           if (Array.isArray(parsed.sources) && parsed.sources.length > 0) {
             collectedSources = parsed.sources;
@@ -3463,12 +7328,15 @@ export default function App() {
           buffer = lines.pop() ?? '';
 
           for (const rawLine of lines) {
-            processLine(rawLine);
+            await processLine(rawLine);
           }
         }
 
         if (buffer.trim()) {
-          processLine(buffer);
+          await processLine(buffer);
+        }
+        if (accumulatedText && displayedLength !== accumulatedText.length) {
+          flushTextToUi(true);
         }
 
         clearClientTimeout();
@@ -3565,6 +7433,25 @@ export default function App() {
           return;
         }
 
+        if (extraOptions?.sponsorOfflineFallbackQuestion !== undefined) {
+          const fallbackCouncil = buildSponsorCouncilOfflineReply(
+            extraOptions.sponsorOfflineFallbackQuestion
+          );
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMsgId
+                ? {
+                    ...msg,
+                    text: fallbackCouncil,
+                    modelUsed: 'Совет Спонсоров',
+                    isError: false,
+                  }
+                : msg
+            )
+          );
+          return;
+        }
+
         const message =
           err instanceof Error
             ? err.message
@@ -3621,6 +7508,40 @@ export default function App() {
         return;
       }
 
+      if (isTriLobotryasaTrigger(textToSend)) {
+        playFeedback(settings.hapticsAndSound, 'done');
+        if (!overrideText) {
+          setInput('');
+          setAttachments([]);
+        }
+        setTriLobotryasaEggOpen(true);
+        return;
+      }
+
+      if (isAtaturkTrigger(textToSend)) {
+        if (!overrideText) {
+          setInput('');
+          setAttachments([]);
+        }
+        handleTriggerAtaturkEasterEgg();
+        return;
+      }
+
+      const normalizedSecretCmd = textToSend.toLowerCase();
+      if (
+        normalizedSecretCmd === '/freiberg' ||
+        normalizedSecretCmd === '8bit' ||
+        normalizedSecretCmd === '/8bit'
+      ) {
+        playFeedback(settings.hapticsAndSound, 'done');
+        if (!overrideText) {
+          setInput('');
+          setAttachments([]);
+        }
+        setFreibergRpgOpen(true);
+        return;
+      }
+
       const nowCheck = Date.now();
       if (
         socialCreditRef.current.bannedUntil &&
@@ -3664,7 +7585,7 @@ export default function App() {
                 {
                   id: createId(),
                   role: 'model',
-                  text: 'Нарушение правил уважения! -15 Социального Кредита 📉. Ваш рейтинг упал до -100 или ниже — отправка сообщений и генерация заблокированы на 1 час.',
+                  text: 'Нарушение правил уважения! -15 Социального Кредита. Ваш рейтинг упал до -100 или ниже — отправка сообщений и генерация заблокированы на 1 час.',
                   createdAt: nowCheck + 1,
                 },
               ]);
@@ -3675,7 +7596,7 @@ export default function App() {
       }
 
       setActiveView('chat');
-      playFeedback(settings.hapticsAndSound);
+      playFeedback(settings.hapticsAndSound, 'send');
 
       const shouldGenerateVideo =
         activeAttachments.length === 0 && inputMode === 'video';
@@ -3764,7 +7685,7 @@ export default function App() {
           setQuotaModalKind({ type: 'video' });
           return;
         }
-        if (!trySpendTokens(TOKEN_COSTS.video, 'Видеогенерация')) {
+        if (!trySpendOretmiki(ORETMIK_COSTS.video, 'Видеогенерация')) {
           return;
         }
         setDailyQuota({
@@ -3778,9 +7699,9 @@ export default function App() {
           setQuotaModalKind({ type: 'photo' });
           return;
         }
-        const cost = shouldGenerateGif ? TOKEN_COSTS.gif : TOKEN_COSTS.image;
+        const cost = shouldGenerateGif ? ORETMIK_COSTS.gif : ORETMIK_COSTS.image;
         const label = shouldGenerateGif ? 'Создать GIF' : 'Создать картинку';
-        if (!trySpendTokens(cost, label)) {
+        if (!trySpendOretmiki(cost, label)) {
           return;
         }
         setDailyQuota({
@@ -3823,6 +7744,7 @@ export default function App() {
       };
 
       updateTargetMessages(target, () => [...nextHistory, assistantPlaceholder]);
+      incrementEventQuest('chat_3', 1);
       if (!overrideText) {
         setInput('');
         setAttachments([]);
@@ -3835,14 +7757,82 @@ export default function App() {
       } else if (shouldGenerateImage) {
         await generateImageResponse(textToSend, assistantPlaceholder.id, settings, target);
       } else {
-        await streamAssistantResponse(
-          nextHistory,
-          assistantPlaceholder.id,
-          settings,
-          target,
-          isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
-          activeChatMode
-        );
+        const sponsorCmd =
+          activeAttachments.length === 0 && activeChatMode === 'chat'
+            ? parseSponsorCouncilCommand(textToSend)
+            : { isCommand: false, question: '' };
+
+        if (sponsorCmd.isCommand) {
+          incrementEventQuest('council_1', 1);
+          if (!sponsorCmd.question) {
+            const councilText = buildSponsorCouncilOfflineReply('');
+            updateTargetMessages(target, (prev) =>
+              prev.map((msg) =>
+                msg.id === assistantPlaceholder.id
+                  ? {
+                      ...msg,
+                      text: councilText,
+                      modelUsed: 'Совет Спонсоров',
+                    }
+                  : msg
+              )
+            );
+            if (settings.notifyOnComplete) {
+              playFeedback(settings.hapticsAndSound, 'done');
+            }
+            speakIfAutoEnabled(councilText, settings);
+          } else {
+            const sponsorHistory = nextHistory.map((m) =>
+              m.id === userMessage.id
+                ? { ...m, text: `Совет Спонсоров: ${sponsorCmd.question}` }
+                : m
+            );
+            await streamAssistantResponse(
+              sponsorHistory,
+              assistantPlaceholder.id,
+              settings,
+              target,
+              isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
+              activeChatMode,
+              {
+                extraPluginPrompt: SPONSOR_COUNCIL_PROMPT,
+                sponsorOfflineFallbackQuestion: sponsorCmd.question,
+              }
+            );
+          }
+          return;
+        }
+
+        const brandedMatch =
+          activeAttachments.length === 0 && activeChatMode === 'chat'
+            ? matchBrandedReaction(textToSend)
+            : null;
+        if (brandedMatch) {
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantPlaceholder.id
+                ? {
+                    ...msg,
+                    text: brandedMatch.replyText,
+                    modelUsed: 'ORETM Lore',
+                  }
+                : msg
+            )
+          );
+          if (settings.notifyOnComplete) {
+            playFeedback(settings.hapticsAndSound, 'done');
+          }
+          speakIfAutoEnabled(brandedMatch.replyText, settings);
+        } else {
+          await streamAssistantResponse(
+            nextHistory,
+            assistantPlaceholder.id,
+            settings,
+            target,
+            isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
+            activeChatMode
+          );
+        }
       }
     },
     [
@@ -3860,12 +7850,15 @@ export default function App() {
       f.banRemainingMsg,
       registerNsfwViolation,
       applyRespectPenalty,
-      trySpendTokens,
+      trySpendOretmiki,
       updateTargetMessages,
       generateVideoResponse,
       generateGifResponse,
       generateImageResponse,
       streamAssistantResponse,
+      incrementEventQuest,
+      handleTriggerAtaturkEasterEgg,
+      speakIfAutoEnabled,
     ]
   );
 
@@ -3946,9 +7939,9 @@ export default function App() {
           setQuotaModalKind({ type: 'photo' });
           return;
         }
-        const cost = shouldRetryGif ? TOKEN_COSTS.gif : TOKEN_COSTS.image;
+        const cost = shouldRetryGif ? ORETMIK_COSTS.gif : ORETMIK_COSTS.image;
         const label = shouldRetryGif ? 'Создать GIF' : 'Создать картинку';
-        if (!trySpendTokens(cost, label)) {
+        if (!trySpendOretmiki(cost, label)) {
           return;
         }
         setDailyQuota({
@@ -4013,7 +8006,7 @@ export default function App() {
       activeProject?.instruction,
       f.banRemainingMsg,
       registerNsfwViolation,
-      trySpendTokens,
+      trySpendOretmiki,
       updateTargetMessages,
       generateGifResponse,
       generateImageResponse,
@@ -4096,9 +8089,9 @@ export default function App() {
           setQuotaModalKind({ type: 'photo' });
           return;
         }
-        const cost = shouldGenerateGif ? TOKEN_COSTS.gif : TOKEN_COSTS.image;
+        const cost = shouldGenerateGif ? ORETMIK_COSTS.gif : ORETMIK_COSTS.image;
         const label = shouldGenerateGif ? 'Создать GIF' : 'Создать картинку';
-        if (!trySpendTokens(cost, label)) {
+        if (!trySpendOretmiki(cost, label)) {
           return;
         }
         setDailyQuota({
@@ -4148,7 +8141,7 @@ export default function App() {
       activeProject?.instruction,
       f.banRemainingMsg,
       registerNsfwViolation,
-      trySpendTokens,
+      trySpendOretmiki,
       updateTargetMessages,
       generateGifResponse,
       generateImageResponse,
@@ -4227,9 +8220,9 @@ export default function App() {
           setQuotaModalKind({ type: 'photo' });
           return;
         }
-        const cost = shouldGenerateGif ? TOKEN_COSTS.gif : TOKEN_COSTS.image;
+        const cost = shouldGenerateGif ? ORETMIK_COSTS.gif : ORETMIK_COSTS.image;
         const label = shouldGenerateGif ? 'Создать GIF' : 'Создать картинку';
-        if (!trySpendTokens(cost, label)) {
+        if (!trySpendOretmiki(cost, label)) {
           return;
         }
         setDailyQuota({
@@ -4289,7 +8282,7 @@ export default function App() {
       activeProject?.instruction,
       f.banRemainingMsg,
       registerNsfwViolation,
-      trySpendTokens,
+      trySpendOretmiki,
       updateTargetMessages,
       generateGifResponse,
       generateImageResponse,
@@ -4312,6 +8305,115 @@ export default function App() {
       isEphemeralMode,
       settings.hapticsAndSound,
       settings.incognitoMode,
+      updateTargetMessages,
+    ]
+  );
+
+  const handleRegenerateAssistantMessage = useCallback(
+    async (assistantMsg: ChatMessage) => {
+      if (isLoading) return;
+      const idx = messages.findIndex((m) => m.id === assistantMsg.id);
+      if (idx === -1) return;
+      playFeedback(settings.hapticsAndSound);
+      const precedingHistory = messages
+        .slice(0, idx)
+        .filter((m) => !m.isError);
+      if (precedingHistory.length === 0) return;
+
+      const placeholder: ChatMessage = {
+        id: createId(),
+        role: 'model',
+        text: '',
+        modeTag: assistantMsg.modeTag,
+        createdAt: Date.now(),
+      };
+      const target = {
+        ephemeral: isEphemeralMode,
+        incognito: settings.incognitoMode,
+        sessionId: activeSession.id,
+      };
+      updateTargetMessages(target, () => [...precedingHistory, placeholder]);
+
+      const mode =
+        assistantMsg.modeTag === 'map' ||
+        assistantMsg.modeTag === 'music' ||
+        assistantMsg.modeTag === 'shopping'
+          ? assistantMsg.modeTag
+          : 'chat';
+      await streamAssistantResponse(
+        precedingHistory,
+        placeholder.id,
+        settings,
+        target,
+        isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
+        mode
+      );
+    },
+    [
+      activeProject?.instruction,
+      activeSession.id,
+      isEphemeralMode,
+      isLoading,
+      messages,
+      settings,
+      streamAssistantResponse,
+      updateTargetMessages,
+    ]
+  );
+
+  const handleTransformAssistantMessage = useCallback(
+    async (assistantMsg: ChatMessage, transformMode: 'simplify' | 'elaborate') => {
+      if (isLoading) return;
+      playFeedback(settings.hapticsAndSound);
+      const instructionPrompt =
+        transformMode === 'simplify'
+          ? `Перепиши свой предыдущий ответ максимально просто, коротко и понятно простыми словами (главная суть в 3–5 пунктах):\n\n${assistantMsg.text}`
+          : `Раскрой тему своего предыдущего ответа намного подробнее: добавь важные детали, практические примеры, нюансы и пошаговый план:\n\n${assistantMsg.text}`;
+
+      const userFollowUp: ChatMessage = {
+        id: createId(),
+        role: 'user',
+        text:
+          transformMode === 'simplify'
+            ? 'Упрости предыдущий ответ'
+            : 'Раскрой подробнее предыдущий ответ',
+        createdAt: Date.now(),
+      };
+      const placeholder: ChatMessage = {
+        id: createId(),
+        role: 'model',
+        text: '',
+        createdAt: Date.now(),
+      };
+      const cleanHistory = messages.filter((m) => !m.isError);
+      const target = {
+        ephemeral: isEphemeralMode,
+        incognito: settings.incognitoMode,
+        sessionId: activeSession.id,
+      };
+      updateTargetMessages(target, () => [...cleanHistory, userFollowUp, placeholder]);
+
+      const modelHistory = [
+        ...cleanHistory,
+        { ...userFollowUp, text: instructionPrompt },
+      ];
+      await streamAssistantResponse(
+        modelHistory,
+        placeholder.id,
+        settings,
+        target,
+        isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
+        'chat'
+      );
+    },
+    [
+      activeProject?.instruction,
+      activeSession.id,
+      isEphemeralMode,
+      isLoading,
+      messages,
+      settings,
+      streamAssistantResponse,
       updateTargetMessages,
     ]
   );
@@ -4463,6 +8565,141 @@ export default function App() {
     [activeSessionId, settings.hapticsAndSound]
   );
 
+  const handleImportFullBackup = useCallback(
+    (payload: unknown): { ok: boolean; message: string } => {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return {
+          ok: false,
+          message: 'Файл не является корректной резервной копией ORETM AI.',
+        };
+      }
+      const data = payload as Record<string, unknown>;
+      const rawSessions = Array.isArray(data.sessions) ? data.sessions : null;
+      const rawLibrary = Array.isArray(data.library) ? data.library : null;
+      const rawProjects = Array.isArray(data.projects) ? data.projects : null;
+      const rawNotes = Array.isArray(data.notes) ? data.notes : null;
+      const rawSettings =
+        data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)
+          ? (data.settings as Partial<AppSettings>)
+          : null;
+      const rawExtProfile =
+        data.extendedProfile &&
+        typeof data.extendedProfile === 'object' &&
+        !Array.isArray(data.extendedProfile)
+          ? (data.extendedProfile as Partial<UserExtendedProfile>)
+          : null;
+
+      if (
+        !rawSessions &&
+        !rawLibrary &&
+        !rawProjects &&
+        !rawNotes &&
+        !rawSettings &&
+        !rawExtProfile
+      ) {
+        return {
+          ok: false,
+          message: 'В файле не найдено разделов для восстановления.',
+        };
+      }
+
+      let restoredChats = 0;
+      if (rawSessions) {
+        const validSessions = rawSessions
+          .filter(
+            (s): s is ChatSession =>
+              Boolean(s) &&
+              typeof s === 'object' &&
+              typeof (s as ChatSession).id === 'string' &&
+              Array.isArray((s as ChatSession).messages)
+          )
+          .map((s) => ({
+            ...s,
+            title: typeof s.title === 'string' && s.title.trim() ? s.title : 'Чат из копии',
+            createdAt:
+              typeof s.createdAt === 'number' && Number.isFinite(s.createdAt)
+                ? s.createdAt
+                : Date.now(),
+            updatedAt:
+              typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt)
+                ? s.updatedAt
+                : Date.now(),
+            messages: s.messages.filter(
+              (m): m is ChatMessage =>
+                Boolean(m) &&
+                typeof m === 'object' &&
+                typeof m.id === 'string' &&
+                (m.role === 'user' || m.role === 'model')
+            ),
+          }));
+        if (validSessions.length > 0) {
+          setSessions(validSessions);
+          setActiveSessionId(validSessions[0].id);
+          restoredChats = validSessions.length;
+        }
+      }
+
+      if (rawLibrary) {
+        const validLib = rawLibrary.filter(
+          (item): item is LibraryItem =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof (item as LibraryItem).id === 'string' &&
+            typeof (item as LibraryItem).content === 'string'
+        );
+        setLibrary(validLib);
+      }
+
+      if (rawProjects) {
+        const validProj = rawProjects.filter(
+          (item): item is ProjectItem =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof (item as ProjectItem).id === 'string' &&
+            typeof (item as ProjectItem).name === 'string'
+        );
+        setProjects(validProj);
+      }
+
+      if (rawNotes) {
+        const validNotes = rawNotes.filter(
+          (item): item is KeepNote =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof (item as KeepNote).id === 'string' &&
+            typeof (item as KeepNote).title === 'string'
+        );
+        setNotes(validNotes);
+      }
+
+      if (rawExtProfile) {
+        setExtendedProfile((prev) => ({
+          ...prev,
+          ...rawExtProfile,
+          interests: Array.isArray(rawExtProfile.interests)
+            ? rawExtProfile.interests
+            : prev.interests,
+        }));
+      }
+
+      if (rawSettings) {
+        const {
+          customApiKey: _ignoredGemini,
+          openRouterApiKey: _ignoredOr,
+          ...safeSettingsPatch
+        } = rawSettings;
+        updateSettings(safeSettingsPatch);
+      }
+
+      playFeedback(settings.hapticsAndSound, 'done');
+      return {
+        ok: true,
+        message: `Восстановлено чатов: ${restoredChats}, заметок: ${rawNotes?.length ?? 0}, проектов: ${rawProjects?.length ?? 0}.`,
+      };
+    },
+    [settings.hapticsAndSound, updateSettings]
+  );
+
   const handleClearAllChats = useCallback(() => {
     playFeedback(settings.hapticsAndSound);
     handleStop();
@@ -4498,6 +8735,8 @@ export default function App() {
     setDailyQuota(createFreshDailyQuota());
     setTokenEconomy(createFreshTokenEconomy());
     setSocialCredit(createFreshSocialCreditState());
+    setAdventState(createFreshAdventState());
+    setScCatastropheOpen(false);
     setSettings((prev) => ({
       ...prev,
       customApiKey: '',
@@ -4515,6 +8754,7 @@ export default function App() {
       localStorage.removeItem(getDailyQuotaKey(profileId));
       localStorage.removeItem(getTokenEconomyStorageKey(profileId));
       localStorage.removeItem(getSocialCreditStorageKey(profileId));
+      localStorage.removeItem(getAdventStorageKey(profileId));
       localStorage.removeItem(getScheduledKey(profileId));
       localStorage.removeItem(getNotesKey(profileId));
       localStorage.removeItem(getShoppingListKey(profileId));
@@ -4681,10 +8921,13 @@ export default function App() {
                 .map((m) => ({ role: m.role, text: m.text }))
             : [];
 
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const activePluginsPrompt = buildActivePluginsPrompt(
+          settings.enabledPlugins,
+          settings.customPlugins
+        );
+
+        const response = await fetchChatWithApkFallback(
+          {
             messages: [
               ...recentVoiceContext,
               {
@@ -4704,7 +8947,9 @@ export default function App() {
             customApiKey: settings.customApiKey,
             openRouterApiKey: settings.openRouterApiKey,
             openRouterModel: settings.openRouterModel,
-            enableGrounding: settings.enableGrounding,
+            enableGrounding:
+              settings.enableGrounding ||
+              settings.enabledPlugins.includes('live-search'),
             deviceDateTime: new Date().toLocaleString(
               getLanguageMeta(settings.responseLanguage).bcp47
             ),
@@ -4722,6 +8967,8 @@ export default function App() {
             voicePersonaPrompt,
             temperature: settings.temperature,
             socialCredit: socialCreditRef.current.score,
+            aiSuperpower: settings.aiSuperpower,
+            activePluginsPrompt: activePluginsPrompt || undefined,
             userProfileContext:
               !isEphemeralMode && !settings.incognitoMode
                 ? buildUserProfileContext(
@@ -4729,9 +8976,9 @@ export default function App() {
                     tokenEconomyRef.current.regionId
                   )
                 : undefined,
-          }),
-          signal: controller.signal,
-        });
+          },
+          controller.signal
+        );
 
         if (!response.ok) {
           let errText = `HTTP ${response.status}: ошибка ответа сервера.`;
@@ -4805,28 +9052,28 @@ export default function App() {
     [settings]
   );
 
-  const askAiWithTokenCost = useCallback(
+  const askAiWithOretmikCost = useCallback(
     async (
       cost: number,
       actionLabel: string,
       prompt: string,
       extraAttachments?: MediaAttachment[]
     ): Promise<string> => {
-      if (!trySpendTokens(cost, actionLabel)) {
+      if (!trySpendOretmiki(cost, actionLabel)) {
         throw new Error(
-          `Недостаточно жетонов для «${actionLabel}» (нужно ${cost} ж.).`
+          `Недостаточно Оретмиков для «${actionLabel}» (нужно ${cost} Ор.).`
         );
       }
       try {
         return await askAiSingleTurn(prompt, extraAttachments);
       } catch (err) {
-        refundTokens(cost);
+        refundOretmiki(cost);
         const msg =
           err instanceof Error ? err.message : 'Ошибка сервера ORETM AI.';
-        throw new Error(`${msg} (${cost} жетон возвращён на баланс)`);
+        throw new Error(`${msg} (${cost} Оретмик возвращён на баланс)`);
       }
     },
-    [askAiSingleTurn, refundTokens, trySpendTokens]
+    [askAiSingleTurn, refundOretmiki, trySpendOretmiki]
   );
 
   const handleVoiceLiveTurn = useCallback(
@@ -4939,6 +9186,13 @@ export default function App() {
       signal: AbortSignal;
     }): Promise<{ text: string; sources?: GroundingSource[] }> => {
       playFeedback(settings.hapticsAndSound);
+      if (!trySpendOretmiki(ORETMIK_COSTS.aiCamera, 'ИИ-камера')) {
+        throw new Error(
+          `Недостаточно Оретмиков для ИИ-камеры (нужно ${ORETMIK_COSTS.aiCamera} Ор.).`
+        );
+      }
+      const oretmikiCharged = true;
+
       const target = {
         ephemeral: isEphemeralMode,
         incognito: settings.incognitoMode,
@@ -5009,10 +9263,13 @@ export default function App() {
           };
         });
 
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const activePluginsPrompt = buildActivePluginsPrompt(
+          settings.enabledPlugins,
+          settings.customPlugins
+        );
+
+        const response = await fetchChatWithApkFallback(
+          {
             messages: recentContext,
             provider: settings.provider,
             model: settings.model,
@@ -5020,7 +9277,9 @@ export default function App() {
             openRouterApiKey: settings.openRouterApiKey,
             openRouterModel: settings.openRouterModel,
             preferOpenRouterVision: true,
-            enableGrounding: settings.enableGrounding,
+            enableGrounding:
+              settings.enableGrounding ||
+              settings.enabledPlugins.includes('live-search'),
             deviceDateTime: new Date().toLocaleString(
               getLanguageMeta(settings.responseLanguage).bcp47
             ),
@@ -5039,9 +9298,11 @@ export default function App() {
             humorMode: settings.humorMode,
             temperature: settings.temperature,
             socialCredit: socialCreditRef.current.score,
-          }),
-          signal: controller.signal,
-        });
+            aiSuperpower: settings.aiSuperpower,
+            activePluginsPrompt: activePluginsPrompt || undefined,
+          },
+          controller.signal
+        );
 
         if (!response.ok) {
           let errText = `HTTP ${response.status}: ошибка анализа изображения.`;
@@ -5133,6 +9394,9 @@ export default function App() {
         return { text: accumulatedText, sources: collectedSources };
       } catch (err) {
         window.clearTimeout(timeoutId);
+        if (oretmikiCharged) {
+          refundOretmiki(ORETMIK_COSTS.aiCamera);
+        }
         const msg =
           err instanceof Error ? err.message : 'Не удалось распознать изображение.';
         updateTargetMessages(target, (prev) =>
@@ -5151,7 +9415,9 @@ export default function App() {
       activeSession.id,
       isEphemeralMode,
       messages,
+      refundOretmiki,
       settings,
+      trySpendOretmiki,
       updateTargetMessages,
     ]
   );
@@ -5458,6 +9724,7 @@ export default function App() {
     onClose: () => setIsDrawerOpen(false),
     activeView,
     onSelectView: (view: MainView) => {
+      playFeedback(settings.hapticsAndSound, 'tab');
       setStoreSubTabOverride(null);
       setActiveView(view);
     },
@@ -5525,9 +9792,11 @@ export default function App() {
     onToggleIncognito: () =>
       updateSettings({ incognitoMode: !settings.incognitoMode }),
     tokenBalance: tokenEconomy.balance,
-    subscriptionTier: tokenEconomy.subscriptionTier,
+    oretmikBalance: tokenEconomy.oretmiki,
+    subscriptionTier: effectiveSubscriptionTier,
     socialCreditScore: socialCredit.score,
     unlockedOneShotSticker: socialCredit.unlockedOneShotSticker,
+    unlockedFourthLobotryasBadge: socialCredit.unlockedFourthLobotryasBadge,
     dailyGiftAvailable: dailyGiftStatus.available,
     dailyGiftReward: dailyGiftStatus.rewardAmount,
     onClaimDailyGift: () => {
@@ -5537,6 +9806,35 @@ export default function App() {
       playFeedback(settings.hapticsAndSound);
       setIsAiCameraOpen(true);
     },
+    winterEventAnthropics: winterEventState.anthropics,
+    winterEventCountdown: formatEventCountdown(getWinterEventRemainingMs(nowTs)),
+    winterEventHasAction:
+      winterEventState.dailyGiftLastClaimDate !== getLocalEventDateKey(new Date(nowTs)) ||
+      EVENT_QUESTS.some(
+        (q) =>
+          (winterEventState.questProgress[q.id] ?? 0) >= q.target &&
+          !winterEventState.questClaimed[q.id]
+      ),
+    onOpenWinterEvent: () => {
+      playFeedback(settings.hapticsAndSound);
+      setIsEventPassOpen(true);
+    },
+    adventState,
+    onOpenAdvent: () => {
+      playFeedback(settings.hapticsAndSound);
+      setIsAdventOpen(true);
+    },
+    onOpenStoreOretmiki: () => {
+      playFeedback(settings.hapticsAndSound, 'tab');
+      setStoreSubTabOverride('oretmiki');
+      setActiveView('store');
+    },
+    onOpenIronCrateTeaser: () => {
+      playFeedback(settings.hapticsAndSound);
+      setIsIronCrateTeaserOpen(true);
+    },
+    activeAvatarFrameId: effectiveActiveAvatarFrameId,
+    showCrown: isCrownEquippedVisible,
   };
 
   const handleConfirmClearChat = async (mode: 'full' | 'keep-topic') => {
@@ -5654,8 +9952,26 @@ export default function App() {
       <div
         className={`cultural-canvas-bg h-[100dvh] w-full flex flex-col ${
           settings.desktopMode ? 'md:flex-row' : ''
+        } ${
+          scCatastropheOpen ? 'sc-catastrophe-shake' : ''
         } bg-[#F7F9FD] dark:bg-[#121318] text-[#1A1C22] dark:text-[#E6E1E5] overflow-hidden transition-colors duration-250 ease-out`}
       >
+        {!settings.incognitoMode &&
+          !settings.batterySaver60Hz &&
+          (settings.specialChatTheme === 'new-year' ||
+            ((tokenEconomy.ownedItemIds ?? []).includes(`animatedbg:${settings.animatedBgId}`) &&
+              (settings.animatedBgScope === 'system' ||
+                (settings.animatedBgScope === 'chat' && activeView === 'chat')))) && (
+            <AnimatedBackdrop
+              id={settings.specialChatTheme === 'new-year' ? 'new-year-snow' : settings.animatedBgId}
+              className={
+                settings.specialChatTheme === 'new-year'
+                  ? 'fixed inset-0 z-20 pointer-events-none'
+                  : 'fixed inset-0 z-0 pointer-events-none'
+              }
+              opacity={settings.specialChatTheme === 'new-year' ? 0.98 : 0.9}
+            />
+          )}
         <div aria-hidden="true" className="paper-grain-overlay" />
 
         {/* Persistent Docked Left Sidebar in Desktop Mode */}
@@ -5701,10 +10017,19 @@ export default function App() {
           onSwitchMemoryMode={handleSwitchMemoryMode}
           settings={settings}
           onUpdateSettings={updateSettings}
+          brandMenuCloseRef={brandMenuCloseRef}
+          onBrandMenuOpenChange={setIsBrandMenuOpen}
           onOpenModelSettings={() => {
             playFeedback(settings.hapticsAndSound);
             setSettingsInitialSubscreen('model');
             setIsSettingsOpen(true);
+          }}
+          dynamicMoodStatus={dynamicMoodStatus}
+          activeAvatarFrameId={effectiveActiveAvatarFrameId}
+          showCrown={isCrownEquippedVisible}
+          onOpenFreibergRpg={() => {
+            playFeedback(settings.hapticsAndSound, 'done');
+            setFreibergRpgOpen(true);
           }}
         />
 
@@ -5759,9 +10084,19 @@ export default function App() {
                 setStoreSubTabOverride(tab);
               }
             }}
-            tokenEconomy={tokenEconomy}
+            tokenEconomy={effectiveTokenEconomy}
             socialCredit={socialCredit}
+            winterEventState={winterEventState}
+            fortuneWheelState={fortuneWheelState}
+            lootInventory={lootInventory}
+            extendedProfile={extendedProfile}
+            activeGoogleProfile={activeProfile}
+            settings={settings}
+            activeAvatarFrameId={effectiveActiveAvatarFrameId}
+            isVipActive={isVipActive}
+            isCrownUnlocked={isCrownUnlocked}
             isKebabThemeActive={settings.specialChatTheme === 'kebab-tea'}
+            isNewYearThemeActive={settings.specialChatTheme === 'new-year'}
             onBackToChat={() => {
               setStoreSubTabOverride(null);
               setActiveView('chat');
@@ -5778,6 +10113,27 @@ export default function App() {
               setCheckoutSelection({ kind: 'pack', pack });
               setIsPremiumOpen(true);
             }}
+            onCheckoutSelection={(selection) => {
+              playFeedback(settings.hapticsAndSound);
+              setCheckoutSelection(selection);
+              setIsPremiumOpen(true);
+            }}
+            onBuyChestWithTokens={handleBuyChestWithTokens}
+            onBuyJarWithTokens={handleBuyJarWithTokens}
+            onOpenStoredChest={handleOpenStoredChest}
+            onOpenStoredJar={handleOpenStoredJar}
+            onBuyOretmikPackWithTokens={handleBuyOretmikPackWithTokens}
+            onOpenIronCrateTeaser={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsIronCrateTeaserOpen(true);
+            }}
+            onBuyLuckBoosterWithTokens={handleBuyLuckBoosterWithTokens}
+            onExchangeSocialCreditForLuck={handleExchangeSocialCreditForLuck}
+            onClaimFreeLuckMinusPromo={handleClaimFreeLuckMinusPromo}
+            onBuyAnthropicPromo={handleBuyAnthropicPromo}
+            onBuyBananaPromoWithTokens={handleBuyBananaPromoWithTokens}
+            onBuyStoreBundle={handleBuyStoreBundle}
+            onBuyOrEquipStoreItem={handleBuyOrEquipStoreItem}
             onRedeemPromocode={handleRedeemPromocode}
             onToggleKebabTheme={() =>
               updateSettings({
@@ -5785,6 +10141,17 @@ export default function App() {
                   settings.specialChatTheme === 'kebab-tea'
                     ? null
                     : 'kebab-tea',
+                chatBackgroundId: null,
+                autoCountryStyle: false,
+              })
+            }
+            onToggleNewYearTheme={() =>
+              updateSettings({
+                specialChatTheme:
+                  settings.specialChatTheme === 'new-year'
+                    ? null
+                    : 'new-year',
+                chatBackgroundId: null,
                 autoCountryStyle: false,
               })
             }
@@ -5833,11 +10200,16 @@ export default function App() {
             onAttachEditedPhotoToChat={handleAttachEditedPhotoToChat}
             onAskAiAboutMedia={askAiSingleTurn}
             onAskAiPhotoEnhance={(prompt, atts) =>
-              askAiWithTokenCost(TOKEN_COSTS.photoEnhance, 'Улучшение фото', prompt, atts)
+              askAiWithOretmikCost(
+                ORETMIK_COSTS.photoEnhance,
+                'Улучшение фото',
+                prompt,
+                atts
+              )
             }
-            tokenBalance={tokenEconomy.balance}
+            oretmikBalance={tokenEconomy.oretmiki}
             onOpenStore={() => {
-              setStoreSubTabOverride(null);
+              setStoreSubTabOverride('oretmiki');
               setActiveView('store');
             }}
           />
@@ -5849,11 +10221,15 @@ export default function App() {
             onChangeDraft={setCodeDraft}
             onBackToChat={() => setActiveView('chat')}
             onAskAiForCode={(prompt) =>
-              askAiWithTokenCost(TOKEN_COSTS.codeStudio, 'Код в Code Studio', prompt)
+              askAiWithOretmikCost(
+                ORETMIK_COSTS.codeStudio,
+                'Код в Code Studio',
+                prompt
+              )
             }
-            tokenBalance={tokenEconomy.balance}
+            oretmikBalance={tokenEconomy.oretmiki}
             onOpenStore={() => {
-              setStoreSubTabOverride(null);
+              setStoreSubTabOverride('oretmiki');
               setActiveView('store');
             }}
           />
@@ -5887,10 +10263,43 @@ export default function App() {
             activeGoogleProfile={activeProfile}
             regionId={tokenEconomy.regionId}
             usageStats={usageStats}
-            subscriptionTier={tokenEconomy.subscriptionTier}
+            subscriptionTier={effectiveSubscriptionTier}
             tokenBalance={tokenEconomy.balance}
+            oretmikBalance={tokenEconomy.oretmiki}
             socialCreditScore={socialCredit.score}
             unlockedOneShotSticker={socialCredit.unlockedOneShotSticker}
+            unlockedFourthLobotryasBadge={socialCredit.unlockedFourthLobotryasBadge}
+            fortuneWheelState={fortuneWheelState}
+            winterEventState={winterEventState}
+            activeAvatarFrameId={effectiveActiveAvatarFrameId}
+            isVipActive={isVipActive}
+            isCrownUnlocked={isCrownUnlocked}
+            ownedItemIds={tokenEconomy.ownedItemIds}
+            onToggleCrown={handleToggleCrown}
+            onEquipProfileTheme={handleEquipProfileTheme}
+            onEquipOrnament={handleEquipOrnament}
+            onEquipNicknameColor={handleEquipNicknameColor}
+            onOpenWinterEvent={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsEventPassOpen(true);
+            }}
+            adventState={adventState}
+            adventTrialRemainingMs={adventTrialRemainingMs}
+            onOpenAdvent={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsAdventOpen(true);
+            }}
+            onEquipAvatarFrame={handleEquipAvatarFrame}
+            onCompleteFortuneSpin={handleCompleteFortuneSpin}
+            onSelectFortuneTitle={handleSelectFortuneTitle}
+            onFortuneInsufficientTokens={() =>
+              setQuotaModalKind({
+                type: 'tokens',
+                required: FORTUNE_EXTRA_SPIN_COST,
+                balance: tokenEconomy.balance,
+                actionLabel: 'Дополнительное вращение Колеса Фортуны',
+              })
+            }
             onSaveProfile={handleSaveExtendedProfile}
             onSelectRegion={handleSelectRegion}
             onOpenGoogleAuth={() => setIsAuthOpen(true)}
@@ -5902,9 +10311,68 @@ export default function App() {
               setStoreSubTabOverride(null);
               setActiveView('store');
             }}
+            onOpenStoreOretmiki={() => {
+              setStoreSubTabOverride('oretmiki');
+              setActiveView('store');
+            }}
+            onOpenStoreStyle={() => {
+              setStoreSubTabOverride('style');
+              setActiveView('store');
+            }}
+            onOpenStoreChests={() => {
+              setStoreSubTabOverride('chests');
+              setActiveView('store');
+            }}
+            onOpenIronCrateTeaser={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsIronCrateTeaserOpen(true);
+            }}
+            lootInventory={lootInventory}
+            onOpenStoredChest={handleOpenStoredChest}
+            onOpenStoredJar={handleOpenStoredJar}
+            onExchangeSocialCreditForLuck={handleExchangeSocialCreditForLuck}
+            socialCreditTrackState={socialCreditTrackState}
+            onClaimSocialCreditMilestone={handleClaimSocialCreditMilestone}
+            onOpenFreibergRpg={() => {
+              playFeedback(settings.hapticsAndSound, 'done');
+              setFreibergRpgOpen(true);
+            }}
             onOpenPromocodes={() => {
               setStoreSubTabOverride('promocodes');
               setActiveView('store');
+            }}
+            language={settings.responseLanguage}
+            onChangeLanguage={(lang) => updateSettings({ responseLanguage: lang })}
+            animatedBgId={settings.animatedBgId}
+            animatedBgScope={
+              (tokenEconomy.ownedItemIds ?? []).includes(`animatedbg:${settings.animatedBgId}`)
+                ? settings.animatedBgScope
+                : 'off'
+            }
+            shellStyle={settings.shellStyle}
+            onToggleShellStyle={(shellStyle) => updateSettings({ shellStyle })}
+            isNewYearThemeActive={settings.specialChatTheme === 'new-year'}
+            onToggleNewYearTheme={() =>
+              updateSettings({
+                specialChatTheme:
+                  settings.specialChatTheme === 'new-year' ? null : 'new-year',
+                chatBackgroundId: null,
+                autoCountryStyle: false,
+              })
+            }
+            onChangeAnimatedBg={(animatedBgId, scope) => {
+              const isOwned = (tokenEconomy.ownedItemIds ?? []).includes(
+                `animatedbg:${animatedBgId}`
+              );
+              if (!isOwned && scope !== 'off') {
+                setStoreSubTabOverride('style');
+                setActiveView('store');
+                return;
+              }
+              updateSettings({
+                animatedBgId,
+                ...(scope ? { animatedBgScope: scope } : {}),
+              });
             }}
             onBackToChat={() => setActiveView('chat')}
           />
@@ -5920,7 +10388,10 @@ export default function App() {
             voicePersona={settings.voicePersona}
             voiceModel={settings.voiceModel}
             onBackToChat={() => setActiveView('chat')}
-            onAskAiTranslate={(prompt, atts) => askAiSingleTurn(prompt, atts)}
+            onAskAiTranslate={(prompt, atts) => {
+              incrementEventQuest('council_1', 1);
+              return askAiSingleTurn(prompt, atts);
+            }}
             onOpenInChat={(text) => {
               setInput(text);
               setActiveView('chat');
@@ -5943,6 +10414,86 @@ export default function App() {
             onOpenInChat={(text) => {
               setInput(text);
               setActiveView('chat');
+            }}
+          />
+        )}
+
+        {activeView === 'plugins' && (
+          <PluginsView
+            enabledPlugins={settings.enabledPlugins}
+            customPlugins={settings.customPlugins}
+            isVipActive={isVipActive}
+            onToggleBuiltInPlugin={(pluginId) => {
+              playFeedback(settings.hapticsAndSound);
+              const willEnable = !settings.enabledPlugins.includes(pluginId);
+              if (willEnable) {
+                incrementEventQuest('plugin_1', 1);
+              }
+              const nextEnabled = willEnable
+                ? [...settings.enabledPlugins, pluginId]
+                : settings.enabledPlugins.filter((id) => id !== pluginId);
+              updateSettings({
+                enabledPlugins: nextEnabled,
+                ...(pluginId === 'live-search'
+                  ? { enableGrounding: nextEnabled.includes('live-search') }
+                  : {}),
+              });
+            }}
+            onAddCustomPlugin={(draft) => {
+              playFeedback(settings.hapticsAndSound, 'done');
+              incrementEventQuest('plugin_1', 1);
+              const item: CustomPluginItem = {
+                ...draft,
+                id: createId(),
+                enabled: true,
+                createdAt: Date.now(),
+              };
+              updateSettings({
+                customPlugins: [item, ...settings.customPlugins],
+              });
+            }}
+            onToggleCustomPlugin={(id) => {
+              playFeedback(settings.hapticsAndSound);
+              const target = settings.customPlugins.find((p) => p.id === id);
+              if (target && !target.enabled) {
+                incrementEventQuest('plugin_1', 1);
+              }
+              updateSettings({
+                customPlugins: settings.customPlugins.map((p) =>
+                  p.id === id ? { ...p, enabled: !p.enabled } : p
+                ),
+              });
+            }}
+            onDeleteCustomPlugin={(id) => {
+              playFeedback(settings.hapticsAndSound);
+              updateSettings({
+                customPlugins: settings.customPlugins.filter((p) => p.id !== id),
+              });
+            }}
+            onOpenMusicStudio={() => {
+              playFeedback(settings.hapticsAndSound);
+              setActiveView('music-studio');
+            }}
+            onBackToChat={() => setActiveView('chat')}
+          />
+        )}
+
+        {activeView === 'music-studio' && (
+          <MusicStudioView
+            onBackToChat={() => setActiveView('chat')}
+            onAskAiLyrics={(lyricsPrompt) =>
+              askAiWithOretmikCost(
+                ORETMIK_COSTS.musicTrack,
+                'Создание трека в Музыкальной студии',
+                lyricsPrompt
+              )
+            }
+            onTrackCreated={() => incrementEventQuest('music_1', 1)}
+            oretmikBalance={tokenEconomy.oretmiki}
+            musicVolume={settings.soundEffectsEnabled ? settings.musicVolume : 0}
+            onOpenStore={() => {
+              setStoreSubTabOverride('oretmiki');
+              setActiveView('store');
             }}
           />
         )}
@@ -6051,6 +10602,7 @@ export default function App() {
                       voiceDictionary={settings.voiceDictionary}
                       designSystem={settings.designSystem}
                       bubbleStyle={settings.bubbleStyle}
+                      loadingStyle={settings.loadingStyle}
                       sendAnimation={settings.sendAnimation}
                       replyAnimation={settings.replyAnimation}
                       refreshRateHz={settings.refreshRateHz}
@@ -6079,6 +10631,33 @@ export default function App() {
                       onResendUserMessage={handleResendUserMessage}
                       onForwardUserMessage={setForwardingMessage}
                       onDeleteUserMessage={handleDeleteUserMessage}
+                      onOpenQuoteCard={
+                        msg.role === 'model' &&
+                        !msg.isError &&
+                        !msg.isBetaNotice &&
+                        !msg.imageUrl &&
+                        msg.text.trim().length > 0
+                          ? setQuoteCardMessage
+                          : undefined
+                      }
+                      onRegenerate={
+                        msg.role === 'model' &&
+                        !msg.isError &&
+                        !msg.isBetaNotice &&
+                        !msg.imageUrl &&
+                        msg.text.trim().length > 0
+                          ? handleRegenerateAssistantMessage
+                          : undefined
+                      }
+                      onTransformMessage={
+                        msg.role === 'model' &&
+                        !msg.isError &&
+                        !msg.isBetaNotice &&
+                        !msg.imageUrl &&
+                        msg.text.trim().length > 0
+                          ? handleTransformAssistantMessage
+                          : undefined
+                      }
                     />
                   );
                 })}
@@ -6159,9 +10738,22 @@ export default function App() {
             integrationCodeStudioEnabled={settings.integrationCodeStudioEnabled}
             integrationNotesEnabled={settings.integrationNotesEnabled}
             tokenBalance={tokenEconomy.balance}
+            oretmikBalance={tokenEconomy.oretmiki}
             onOpenStore={() => {
               setStoreSubTabOverride(null);
               setActiveView('store');
+            }}
+            onOpenStoreOretmiki={() => {
+              setStoreSubTabOverride('oretmiki');
+              setActiveView('store');
+            }}
+            onOpenGames={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsGamesModalOpen(true);
+            }}
+            onOpenTemplates={() => {
+              playFeedback(settings.hapticsAndSound);
+              setIsTemplatesModalOpen(true);
             }}
           />
         </div>
@@ -6190,7 +10782,13 @@ export default function App() {
           isAuthOpen ||
           isPremiumOpen ||
           Boolean(quotaModalKind) ||
-          speciiEasterEggOpen
+          speciiEasterEggOpen ||
+          triLobotryasaEggOpen ||
+          ataturkEggOpen ||
+          isEventPassOpen ||
+          isAdventOpen ||
+          isIronCrateTeaserOpen ||
+          scCatastropheOpen
         }
         initialSubscreen={settingsInitialSubscreen}
         settings={settings}
@@ -6218,11 +10816,16 @@ export default function App() {
         onResetUsageStats={() => setUsageStats(createFreshUsage())}
         unlockedSessionIds={unlockedSessionIds}
         onToggleLockSession={handleToggleLockSession}
-        tokenEconomy={tokenEconomy}
+        tokenEconomy={effectiveTokenEconomy}
         onSelectRegion={handleSelectRegion}
         onOpenPlansOrStore={(tab) => {
           setStoreSubTabOverride(null);
           setActiveView(tab);
+        }}
+        onOpenAnimatedBgStore={() => {
+          setIsSettingsOpen(false);
+          setStoreSubTabOverride('style');
+          setActiveView('store');
         }}
         onCheckoutPlan={(tierId) => {
           playFeedback(settings.hapticsAndSound);
@@ -6243,6 +10846,12 @@ export default function App() {
         avgLatencyMs={avgLatencyMs}
         latencyCount={latencyCount}
         onClearTemporaryCache={handleClearTemporaryCache}
+        backActionRef={settingsBackRef}
+        onDepthChange={setSettingsDepth}
+        onTriggerAtaturkEasterEgg={handleTriggerAtaturkEasterEgg}
+        activeAvatarFrameId={effectiveActiveAvatarFrameId}
+        showCrown={isCrownEquippedVisible}
+        onImportFullBackup={handleImportFullBackup}
       />
 
       {/* Google Account Sign-In Sheet */}
@@ -6256,7 +10865,7 @@ export default function App() {
         onRemoveProfile={handleRemoveProfile}
       />
 
-      {/* Daily Quota / Insufficient Tokens Dialog */}
+      {/* Daily Quota / Insufficient Tokens or Oretmiki Dialog */}
       <QuotaExhaustedSheet
         modal={quotaModalKind}
         regionId={tokenEconomy.regionId}
@@ -6270,8 +10879,9 @@ export default function App() {
           setCheckoutSelection({ kind: 'plan', tierId: 'premium' });
           setIsPremiumOpen(true);
         }}
-        onOpenStore={() => {
-          setStoreSubTabOverride(null);
+        onOpenStore={(subTab) => {
+          setIsAiCameraOpen(false);
+          setStoreSubTabOverride(subTab ?? null);
           setActiveView('store');
         }}
       />
@@ -6311,6 +10921,12 @@ export default function App() {
       <AiCameraOverlay
         isOpen={isAiCameraOpen}
         fontSize={settings.fontSize}
+        oretmikBalance={tokenEconomy.oretmiki}
+        onOpenStoreOretmiki={() => {
+          setIsAiCameraOpen(false);
+          setStoreSubTabOverride('oretmiki');
+          setActiveView('store');
+        }}
         onClose={() => setIsAiCameraOpen(false)}
         onAnalyzeCapture={handleAiCameraAnalyze}
         onContinueInChat={() => {
@@ -6566,6 +11182,121 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* Secret "Три Лоботряса" Fullscreen Easter Egg */}
+      <TriLobotryasaModal
+        isOpen={triLobotryasaEggOpen}
+        onClose={() => setTriLobotryasaEggOpen(false)}
+        buttonLabel="Вернуться в чат"
+      />
+
+      {/* Secret Mustafa Kemal Atatürk Historical Easter Egg */}
+      <AtaturkEasterEggModal
+        isOpen={ataturkEggOpen}
+        alreadyClaimed={winterEventState.ataturkClaimed}
+        onClose={() => setAtaturkEggOpen(false)}
+      />
+
+      {/* Winter Season ZIORDR Event Pass Modal */}
+      <WinterEventPassModal
+        isOpen={isEventPassOpen}
+        onClose={() => setIsEventPassOpen(false)}
+        eventState={winterEventState}
+        socialCreditScore={socialCredit.score}
+        regionId={tokenEconomy.regionId}
+        onClaimDailyGift={handleClaimEventDailyGift}
+        onClaimQuest={handleClaimEventQuest}
+        onUnlockNextLevel={handleUnlockNextEventLevel}
+        onClaimReward={handleClaimEventReward}
+        onActivateVipKey={handleActivateEventVipKey}
+        onEquipFrame={handleEquipAvatarFrame}
+      />
+
+      {/* December 1-25 Advent Calendar Modal */}
+      <AdventCalendarModal
+        isOpen={isAdventOpen}
+        onClose={() => setIsAdventOpen(false)}
+        adventState={adventState}
+        onClaimDay={handleClaimAdventDay}
+      />
+
+      {/* Upcoming Event Teaser Modal: Железный Ящик (15 000 HP) */}
+      <IronCrateTeaserModal
+        isOpen={isIronCrateTeaserOpen}
+        onClose={() => setIsIronCrateTeaserOpen(false)}
+        unlockTargetTs={tokenEconomy.firstLaunchAt + 30 * 24 * 60 * 60 * 1000}
+      />
+
+      {/* Store Fullscreen Animated Chest Opening Modal */}
+      <ChestOpeningModal
+        drop={storeChestDrop}
+        remainingInInventory={
+          activeChestBatchTier
+            ? lootInventory.chests[activeChestBatchTier] ?? 0
+            : 0
+        }
+        onReveal={handleChestModalReveal}
+        onOpenNext={handleOpenStoredChest}
+        onClose={() => {
+          pendingChestScRevealRef.current = null;
+          setStoreChestDrop(null);
+          setActiveChestBatchTier(null);
+        }}
+      />
+
+      {/* Interactive Tap-to-Crack Glass Jar Modal */}
+      <JarOpeningModal
+        session={activeJarSession}
+        onClose={() => setActiveJarSession(null)}
+        onOpenNext={handleOpenStoredJar}
+      />
+
+      {/* Secret 8-bit Pixel RPG: ORETM Freiberg Quest */}
+      <FreibergRpgModal
+        open={freibergRpgOpen}
+        profileId={profileId}
+        musicVolume={settings.soundEffectsEnabled ? settings.musicVolume : 0}
+        sfxVolume={
+          settings.soundEffectsEnabled ? settings.sfxVolume : 0
+        }
+        onClose={() => setFreibergRpgOpen(false)}
+        onFinalBossDefeated={handleFinalBossFreibergReward}
+      />
+
+      {/* Chat Mini-Games Modal */}
+      <ChatGamesModal
+        isOpen={isGamesModalOpen}
+        onClose={() => setIsGamesModalOpen(false)}
+        onWinTokens={(amount, reason) =>
+          handleAwardTokens(amount, `Мини-игра: ${reason}`, 'Победа в мини-игре ORETM AI')
+        }
+        onPlayRound={() => incrementEventQuest('minigame_1', 1)}
+      />
+
+      {/* Quick Prompts Templates Modal */}
+      <QuickPromptsModal
+        isOpen={isTemplatesModalOpen}
+        onClose={() => setIsTemplatesModalOpen(false)}
+        onSendPrompt={(promptText) => {
+          setIsTemplatesModalOpen(false);
+          setInputMode('chat');
+          setActiveView('chat');
+          void handleSendMessage(promptText);
+        }}
+        onInsertPrompt={(promptText) => {
+          setIsTemplatesModalOpen(false);
+          setInputMode('chat');
+          setActiveView('chat');
+          setInput(promptText);
+          setFocusInputSignal((n) => n + 1);
+        }}
+      />
+
+      {/* Telegram Quote Card Generator Modal */}
+      <QuoteCardModal
+        message={quoteCardMessage}
+        onClose={() => setQuoteCardMessage(null)}
+      />
+
       {/* One-Time Material You First-Run Auth Card */}
       <WelcomeAuthCard
         isOpen={isWelcomeAuthOpen}
@@ -6586,8 +11317,21 @@ export default function App() {
         }}
       />
 
-      {/* Multilingual Shimmer Welcome Splash Screen */}
-      <SplashScreen visible={showSplash} logoShape={settings.logoShape} />
+      {/* New Year Winter Startup Splash Screen */}
+      <SplashScreen
+        visible={showSplash}
+        logoShape={settings.logoShape}
+        onDismiss={() => {
+          setShowSplash(false);
+          try {
+            if (localStorage.getItem(AUTH_ONBOARDING_DONE_KEY) !== '1') {
+              setIsWelcomeAuthOpen(true);
+            }
+          } catch {
+            // ignore
+          }
+        }}
+      />
 
       {/* Social Credit & Promocodes Floating Toast */}
       <AnimatePresence>
@@ -6613,7 +11357,49 @@ export default function App() {
                   : 'bg-white/95 dark:bg-[#1B1D26]/95 border-black/10 dark:border-white/15 text-[#111318] dark:text-[#F0F2F8]'
               }`}
             >
-              <span className="leading-snug">{socialCreditToast.text}</span>
+              {socialCreditToast.scSoundKind && (
+                <SyncScAudioOnMount kind={socialCreditToast.scSoundKind} />
+              )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {(() => {
+                  const text = socialCreditToast.text;
+                  if (/\bVIP\b/i.test(text)) {
+                    return <VipBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/удач/i.test(text)) {
+                    return <CloverLuckIcon className="w-5 h-5 text-emerald-500 shrink-0" />;
+                  }
+                  if (/(банк|оскол)/i.test(text)) {
+                    return <GlassJarBrandIcon tier="dense" className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/банан/i.test(text)) {
+                    return <ChestBrandIcon tier="banana" className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/адвент/i.test(text)) {
+                    return <AdventBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/оретмик/i.test(text)) {
+                    return <OretmikBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/(антроп|ант\.)/i.test(text)) {
+                    return <AnthropicBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/сундук/i.test(text)) {
+                    return <ChestBrandIcon tier="bronze" className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/Титул/i.test(text)) {
+                    return <TitleBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/Рамк/i.test(text)) {
+                    return <FrameBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  if (/(жетон|\+\s*\d+\s*ж\.|\b\d+\s*ж\.)/i.test(text)) {
+                    return <TokenBrandIcon className="w-5 h-5 shrink-0" />;
+                  }
+                  return <SocialCreditBrandIcon className="w-5 h-5 shrink-0" />;
+                })()}
+                <span className="leading-snug">{socialCreditToast.text}</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setSocialCreditToast(null)}
@@ -6643,10 +11429,12 @@ export default function App() {
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/30 border border-red-300/35 text-xs font-mono font-bold tabular-nums">
-                  <span>信 {formatSocialCreditScore(socialCredit.score)}</span>
+                  <SocialCreditBrandIcon className="w-4 h-4 shrink-0" />
+                  <span>{formatSocialCreditScore(socialCredit.score)}</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/45 border border-red-200/45 text-xs font-bold text-red-50">
-                  <span>Очень ужасная репутация ⚠️</span>
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Очень ужасная репутация</span>
                 </div>
               </div>
               <h2 className="font-display text-xl sm:text-2xl font-bold leading-snug text-white">
@@ -6665,6 +11453,103 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Social Credit Milestone Celebratory / Alarm Banner */}
+      <AnimatePresence>
+        {scMilestoneBanner && (
+          <motion.div
+            key={scMilestoneBanner.id}
+            initial={{ opacity: 0, y: -28, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+            role="status"
+            aria-live="assertive"
+            className="fixed top-[calc(max(1rem,env(safe-area-inset-top))+3.75rem)] left-1/2 -translate-x-1/2 z-[122] w-[calc(100%-1.75rem)] max-w-lg pointer-events-auto"
+          >
+            <SyncScAudioOnMount kind={scMilestoneBanner.soundKind} />
+            <div
+              className={`rounded-[24px] px-4 py-3.5 border-2 shadow-2xl backdrop-blur-xl flex items-start justify-between gap-3 ${
+                scMilestoneBanner.tone === 'gold-green'
+                  ? 'bg-gradient-to-r from-emerald-900/95 via-emerald-800/95 to-amber-700/95 border-amber-300/75 text-white'
+                  : 'bg-gradient-to-r from-red-950/95 via-red-800/95 to-rose-900/95 border-red-300/80 text-white animate-pulse'
+              }`}
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-black/25 border border-white/25 flex items-center justify-center shrink-0">
+                  <SocialCreditBrandIcon className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-xs sm:text-sm font-extrabold leading-snug">
+                    {scMilestoneBanner.title}
+                  </div>
+                  <div className="text-[11px] font-semibold opacity-90">
+                    {scMilestoneBanner.subtitle}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScMilestoneBanner(null)}
+                aria-label="Закрыть рубеж"
+                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Catastrophe Fullscreen Red Alarm (-999 999 999 999 Social Credit) */}
+      <AnimatePresence>
+        {scCatastropheOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Катастрофа Социального Кредита"
+            className="fixed inset-0 z-[140] bg-gradient-to-b from-red-950 via-[#7F0909] to-black text-white flex items-center justify-center p-4 sm:p-6 select-none overflow-y-auto"
+          >
+            <SyncScAudioOnMount kind="down" />
+            <motion.div
+              initial={{ scale: 0.88, y: 18 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 10 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+              className="w-full max-w-md rounded-[32px] bg-black/55 border-2 border-red-400/75 p-6 sm:p-7 text-center space-y-5 shadow-[0_0_60px_rgba(239,68,68,0.65)]"
+            >
+              <div className="w-20 h-20 rounded-3xl mx-auto bg-red-600/35 border-2 border-red-300/75 flex items-center justify-center animate-bounce">
+                <ShieldAlert className="w-11 h-11 text-red-100" />
+              </div>
+
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/35 border border-red-300/50 text-xs font-mono font-extrabold tabular-nums text-red-100">
+                  <SocialCreditBrandIcon className="w-4 h-4 shrink-0" />
+                  <span>-999 999 999 999</span>
+                </div>
+                <h2 className="font-display text-lg sm:text-xl font-black leading-snug text-red-50">
+                  КАТАСТРОФА! -999 999 999 999 СОЦИАЛЬНОГО КРЕДИТА! Миска риса и кошка-жена аннулированы навсегда!
+                </h2>
+                <p className="text-xs sm:text-sm font-semibold text-amber-200">
+                  Присвоен и экипирован особый титул профиля: «Враг Партии №1»
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setScCatastropheOpen(false)}
+                className="w-full min-h-[48px] rounded-full bg-red-500 hover:bg-red-400 text-white font-extrabold text-sm shadow-lg active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2"
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>Понял, сирена принята</span>
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       </div>
     </LanguageProvider>
   );

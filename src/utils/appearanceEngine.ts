@@ -1,21 +1,36 @@
 import type {
+  AiDepthOption,
   AnimationEffectOption,
   AppFontFamily,
   AppSettings,
+  BubbleRadiusOption,
   BubbleStyleOption,
   DesignSystemOption,
+  FontSizeOption,
+  LoadingStyleOption,
+  OretmPersonaId,
   RefreshRateOption,
   ReplyAnimationOption,
   SendAnimationOption,
+  ShellStyleOption,
+  UiDensityOption,
 } from '../types/chat';
 
 export const APP_FONT_FAMILIES: AppFontFamily[] = [
   'standard',
+  'tech',
+  'handwritten',
+  'rounded',
   'mi-sans',
   'classic',
-  'tech',
-  'rounded',
   'elegant',
+];
+
+export const LOADING_STYLE_OPTIONS: LoadingStyleOption[] = [
+  'minimal',
+  'neon-wave',
+  'ziordr-pulse',
+  'matrix',
 ];
 
 export const FONT_FAMILY_STACKS: Record<
@@ -40,8 +55,8 @@ export const FONT_FAMILY_STACKS: Record<
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   },
   tech: {
-    display: "'Space Grotesk', 'JetBrains Mono', 'Inter', sans-serif",
-    body: "'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    display: "'JetBrains Mono', 'Space Grotesk', ui-monospace, monospace",
+    body: "'Space Grotesk', 'JetBrains Mono', 'Inter', sans-serif",
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   },
   rounded: {
@@ -54,6 +69,11 @@ export const FONT_FAMILY_STACKS: Record<
     body: "'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   },
+  handwritten: {
+    display: "'Caveat', 'Nunito', cursive, sans-serif",
+    body: "'Caveat', 'Nunito', cursive, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+  },
 };
 
 export function normalizeFontFamily(raw: unknown): AppFontFamily {
@@ -62,11 +82,23 @@ export function normalizeFontFamily(raw: unknown): AppFontFamily {
     raw === 'classic' ||
     raw === 'tech' ||
     raw === 'rounded' ||
-    raw === 'elegant'
+    raw === 'elegant' ||
+    raw === 'handwritten'
   ) {
     return raw;
   }
   return 'standard';
+}
+
+export function normalizeLoadingStyle(raw: unknown): LoadingStyleOption {
+  if (
+    raw === 'neon-wave' ||
+    raw === 'ziordr-pulse' ||
+    raw === 'matrix'
+  ) {
+    return raw;
+  }
+  return 'minimal';
 }
 
 export function normalizeDesignSystem(raw: unknown): DesignSystemOption {
@@ -85,6 +117,9 @@ export function normalizeBubbleStyle(raw: unknown): BubbleStyleOption {
     raw === 'messenger' ||
     raw === 'minimal' ||
     raw === 'glass' ||
+    raw === 'neon' ||
+    raw === 'cyberpunk' ||
+    raw === 'gradient' ||
     raw === 'soft' ||
     raw === 'sharp' ||
     raw === 'classic'
@@ -135,6 +170,47 @@ export function normalizeBlurAmount(raw: unknown): number {
     return Math.min(30, Math.max(0, Math.round(raw)));
   }
   return 18;
+}
+
+export function normalizeShellStyle(
+  raw: unknown,
+  fallbackDesignSystem?: DesignSystemOption
+): ShellStyleOption {
+  if (raw === 'liquid-glass' || fallbackDesignSystem === 'ios-liquid-glass') {
+    return 'liquid-glass';
+  }
+  return 'material-you';
+}
+
+export function normalizeBubbleRadius(raw: unknown): BubbleRadiusOption {
+  if (raw === 'sharp' || raw === 'smooth') return raw;
+  return 'standard';
+}
+
+export function normalizeUiDensity(raw: unknown): UiDensityOption {
+  if (raw === 'compact' || raw === 'spacious') return raw;
+  return 'normal';
+}
+
+export function normalizeFontSizeOption(raw: unknown): FontSizeOption {
+  if (raw === 'small' || raw === 'large') return raw;
+  return 'medium';
+}
+
+export function normalizeAiDepth(raw: unknown): AiDepthOption {
+  if (raw === 'fast' || raw === 'deep') return raw;
+  return 'balanced';
+}
+
+export function normalizeOretmPersona(raw: unknown): OretmPersonaId {
+  if (
+    raw === 'mentor' ||
+    raw === 'techno-genius' ||
+    raw === 'philosopher'
+  ) {
+    return raw;
+  }
+  return 'classic';
 }
 
 const EFFECT_TIMING: Record<
@@ -258,19 +334,43 @@ export function applyAppearanceAttributes(
     | 'prettyEffects'
     | 'fontFamily'
     | 'incognitoMode'
-  > & { batterySaver60Hz?: boolean }
+    | 'chatBackgroundId'
+  > & {
+    batterySaver60Hz?: boolean;
+    loadingStyle?: LoadingStyleOption;
+    shellStyle?: ShellStyleOption;
+    bubbleRadius?: BubbleRadiusOption;
+    uiDensity?: UiDensityOption;
+    fontSize?: FontSizeOption;
+    animatedBgId?: string;
+    animatedBgScope?: string;
+  }
 ) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const batterySaver = Boolean(settings.batterySaver60Hz);
-  const ds = normalizeDesignSystem(settings.designSystem);
+  const dsRaw = normalizeDesignSystem(settings.designSystem);
+  const shellStyle = normalizeShellStyle(settings.shellStyle, dsRaw);
+  const ds: DesignSystemOption =
+    shellStyle === 'liquid-glass' && dsRaw === 'material-you'
+      ? 'ios-liquid-glass'
+      : dsRaw;
   const hz = batterySaver ? 60 : normalizeRefreshRateHz(settings.refreshRateHz);
   const effect = normalizeAnimationEffect(settings.animationEffect);
   const bubble = normalizeBubbleStyle(settings.bubbleStyle);
+  const bubbleRadius = normalizeBubbleRadius(settings.bubbleRadius);
+  const uiDensity = normalizeUiDensity(settings.uiDensity);
+  const fontSize = normalizeFontSizeOption(settings.fontSize);
   const fontFamily = normalizeFontFamily(settings.fontFamily);
   const fontStack = FONT_FAMILY_STACKS[fontFamily];
-  const blurPx = normalizeBlurAmount(settings.blurAmount);
-  const effectiveBlurPx = !batterySaver && settings.glassBlur ? blurPx : 0;
+  const blurPx =
+    shellStyle === 'liquid-glass'
+      ? Math.max(24, normalizeBlurAmount(settings.blurAmount))
+      : normalizeBlurAmount(settings.blurAmount);
+  const effectiveBlurPx =
+    !batterySaver && (settings.glassBlur || shellStyle === 'liquid-glass')
+      ? blurPx
+      : 0;
 
   const durationSec = getMotionDurationSeconds(hz, effect);
   const durationMs = Math.round(durationSec * 1000);
@@ -280,11 +380,18 @@ export function applyAppearanceAttributes(
   const cardRadius =
     ds === 'hyperos'
       ? '28px'
-      : ds === 'ios-liquid-glass'
-      ? '22px'
+      : ds === 'ios-liquid-glass' || shellStyle === 'liquid-glass'
+      ? '24px'
       : ds === 'harmonyos'
       ? '18px'
       : '24px';
+
+  const bubbleRadiusPx =
+    bubbleRadius === 'sharp' ? '12px' : bubbleRadius === 'smooth' ? '30px' : '22px';
+  const densityScale =
+    uiDensity === 'compact' ? '0.86' : uiDensity === 'spacious' ? '1.14' : '1';
+  const fontScale =
+    fontSize === 'small' ? '0.93' : fontSize === 'large' ? '1.08' : '1';
 
   root.style.setProperty('--font-display', fontStack.display);
   root.style.setProperty('--font-body', fontStack.body);
@@ -293,11 +400,19 @@ export function applyAppearanceAttributes(
   root.style.setProperty('--m3-anim-ease', easeCss);
   root.style.setProperty('--m3-blur-px', `${effectiveBlurPx}px`);
   root.style.setProperty('--m3-card-radius', cardRadius);
+  root.style.setProperty('--m3-bubble-radius', bubbleRadiusPx);
+  root.style.setProperty('--m3-density-scale', densityScale);
+  root.style.setProperty('--m3-font-scale', fontScale);
 
   root.dataset.fontFamily = fontFamily;
+  root.dataset.fontSize = fontSize;
+  root.dataset.loadingStyle = normalizeLoadingStyle(settings.loadingStyle);
   root.dataset.incognito = settings.incognitoMode ? 'on' : 'off';
   root.dataset.batterySaver = batterySaver ? 'on' : 'off';
   root.dataset.designSystem = ds;
+  root.dataset.shellStyle = shellStyle;
+  root.dataset.bubbleRadius = bubbleRadius;
+  root.dataset.uiDensity = uiDensity;
   root.dataset.refreshHz = String(hz);
   root.dataset.animationEffect = effect;
   root.dataset.bubbleStyle = bubble;
@@ -305,4 +420,11 @@ export function applyAppearanceAttributes(
   root.dataset.glowEffect = !batterySaver && settings.glowEffect ? 'on' : 'off';
   root.dataset.paperGrain = !batterySaver && settings.paperGrain ? 'on' : 'off';
   root.dataset.prettyEffects = !batterySaver && settings.prettyEffects ? 'on' : 'off';
+  root.dataset.animatedBg =
+    !settings.incognitoMode && settings.animatedBgScope && settings.animatedBgScope !== 'off'
+      ? settings.animatedBgId || 'aurora-live'
+      : 'off';
+  root.dataset.chatBg = settings.incognitoMode
+    ? 'none'
+    : settings.chatBackgroundId || 'none';
 }

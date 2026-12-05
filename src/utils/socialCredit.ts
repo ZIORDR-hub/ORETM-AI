@@ -15,6 +15,13 @@ export const SPECII_EASTER_EGG_IMAGE =
 export const ONESHOT_NIKO_STICKER_IMAGE =
   '/assets/aistudio/oneshot___niko_by_thatguyfromkithro_dfvi01z-pre_be2f4b02.jpg';
 
+export const ORETM_TRIO_LOGO =
+  '/assets/aistudio/42552__1__02685d32.png';
+export const DEEPSEEK_TRIO_LOGO =
+  '/assets/aistudio/96ec68ff674375870db64ba4c61f627b_4600ba73.jpg';
+export const CLAUDE_TRIO_LOGO =
+  '/assets/aistudio/71e5edacdced21bdad944b9f545291bf_7545b45f.jpg';
+
 export type SocialCreditBanKind = 'hourly' | 'six_months' | null;
 
 export interface SocialCreditState {
@@ -22,6 +29,7 @@ export interface SocialCreditState {
   redeemedCodes: string[];
   unlockedKebabTheme: boolean;
   unlockedOneShotSticker: boolean;
+  unlockedFourthLobotryasBadge: boolean;
   banKind: SocialCreditBanKind;
   bannedUntil: number | null;
   banReason: string | null;
@@ -32,8 +40,10 @@ export interface PromocodeCatalogItem {
   displayCode: string;
   deltaTokens: number;
   deltaSocialCredit: number;
+  deltaAnthropics?: number;
   unlocksKebabTheme?: boolean;
   unlocksOneShotSticker?: boolean;
+  unlocksFourthLobotryasBadge?: boolean;
   customNotification?: string;
   prankPopupMessage?: string;
   description: string;
@@ -57,11 +67,11 @@ export const PROMOCODES_CATALOG: PromocodeCatalogItem[] = [
   },
   {
     normalizedCode: 'turkeyy🇹🇷!!',
-    displayCode: 'Turkeyy🇹🇷!!',
+    displayCode: 'Turkeyy!!',
     deltaTokens: 5,
     deltaSocialCredit: 10,
     unlocksKebabTheme: true,
-    description: '+5 жетонов, +10 Социального Кредита и тема «Кебаб с Чаем 🥙☕»',
+    description: '+5 жетонов, +10 Социального Кредита и тема «Кебаб с Чаем»',
   },
   {
     normalizedCode: 'oneshot..3452',
@@ -83,10 +93,27 @@ export const PROMOCODES_CATALOG: PromocodeCatalogItem[] = [
     displayCode: 'Goryachiy_supchik',
     deltaTokens: 1,
     deltaSocialCredit: 5,
-    customNotification: '+1 жетон и +5 Социального Кредита 🍲',
+    customNotification: '+1 жетон и +5 Социального Кредита',
     prankPopupMessage:
-      'АХАХАХА МИНУС 999 СОЦИАЛЬНОГО КРЕДИТА. Ладно, это шутка — +5 социального кредита и +1 жетон! 🍲😂',
+      'АХАХАХА МИНУС 999 СОЦИАЛЬНОГО КРЕДИТА. Ладно, это шутка — +5 социального кредита и +1 жетон!',
     description: '+1 жетон и +5 Социального Кредита (секретный пранк)',
+  },
+  {
+    normalizedCode: 'lobotryasy',
+    displayCode: 'LOBOTRYASY',
+    deltaTokens: 7,
+    deltaSocialCredit: 15,
+    unlocksFourthLobotryasBadge: true,
+    description:
+      '+7 жетонов, +15 Социального Кредита и бейдж «Четвёртый Лоботряс» в Профиле',
+  },
+  {
+    normalizedCode: 'alpha_oretm_2',
+    displayCode: 'alpha_oretm_2',
+    deltaTokens: 1,
+    deltaSocialCredit: 1,
+    deltaAnthropics: 1,
+    description: '+1 жетон ORETM, +1 Социальный Кредит и +1 Антропик',
   },
 ];
 
@@ -96,6 +123,7 @@ export function createFreshSocialCreditState(): SocialCreditState {
     redeemedCodes: [],
     unlockedKebabTheme: false,
     unlockedOneShotSticker: false,
+    unlockedFourthLobotryasBadge: false,
     banKind: null,
     bannedUntil: null,
     banReason: null,
@@ -159,6 +187,9 @@ export function normalizeSocialCreditState(raw: unknown): SocialCreditState {
     unlockedOneShotSticker:
       Boolean(parsed.unlockedOneShotSticker) ||
       redeemedCodes.includes('oneshot..3452'),
+    unlockedFourthLobotryasBadge:
+      Boolean(parsed.unlockedFourthLobotryasBadge) ||
+      redeemedCodes.includes('lobotryasy'),
     banKind: bannedUntil ? banKind : null,
     bannedUntil,
     banReason,
@@ -175,13 +206,21 @@ export function loadSocialCreditForProfile(profileId: string): SocialCreditState
   }
 }
 
+export const SOCIAL_CREDIT_POSITIVE_MILESTONES = [
+  15,
+  50,
+  100,
+  250,
+  500,
+  SOCIAL_CREDIT_MAX,
+] as const;
+
+export const SOCIAL_CREDIT_NEGATIVE_MILESTONES = [-15, -50, -100] as const;
+
 export function formatSocialCreditScore(score: number): string {
   const clamped = clampSocialCreditScore(score);
-  try {
-    return clamped.toLocaleString('ru-RU');
-  } catch {
-    return String(clamped);
-  }
+  const absStr = String(Math.abs(clamped)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return clamped < 0 ? `-${absStr}` : absStr;
 }
 
 export interface SocialCreditTierInfo {
@@ -247,8 +286,8 @@ export function getSocialCreditTierInfo(score: number): SocialCreditTierInfo {
   }
   return {
     id: 'critical_ban',
-    label: 'Очень ужасная репутация ⚠️',
-    shortLabel: 'Очень ужасная репутация ⚠️',
+    label: 'Очень ужасная репутация',
+    shortLabel: 'Очень ужасная репутация',
     description:
       'Достигнут критический минимум (-999 999 999 999). Жёсткий бан на 6 месяцев.',
     isLegend: false,
@@ -316,6 +355,9 @@ export function evaluatePromocode(
       currentState.unlockedKebabTheme || Boolean(matched.unlocksKebabTheme),
     unlockedOneShotSticker:
       currentState.unlockedOneShotSticker || Boolean(matched.unlocksOneShotSticker),
+    unlockedFourthLobotryasBadge:
+      currentState.unlockedFourthLobotryasBadge ||
+      Boolean(matched.unlocksFourthLobotryasBadge),
   };
 
   let message =
@@ -324,12 +366,16 @@ export function evaluatePromocode(
       matched.deltaSocialCredit >= 0
         ? `+${matched.deltaSocialCredit}`
         : matched.deltaSocialCredit
-    } Социального Кредита!`;
+    } Соц. Кредита${
+      matched.deltaAnthropics ? ` и +${matched.deltaAnthropics} Антропик` : ''
+    }!`;
 
   if (matched.unlocksKebabTheme) {
-    message = `Промокод «${matched.displayCode}» активирован! +${matched.deltaTokens} ж., +${matched.deltaSocialCredit} Социального Кредита и открыта тема «Кебаб с Чаем 🥙☕»!`;
+    message = `Промокод «${matched.displayCode}» активирован! +${matched.deltaTokens} ж., +${matched.deltaSocialCredit} Социального Кредита и открыта тема «Кебаб с Чаем»!`;
   } else if (matched.unlocksOneShotSticker) {
     message = `Промокод «${matched.displayCode}» активирован! +${matched.deltaTokens} ж., +${matched.deltaSocialCredit} Социального Кредита и открыт эксклюзивный стикер в Профиле!`;
+  } else if (matched.unlocksFourthLobotryasBadge) {
+    message = `Промокод «${matched.displayCode}» активирован! +${matched.deltaTokens} ж., +${matched.deltaSocialCredit} Социального Кредита и разблокирован бейдж «Четвёртый Лоботряс» в Профиле!`;
   }
 
   return {

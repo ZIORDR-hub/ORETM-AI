@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Check,
   Code2,
-  Coins,
   Copy,
   Download,
   Eye,
@@ -12,14 +11,15 @@ import {
   Terminal,
 } from 'lucide-react';
 import type { CodeDraft, CodeLanguage } from '../types/chat';
-import { TOKEN_COSTS } from '../utils/tokenEconomy';
+import { ORETMIK_COSTS } from '../utils/tokenEconomy';
+import { OretmikBrandIcon } from './BrandIcons';
 
 interface CodeStudioViewProps {
   draft: CodeDraft;
   onChangeDraft: (draft: CodeDraft) => void;
   onBackToChat: () => void;
   onAskAiForCode: (prompt: string) => Promise<string>;
-  tokenBalance?: number;
+  oretmikBalance?: number;
   onOpenStore?: () => void;
 }
 
@@ -219,7 +219,7 @@ export function CodeStudioView({
   onChangeDraft,
   onBackToChat,
   onAskAiForCode,
-  tokenBalance = 0,
+  oretmikBalance = 0,
   onOpenStore,
 }: CodeStudioViewProps) {
   const [tab, setTab] = useState<'editor' | 'preview'>(
@@ -311,7 +311,7 @@ export function CodeStudioView({
       setAiError(
         err instanceof Error && err.message.trim()
           ? err.message
-          : 'Не удалось обновить код. 1 жетон возвращён на баланс.'
+          : 'Не удалось обновить код. 1 Оретмик возвращён на баланс.'
       );
     } finally {
       setIsAiRunning(false);
@@ -366,10 +366,10 @@ export function CodeStudioView({
               type="button"
               onClick={onOpenStore}
               className="min-h-[40px] px-3 rounded-full bg-white dark:bg-[#1E2028] border border-black/[0.07] dark:border-white/[0.08] text-xs font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1.5 active:scale-[0.96] m3-transition tabular-nums"
-              title="Открыть Магазин жетонов"
+              title="Открыть магазин Оретмиков"
             >
-              <Coins className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent)' }} />
-              <span>{tokenBalance}</span>
+              <OretmikBrandIcon className="w-4 h-4 shrink-0" />
+              <span>{oretmikBalance}</span>
             </button>
           )}
           <button
@@ -562,7 +562,7 @@ export function CodeStudioView({
                 }}
                 className="h-7 px-3 rounded-full text-[11px] font-semibold active:scale-[0.96] m3-transition disabled:opacity-60"
               >
-                {isAiRunning ? 'Запуск...' : `Запустить · ${TOKEN_COSTS.codeStudio} ж.`}
+                {isAiRunning ? 'Запуск...' : `Запустить · ${ORETMIK_COSTS.codeStudio} Ор.`}
               </button>
             )}
           </div>
@@ -616,7 +616,7 @@ export function CodeStudioView({
         >
           {isAiRunning
             ? 'Пишем...'
-            : `Обновить код · ${TOKEN_COSTS.codeStudio} жетон`}
+            : `Обновить код · ${ORETMIK_COSTS.codeStudio} Ор.`}
         </button>
       </form>
     </div>

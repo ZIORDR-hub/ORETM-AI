@@ -38,6 +38,7 @@ import { getFeatureI18n } from '../i18n/featureTranslations';
 import { getSettingsI18n } from '../i18n/settingsTranslations';
 import type { AppSettings } from '../types/chat';
 import { OretmLogo } from './OretmLogo';
+import { AnthropicBrandIcon, TurkeyCrescentIcon } from './BrandIcons';
 import { TelegramIcon, ZiordrLogo } from './ZiordrLogo';
 
 export type InfoSubscreenId =
@@ -59,6 +60,7 @@ interface SettingsInfoSubscreensProps {
   onOpenMemoryImport?: () => void;
   onOpenPrivacyCenter?: () => void;
   onOpenSupport?: () => void;
+  onTriggerAtaturkEasterEgg?: () => void;
   onCloseSettings: () => void;
 }
 
@@ -121,6 +123,7 @@ export function SettingsInfoSubscreens({
   onOpenMemoryImport,
   onOpenPrivacyCenter,
   onOpenSupport,
+  onTriggerAtaturkEasterEgg,
   onCloseSettings,
 }: SettingsInfoSubscreensProps) {
   const { language, t, isRtl } = useI18n();
@@ -135,6 +138,18 @@ export function SettingsInfoSubscreens({
   const [logoPulseKey, setLogoPulseKey] = useState(0);
   const logoTapTimestampsRef = useRef<number[]>([]);
   const photoTapTimestampsRef = useRef<number[]>([]);
+  const turkeyTapTimestampsRef = useRef<number[]>([]);
+
+  const handleTurkeyRowTap = () => {
+    const now = Date.now();
+    const recent = turkeyTapTimestampsRef.current.filter((ts) => now - ts <= 3500);
+    recent.push(now);
+    turkeyTapTimestampsRef.current = recent;
+    if (recent.length >= 5) {
+      turkeyTapTimestampsRef.current = [];
+      onTriggerAtaturkEasterEgg?.();
+    }
+  };
 
   const handleAboutLogoTap = () => {
     const now = Date.now();
@@ -170,6 +185,7 @@ export function SettingsInfoSubscreens({
   };
 
   const [copiedPromoCode, setCopiedPromoCode] = useState(false);
+  const [copiedAlphaPromo, setCopiedAlphaPromo] = useState(false);
   const [supportSheetOpen, setSupportSheetOpen] = useState(false);
   const [supportDraft, setSupportDraft] = useState('');
   const [supportCopied, setSupportCopied] = useState(false);
@@ -179,6 +195,16 @@ export function SettingsInfoSubscreens({
       navigator.clipboard?.writeText('Creditka');
       setCopiedPromoCode(true);
       window.setTimeout(() => setCopiedPromoCode(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleCopyAlphaPromo = () => {
+    try {
+      navigator.clipboard?.writeText('alpha_oretm_2');
+      setCopiedAlphaPromo(true);
+      window.setTimeout(() => setCopiedAlphaPromo(false), 2000);
     } catch {
       // Ignore clipboard failure
     }
@@ -195,6 +221,16 @@ export function SettingsInfoSubscreens({
   };
 
   if (subscreen === 'news') {
+    const alphaNewsItem = s.newsItems.find(
+      (item) => item.id === 'alpha-oretm-2-promo'
+    ) ?? {
+      id: 'alpha-oretm-2-promo',
+      date: 'Декабрь 2026',
+      badge: 'Промокод',
+      title: 'Промокод в Новостях: alpha_oretm_2',
+      summary:
+        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +1 Жетон ORETM, +1 Социальный Кредит и +1 Антропик!',
+    };
     const socialCreditNewsItem = s.newsItems.find(
       (item) => item.id === 'social-credit-system'
     ) ?? {
@@ -206,8 +242,13 @@ export function SettingsInfoSubscreens({
         'В ORETM AI появилась динамическая репутация «Социальный Кредит» (старт: 100, максимум: +99 999 999 999, минимум: -999 999 999 999). Высокий рейтинг делает ответы ассистента максимально дружелюбными и подробными, а нарушения правил уважения или NSFW-запросы снижают баллы вплоть до блокировки.',
     };
     const normalizedNews = [
+      alphaNewsItem,
       socialCreditNewsItem,
-      ...s.newsItems.filter((item) => item.id !== 'social-credit-system'),
+      ...s.newsItems.filter(
+        (item) =>
+          item.id !== 'alpha-oretm-2-promo' &&
+          item.id !== 'social-credit-system'
+      ),
     ];
 
     return (
@@ -239,6 +280,7 @@ export function SettingsInfoSubscreens({
         </div>
 
         {normalizedNews.map((item) => {
+          const isAlphaPromoAnnouncement = item.id === 'alpha-oretm-2-promo';
           const isSocialCreditAnnouncement = item.id === 'social-credit-system';
           return (
             <article
@@ -258,6 +300,53 @@ export function SettingsInfoSubscreens({
               <p className="text-[13px] leading-relaxed text-[#5A5F72] dark:text-[#A5AAB9]">
                 {item.summary}
               </p>
+
+              {isAlphaPromoAnnouncement && (
+                <div
+                  style={{
+                    backgroundColor: 'var(--m3-accent-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-color) 28%, transparent)',
+                  }}
+                  className="rounded-[18px] border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Tag
+                      className="w-4 h-4 shrink-0"
+                      style={{ color: 'var(--m3-accent-ink)' }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-semibold text-[#111318] dark:text-[#F0F2F8] flex items-center flex-wrap gap-1">
+                        <span>+1 Жетон · +1 Соц. Кредит · +1 Антропик</span>
+                        <AnthropicBrandIcon className="w-3.5 h-3.5 inline-block shrink-0" />
+                      </div>
+                      <div className="text-[11px] text-[#5A5F72] dark:text-[#A5AAB9]">
+                        Промокод: <strong className="font-mono">alpha_oretm_2</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyAlphaPromo}
+                    style={{
+                      backgroundColor: 'var(--m3-accent)',
+                      color: 'var(--m3-on-accent)',
+                    }}
+                    className="min-h-[44px] px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-[0.96] transition-transform shrink-0"
+                  >
+                    {copiedAlphaPromo ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Скопировано!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>alpha_oretm_2</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
 
               {isSocialCreditAnnouncement && (
                 <div
@@ -288,7 +377,7 @@ export function SettingsInfoSubscreens({
                       backgroundColor: 'var(--m3-accent)',
                       color: 'var(--m3-on-accent)',
                     }}
-                    className="min-h-[34px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-[0.96] transition-transform shrink-0"
+                    className="min-h-[44px] px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-[0.96] transition-transform shrink-0"
                   >
                     {copiedPromoCode ? (
                       <>
@@ -759,15 +848,23 @@ export function SettingsInfoSubscreens({
         </div>
 
         <div className="rounded-[20px] bg-[#F5F7FC] dark:bg-[#232632] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-          <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleTurkeyRowTap}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.03] active:scale-[0.99] transition-all"
+          >
             <span className="flex items-center gap-2.5 text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5]">
               <MapPin className="w-4 h-4 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
               <span>Создано в:</span>
             </span>
-            <span className="text-xs sm:text-[13px] font-semibold text-[#111318] dark:text-[#F0F2F8] text-end">
-              Турция / Германия 🇹🇷🇩🇪
+            <span className="text-xs sm:text-[13px] font-semibold text-[#111318] dark:text-[#F0F2F8] text-end select-none inline-flex items-center gap-1.5">
+              <span>Германия / Турция</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/[0.1] text-[10px] font-bold tracking-wider">
+                DE
+              </span>
+              <TurkeyCrescentIcon className="w-3.5 h-3.5 text-red-500 shrink-0" />
             </span>
-          </div>
+          </button>
 
           <div className="px-4 py-3 flex items-center justify-between gap-3">
             <span className="flex items-center gap-2.5 text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5]">
@@ -795,7 +892,16 @@ export function SettingsInfoSubscreens({
               <span>Спонсоры проекта:</span>
             </span>
             <span className="text-xs sm:text-[13px] font-semibold text-[#111318] dark:text-[#F0F2F8] text-end leading-snug">
-              Артём, Тимофей, Реджеп, Мехмед
+              Артём (ОРЕТМ), Тимофей, Реджеп, Мехмед и Макс
+            </span>
+          </div>
+
+          <div className="px-4 py-3 flex items-start justify-between gap-3">
+            <span className="text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5] shrink-0">
+              Разработчик:
+            </span>
+            <span className="text-xs font-medium text-[#111318] dark:text-[#F0F2F8] text-end leading-snug">
+              Русскоговорящий турок · Названо в честь Артёма (ОРЕТМ)
             </span>
           </div>
         </div>
@@ -1076,8 +1182,9 @@ export function SettingsInfoSubscreens({
                         className="w-full h-full object-cover select-none"
                       />
                     </button>
-                    <p className="font-display text-[17px] font-semibold text-[#111318] dark:text-[#F0F2F8] leading-snug px-1">
-                      О, ты нашел Рыжика! 🐱✨
+                    <p className="font-display text-[17px] font-semibold text-[#111318] dark:text-[#F0F2F8] leading-snug px-1 inline-flex items-center justify-center gap-1.5">
+                      <span>О, ты нашел Рыжика!</span>
+                      <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
                     </p>
                   </motion.div>
                 ) : (
@@ -1097,7 +1204,7 @@ export function SettingsInfoSubscreens({
                       />
                     </div>
                     <p className="font-display text-[15.5px] font-semibold text-[#111318] dark:text-[#F0F2F8] leading-relaxed px-1">
-                      Оуу.. Ты нашел и его тоже. Это же Моритц, только его уже нет в живых 🥀🕊️
+                      Оуу.. Ты нашел и его тоже. Это же Моритц, только его уже нет в живых…
                     </p>
                   </motion.div>
                 )}

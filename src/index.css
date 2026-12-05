@@ -22,6 +22,9 @@
     --m3-anim-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --m3-blur-px: 18px;
     --m3-card-radius: 24px;
+    --m3-bubble-radius: 22px;
+    --m3-density-scale: 1;
+    --m3-font-scale: 1;
   }
 
   .dark {
@@ -38,10 +41,13 @@
   }
 
   html,
-  body {
+  body,
+  #root {
     font-family: var(--font-body);
+    font-size: calc(16px * var(--m3-font-scale, 1));
     -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: contain;
+    overscroll-behavior-y: none;
+    overscroll-behavior: none;
   }
 
   button,
@@ -114,6 +120,10 @@
 }
 
 /* Clean, unobtrusive Material scrollbar */
+.chat-scroll {
+  overscroll-behavior-y: none;
+}
+
 .chat-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -459,6 +469,90 @@ svg.lucide {
   background-size: 76px 76px;
 }
 
+:root[data-cultural-theme='new-year'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(620px circle at 16% 18%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(580px circle at 84% 22%, rgba(245, 158, 11, 0.14), transparent 58%),
+    radial-gradient(640px circle at 52% 88%, rgba(225, 29, 72, 0.11), transparent 62%) !important;
+}
+
+.dark[data-cultural-theme='new-year'] .cultural-canvas-bg {
+  background-color: #08121E !important;
+  background-image:
+    radial-gradient(660px circle at 16% 18%, rgba(16, 185, 129, 0.18), transparent 60%),
+    radial-gradient(560px circle at 86% 20%, rgba(251, 191, 36, 0.14), transparent 58%),
+    radial-gradient(620px circle at 48% 88%, rgba(225, 29, 72, 0.14), transparent 62%),
+    linear-gradient(180deg, #07101C 0%, #0B1928 52%, #071619 100%) !important;
+}
+
+:root[data-cultural-theme='new-year'] .cultural-canvas-bg::before {
+  opacity: 0.13;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 12 V68 M16 26 L64 54 M64 26 L16 54' stroke='%2338BDF8' stroke-width='1.1' stroke-linecap='round'/%3E%3Ccircle cx='40' cy='40' r='3' fill='none' stroke='%23F59E0B' stroke-width='1.1'/%3E%3Ccircle cx='18' cy='18' r='1.8' fill='%23F59E0B'/%3E%3Ccircle cx='66' cy='62' r='1.8' fill='%23E11D48'/%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+@keyframes ny-garland-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: translateY(0) scale(1);
+    filter: brightness(1.15);
+  }
+  50% {
+    opacity: 0.42;
+    transform: translateY(1px) scale(0.84);
+    filter: brightness(0.78);
+  }
+}
+
+.m3-ny-garland-bulb {
+  animation: ny-garland-twinkle 1.9s ease-in-out infinite;
+}
+
+:root[data-cultural-theme='new-year'] .m3-shell-card,
+:root[data-cultural-theme='new-year'] .m3-glass-surface {
+  border-color: rgba(125, 211, 252, 0.48) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.14),
+    0 10px 28px rgba(14, 116, 144, 0.12) !important;
+}
+
+.dark[data-cultural-theme='new-year'] .m3-shell-card,
+.dark[data-cultural-theme='new-year'] .m3-glass-surface {
+  border-color: rgba(125, 211, 252, 0.28) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(186, 230, 253, 0.34),
+    inset 0 -1px 0 rgba(16, 185, 129, 0.18),
+    0 12px 30px rgba(2, 6, 23, 0.45) !important;
+}
+
+:root[data-cultural-theme='new-year'] .m3-user-bubble {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.2)) !important;
+  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.75),
+    0 6px 20px rgba(16, 185, 129, 0.16) !important;
+}
+
+.dark[data-cultural-theme='new-year'] .m3-user-bubble {
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.78), rgba(14, 116, 144, 0.68)) !important;
+  color: #ECFEFF !important;
+  border: 1px solid rgba(125, 211, 252, 0.42) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.32),
+    0 8px 24px rgba(6, 78, 59, 0.42) !important;
+}
+
+:root[data-cultural-theme='new-year'] .m3-ai-surface {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(240, 249, 255, 0.9)) !important;
+  border: 1px solid rgba(125, 211, 252, 0.52) !important;
+}
+
+.dark[data-cultural-theme='new-year'] .m3-ai-surface {
+  background: linear-gradient(180deg, rgba(14, 28, 46, 0.92), rgba(10, 22, 34, 0.9)) !important;
+  border: 1px solid rgba(125, 211, 252, 0.28) !important;
+}
+
 .dark[data-cultural-theme] .cultural-canvas-bg::before {
   opacity: 0.065;
 }
@@ -531,39 +625,91 @@ svg.lucide {
   box-shadow: none;
 }
 
-/* 2. iOS 18 / 26 (Apple Liquid Glass): translucent frosted glass on bars/surfaces + crisp luminous rim on scrolling cards */
-:root[data-design-system='ios-liquid-glass'] .m3-shell-card {
-  border-radius: 22px;
-  background-color: rgba(255, 255, 255, 0.88);
-  border-color: rgba(255, 255, 255, 0.78) !important;
+/* 2. iOS 26 / HyperOS 4 Liquid Glass: frosted translucent refraction, iridescent top/bottom rims & depth */
+:root[data-design-system='ios-liquid-glass'] .m3-shell-card,
+:root[data-shell-style='liquid-glass'] .m3-shell-card {
+  border-radius: var(--m3-card-radius, 24px);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(246, 249, 255, 0.56) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.58) !important;
   box-shadow:
-    0 10px 28px rgba(15, 23, 42, 0.075),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05) !important;
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.05),
+    0 12px 32px rgba(15, 23, 42, 0.09) !important;
 }
 
-.dark[data-design-system='ios-liquid-glass'] .m3-shell-card {
-  background-color: rgba(28, 31, 42, 0.88);
-  border-color: rgba(255, 255, 255, 0.16) !important;
+.dark[data-design-system='ios-liquid-glass'] .m3-shell-card,
+.dark[data-shell-style='liquid-glass'] .m3-shell-card {
+  background: linear-gradient(
+    145deg,
+    rgba(30, 34, 48, 0.68) 0%,
+    rgba(19, 22, 32, 0.58) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06) !important;
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 1px rgba(56, 189, 248, 0.08),
+    0 14px 36px rgba(0, 0, 0, 0.48) !important;
+}
+
+:root[data-design-system='ios-liquid-glass'] .m3-ai-surface,
+:root[data-shell-style='liquid-glass'] .m3-ai-surface {
+  background: rgba(255, 255, 255, 0.64) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.56) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 10px 28px rgba(15, 23, 42, 0.08) !important;
+}
+
+.dark[data-design-system='ios-liquid-glass'] .m3-ai-surface,
+.dark[data-shell-style='liquid-glass'] .m3-ai-surface {
+  background: rgba(26, 30, 42, 0.64) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 12px 32px rgba(0, 0, 0, 0.44) !important;
 }
 
 :root[data-design-system='ios-liquid-glass'] .m3-glass-surface,
-:root[data-design-system='ios-liquid-glass'] .m3-glass-bar {
-  border-radius: 22px;
-  backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(var(--m3-blur-px, 20px)) saturate(185%) !important;
+:root[data-shell-style='liquid-glass'] .m3-glass-surface,
+:root[data-design-system='ios-liquid-glass'] .m3-glass-bar,
+:root[data-shell-style='liquid-glass'] .m3-glass-bar {
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 8px 28px rgba(15, 23, 42, 0.08) !important;
 }
 
-:root[data-design-system='ios-liquid-glass'] .m3-glass-bar {
+:root[data-design-system='ios-liquid-glass'] .m3-glass-surface,
+:root[data-shell-style='liquid-glass'] .m3-glass-surface {
+  border-radius: 24px;
+}
+
+:root[data-design-system='ios-liquid-glass'] .m3-glass-bar,
+:root[data-shell-style='liquid-glass'] .m3-glass-bar {
   border-radius: 0 !important;
+  background-color: rgba(248, 250, 255, 0.62) !important;
 }
 
-:root[data-design-system='ios-liquid-glass'][data-glass-blur='off'] .m3-glass-surface,
-:root[data-design-system='ios-liquid-glass'][data-glass-blur='off'] .m3-glass-bar {
+.dark[data-design-system='ios-liquid-glass'] .m3-glass-bar,
+.dark[data-shell-style='liquid-glass'] .m3-glass-bar {
+  background-color: rgba(18, 21, 30, 0.64) !important;
+}
+
+:root[data-design-system='ios-liquid-glass'][data-battery-saver='on'] .m3-glass-surface,
+:root[data-shell-style='liquid-glass'][data-battery-saver='on'] .m3-glass-surface,
+:root[data-design-system='ios-liquid-glass'][data-battery-saver='on'] .m3-glass-bar,
+:root[data-shell-style='liquid-glass'][data-battery-saver='on'] .m3-glass-bar,
+:root[data-design-system='ios-liquid-glass'][data-battery-saver='on'] .m3-shell-card,
+:root[data-shell-style='liquid-glass'][data-battery-saver='on'] .m3-shell-card {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -657,7 +803,27 @@ svg.lucide {
    CHAT BUBBLE STYLE VARIANTS
    ================================================================ */
 .m3-user-bubble {
-  border-radius: 24px 24px 6px 24px;
+  border-radius: var(--m3-bubble-radius, 24px) var(--m3-bubble-radius, 24px) 6px var(--m3-bubble-radius, 24px);
+}
+
+:root[data-bubble-radius='sharp'] .m3-user-bubble,
+:root[data-bubble-radius='sharp'] .m3-ai-surface {
+  border-radius: 12px !important;
+}
+
+:root[data-bubble-radius='smooth'] .m3-user-bubble,
+:root[data-bubble-radius='smooth'] .m3-ai-surface {
+  border-radius: 30px !important;
+}
+
+:root[data-ui-density='compact'] .m3-density-pad {
+  padding-top: 0.55rem !important;
+  padding-bottom: 0.55rem !important;
+}
+
+:root[data-ui-density='spacious'] .m3-density-pad {
+  padding-top: 1.05rem !important;
+  padding-bottom: 1.05rem !important;
 }
 
 :root[dir='rtl'] .m3-user-bubble {
@@ -727,6 +893,255 @@ svg.lucide {
   border-radius: 18px 18px 4px 18px;
 }
 
+/* Neon Bubble Style */
+:root[data-bubble-style='neon'] .m3-user-bubble {
+  border-radius: 22px 22px 6px 22px;
+  border: 1.5px solid color-mix(in srgb, #22d3ee 65%, var(--m3-accent)) !important;
+  box-shadow:
+    0 0 18px -3px rgba(34, 211, 238, 0.36),
+    inset 0 0 10px rgba(34, 211, 238, 0.14) !important;
+}
+
+:root[data-bubble-style='neon'] .m3-ai-surface {
+  border-radius: 22px 22px 22px 6px !important;
+  border: 1.5px solid color-mix(in srgb, #38bdf8 45%, transparent) !important;
+  box-shadow: 0 0 16px -4px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* Cyberpunk Bubble Style */
+:root[data-bubble-style='cyberpunk'] .m3-user-bubble {
+  border-radius: 14px 4px 14px 4px;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(6, 182, 212, 0.24)) !important;
+  border: 1.5px solid rgba(232, 121, 249, 0.65) !important;
+  box-shadow: 0 0 16px -3px rgba(217, 70, 239, 0.32), 2px 2px 0 rgba(34, 211, 238, 0.4) !important;
+}
+
+:root[data-bubble-style='cyberpunk'] .m3-ai-surface {
+  border-radius: 4px 14px 4px 14px !important;
+  border: 1.5px solid rgba(34, 211, 238, 0.45) !important;
+  box-shadow: 0 0 16px -4px rgba(34, 211, 238, 0.2), -2px 2px 0 rgba(217, 70, 239, 0.32) !important;
+}
+
+/* Gradient Bubble Style */
+:root[data-bubble-style='gradient'] .m3-user-bubble {
+  border-radius: 24px 24px 8px 24px;
+  background: linear-gradient(135deg, var(--m3-accent) 0%, color-mix(in srgb, var(--m3-accent) 55%, #ec4899) 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--m3-accent) 45%, transparent) !important;
+}
+
+:root[data-bubble-style='gradient'] .m3-ai-surface {
+  border-radius: 24px 24px 24px 8px !important;
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--m3-accent-soft) 55%, transparent),
+    transparent 65%
+  );
+}
+
+/* ================================================================
+   STORE CHAT BACKGROUNDS (Applies smoothly behind Chat & Views)
+   ================================================================ */
+:root[data-chat-bg='aurora-mesh'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(640px circle at 15% 15%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(560px circle at 85% 80%, rgba(16, 185, 129, 0.14), transparent 60%) !important;
+}
+
+:root[data-chat-bg='cyber-grid'] .cultural-canvas-bg {
+  background-image:
+    linear-gradient(rgba(168, 85, 247, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.08) 1px, transparent 1px),
+    radial-gradient(600px circle at 80% 18%, rgba(217, 70, 239, 0.14), transparent 62%) !important;
+  background-size: 32px 32px, 32px 32px, auto !important;
+}
+
+:root[data-chat-bg='neon-pulse'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(620px circle at 20% 25%, rgba(236, 72, 153, 0.16), transparent 58%),
+    radial-gradient(580px circle at 82% 75%, rgba(6, 182, 212, 0.16), transparent 58%) !important;
+}
+
+:root[data-chat-bg='midnight-silk'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(700px circle at 75% 18%, rgba(99, 102, 241, 0.15), transparent 62%),
+    radial-gradient(520px circle at 20% 85%, rgba(59, 130, 246, 0.10), transparent 60%) !important;
+}
+
+:root[data-chat-bg='sunset-horizon'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(620px circle at 22% 16%, rgba(251, 146, 60, 0.17), transparent 60%),
+    radial-gradient(560px circle at 82% 82%, rgba(236, 72, 153, 0.14), transparent 60%) !important;
+}
+
+:root[data-chat-bg='starlight-dust'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(540px circle at 18% 22%, rgba(250, 204, 21, 0.13), transparent 58%),
+    radial-gradient(640px circle at 82% 28%, rgba(56, 189, 248, 0.14), transparent 60%),
+    radial-gradient(500px circle at 50% 85%, rgba(168, 85, 247, 0.12), transparent 60%) !important;
+}
+
+:root[data-chat-bg='emerald-matrix'] .cultural-canvas-bg {
+  background-image:
+    linear-gradient(rgba(16, 185, 129, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 185, 129, 0.065) 1px, transparent 1px),
+    radial-gradient(620px circle at 25% 18%, rgba(16, 185, 129, 0.16), transparent 60%) !important;
+  background-size: 26px 26px, 26px 26px, auto !important;
+}
+
+:root[data-chat-bg='spanish-sunset'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(620px circle at 20% 20%, rgba(220, 38, 38, 0.15), transparent 60%),
+    radial-gradient(580px circle at 82% 80%, rgba(250, 204, 21, 0.15), transparent 60%) !important;
+}
+
+:root[data-chat-bg='italian-marble'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(600px circle at 18% 18%, rgba(22, 163, 74, 0.14), transparent 58%),
+    radial-gradient(600px circle at 84% 78%, rgba(220, 38, 38, 0.12), transparent 58%) !important;
+}
+
+:root[data-chat-bg='polish-amber'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(640px circle at 22% 24%, rgba(245, 158, 11, 0.15), transparent 60%),
+    radial-gradient(560px circle at 80% 78%, rgba(225, 29, 72, 0.12), transparent 60%) !important;
+}
+
+:root[data-chat-bg='german-grid'] .cultural-canvas-bg {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    radial-gradient(600px circle at 80% 20%, rgba(245, 158, 11, 0.14), transparent 60%) !important;
+  background-size: 32px 32px, 32px 32px, auto !important;
+}
+
+:root[data-chat-bg='greek-aegean'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(640px circle at 24% 18%, rgba(14, 165, 233, 0.16), transparent 60%),
+    radial-gradient(540px circle at 80% 82%, rgba(56, 189, 248, 0.14), transparent 60%) !important;
+}
+
+:root[data-chat-bg='titanium-mesh'] .cultural-canvas-bg {
+  background-image:
+    linear-gradient(rgba(99, 102, 241, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.065) 1px, transparent 1px),
+    radial-gradient(640px circle at 78% 18%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(520px circle at 18% 82%, rgba(34, 211, 238, 0.12), transparent 60%) !important;
+  background-size: 30px 30px, 30px 30px, auto, auto !important;
+}
+
+:root[data-chat-bg='glacier-drift'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(640px circle at 22% 18%, rgba(125, 211, 252, 0.17), transparent 60%),
+    radial-gradient(560px circle at 82% 80%, rgba(167, 243, 208, 0.13), transparent 60%) !important;
+}
+
+:root[data-chat-bg='velvet-dusk'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(620px circle at 22% 20%, rgba(236, 72, 153, 0.15), transparent 60%),
+    radial-gradient(560px circle at 80% 80%, rgba(139, 92, 246, 0.16), transparent 60%) !important;
+}
+
+:root[data-chat-bg='new-year-night'] .cultural-canvas-bg {
+  background-image:
+    radial-gradient(640px circle at 18% 20%, rgba(16, 185, 129, 0.16), transparent 60%),
+    radial-gradient(560px circle at 82% 24%, rgba(245, 158, 11, 0.15), transparent 58%),
+    radial-gradient(580px circle at 50% 84%, rgba(225, 29, 72, 0.12), transparent 60%) !important;
+}
+
+/* ================================================================
+   IRIDESCENT ANIMATED NICKNAME GRADIENT CLASSES
+   ================================================================ */
+@keyframes nickShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.nick-grad-base {
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: nickShimmer 4.2s ease-in-out infinite;
+}
+
+.nick-grad-gold {
+  background-image: linear-gradient(110deg, #b45309, #f59e0b, #fef08a, #f59e0b, #d97706);
+}
+
+.nick-grad-emerald {
+  background-image: linear-gradient(110deg, #047857, #10b981, #6ee7b7, #14b8a6, #059669);
+}
+
+.nick-grad-diamond {
+  background-image: linear-gradient(110deg, #0284c7, #38bdf8, #e0f2fe, #818cf8, #0ea5e9);
+}
+
+.nick-grad-rainbow {
+  background-image: linear-gradient(110deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899);
+}
+
+.nick-grad-ruby {
+  background-image: linear-gradient(110deg, #9f1239, #e11d48, #fda4af, #f97316, #be123c);
+}
+
+.nick-grad-neon {
+  background-image: linear-gradient(110deg, #06b6d4, #3b82f6, #d946ef, #22d3ee, #6366f1);
+}
+
+.nick-grad-titanium {
+  background-image: linear-gradient(110deg, #4338ca, #6366f1, #22d3ee, #a5b4fc, #312e81);
+}
+
+.nick-grad-aurora {
+  background-image: linear-gradient(110deg, #10b981, #06b6d4, #a7f3d0, #38bdf8, #059669);
+}
+
+.nick-grad-plasma {
+  background-image: linear-gradient(110deg, #db2777, #a855f7, #f9a8d4, #f97316, #be185d);
+}
+
+/* ================================================================
+   AI LOADING INDICATOR ANIMATIONS
+   ================================================================ */
+@keyframes neonWaveFlow {
+  0%, 100% {
+    transform: translateY(0) scaleY(0.8);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(-4px) scaleY(1.25);
+    opacity: 1;
+  }
+}
+
+.ai-neon-bar {
+  animation: neonWaveFlow 1.05s ease-in-out infinite;
+}
+
+@keyframes matrixRainFlicker {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.ai-matrix-char {
+  animation: matrixRainFlicker 0.9s steps(2, end) infinite;
+}
+
 /* ================================================================
    INCOGNITO GRAPHITE PRIVATE THEME OVERRIDE
    ================================================================ */
@@ -734,6 +1149,7 @@ svg.lucide {
 :root[data-incognito='on'] body,
 :root[data-incognito='on'] .cultural-canvas-bg {
   background-color: #141519 !important;
+  background-image: none !important;
   color: #ECEEF2;
 }
 
@@ -777,6 +1193,22 @@ svg.lucide {
 :root[data-battery-saver='on'] .m3-glow-surface,
 :root[data-battery-saver='on'] .m3-pretty-card {
   box-shadow: none !important;
+}
+
+@keyframes scCatastropheShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15%, 45%, 75% {
+    transform: translate3d(-6px, 3px, 0) rotate(-0.4deg);
+  }
+  30%, 60%, 90% {
+    transform: translate3d(6px, -3px, 0) rotate(0.4deg);
+  }
+}
+
+.sc-catastrophe-shake {
+  animation: scCatastropheShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) 5;
 }
 
 /* Force-hide any external Powered by Netlify badge, link, or iframe */

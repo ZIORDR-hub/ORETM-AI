@@ -7,7 +7,6 @@ import {
   Check,
   Clock,
   Copy,
-  Crown,
   Download,
   FileText,
   Film,
@@ -31,6 +30,7 @@ import {
   type ScheduleFrequency,
   type ScheduledTask,
 } from '../types/chat';
+import { VipBrandIcon } from './BrandIcons';
 
 function dataUrlToBlob(dataUrl: string): Blob {
   const [header, base64Data] = dataUrl.split(',');
@@ -785,14 +785,8 @@ export function PlansView({ onBackToChat, onSelectPremium }: PlansViewProps) {
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span
-                  style={{
-                    backgroundColor: 'var(--m3-accent-container)',
-                    color: 'var(--m3-on-accent-container)',
-                  }}
-                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-                >
-                  <Crown className="w-4 h-4" />
+                <span className="w-9 h-9 rounded-full bg-amber-500/12 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <VipBrandIcon className="w-6 h-6" />
                 </span>
                 <div>
                   <h2 className="font-display text-[17px] font-semibold text-[#111318] dark:text-[#F0F2F8]">

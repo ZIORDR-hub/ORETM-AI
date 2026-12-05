@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { MaterialFeatureIcon } from './BrandIcons';
 
 export interface SettingsAccordionCardProps {
   title: string;
@@ -99,23 +100,23 @@ export function SettingsSelectRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9FD] dark:hover:bg-[#222532] active:bg-[#EDF1FA] dark:active:bg-[#292D3C] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--m3-accent)]"
+      className="w-full min-w-0 min-h-[56px] px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 text-start overflow-hidden hover:bg-[#F7F9FD] dark:hover:bg-[#222532] active:bg-[#EDF1FA] dark:active:bg-[#292D3C] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--m3-accent)]"
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-3 min-w-0 flex-[1_1_165px]">
         {leading && <span className="shrink-0">{leading}</span>}
         <div className="min-w-0 flex-1">
           <div className="text-[13.5px] font-medium text-[#111318] dark:text-[#F0F2F8] truncate">
             {label}
           </div>
           {description && (
-            <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5] truncate mt-0.5">
+            <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5] line-clamp-2 mt-0.5 leading-snug">
               {description}
             </div>
           )}
         </div>
       </div>
 
-      <span className="inline-flex items-center gap-1.5 max-w-[54%] min-h-[34px] px-3 py-1 rounded-full bg-[#F1F4FA] dark:bg-[#252836] border border-black/[0.05] dark:border-white/[0.08] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] shrink-0">
+      <span className="inline-flex items-center gap-1.5 max-w-full sm:max-w-[46%] min-w-0 min-h-[34px] px-3 py-1 rounded-full bg-[#F1F4FA] dark:bg-[#252836] border border-black/[0.05] dark:border-white/[0.08] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] shrink-0 overflow-hidden">
         {swatchHex && (
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
@@ -124,7 +125,7 @@ export function SettingsSelectRow({
         )}
         <span
           style={valueFontFamily ? { fontFamily: valueFontFamily } : undefined}
-          className="truncate"
+          className="truncate min-w-0"
         >
           {valueText}
         </span>
@@ -141,7 +142,7 @@ export interface PickerOptionItem {
   badge?: string;
   swatchHex?: string;
   gradient?: string;
-  emoji?: string;
+  iconKey?: string;
   fontFamily?: string;
   bodyFontFamily?: string;
   searchKeywords?: string;
@@ -328,9 +329,9 @@ export function SettingsPickerModal({
                           ) : opt.gradient ? (
                             <span
                               style={{ background: opt.gradient }}
-                              className="w-9 h-9 rounded-[12px] flex items-center justify-center text-base shrink-0 border border-black/10 select-none"
+                              className="w-9 h-9 rounded-[12px] flex items-center justify-center text-white shrink-0 border border-black/10 select-none"
                             >
-                              {opt.emoji}
+                              <MaterialFeatureIcon iconKey={opt.iconKey} className="w-4 h-4" />
                             </span>
                           ) : opt.swatchHex ? (
                             <span

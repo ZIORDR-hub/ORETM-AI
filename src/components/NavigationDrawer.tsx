@@ -3,10 +3,10 @@ import {
   Bookmark,
   CalendarClock,
   Code2,
-  Coins,
   Crown,
   Eraser,
   Film,
+  Flame,
   FolderKanban,
   Ghost,
   Gift,
@@ -20,6 +20,7 @@ import {
   Newspaper,
   Palette,
   PenTool,
+  Puzzle,
   Search,
   Settings,
   ShoppingBag,
@@ -34,7 +35,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useI18n } from '../i18n';
-import { getFeatureI18n } from '../i18n/featureTranslations';
+import { getFeatureI18n, getPolishedUiI18n } from '../i18n/featureTranslations';
 import type {
   AnimationEffectOption,
   ChatSession,
@@ -53,10 +54,30 @@ import {
   ONESHOT_NIKO_STICKER_IMAGE,
   formatSocialCreditScore,
 } from '../utils/socialCredit';
+import {
+  type AvatarFrameId,
+} from '../utils/winterEventPass';
+import {
+  getAdventAvailableMaxDay,
+  isAdventCalendarVisible,
+  type AdventCalendarState,
+} from '../utils/adventCalendar';
+import { getNicknameRenderProps } from '../utils/storeCatalog';
 import { UserAvatarDisplay } from './ProfileView';
 import { LensIcon } from './LensIcon';
 import { OretmLogo } from './OretmLogo';
 import { PWAInstallButton } from './PWAInstallBanner';
+import {
+  AdventBrandIcon,
+  AnthropicBrandIcon,
+  IronCrateBrandIcon,
+  OretmikBrandIcon,
+  PlansBrandIcon,
+  SocialCreditBrandIcon,
+  StoreBrandIcon,
+  TokenBrandIcon,
+  VipBrandIcon,
+} from './BrandIcons';
 
 interface NavigationDrawerProps {
   isOpen: boolean;
@@ -100,13 +121,25 @@ interface NavigationDrawerProps {
   incognitoMode?: boolean;
   onToggleIncognito?: () => void;
   tokenBalance?: number;
+  oretmikBalance?: number;
   subscriptionTier?: SubscriptionTierId;
   socialCreditScore?: number;
   unlockedOneShotSticker?: boolean;
+  unlockedFourthLobotryasBadge?: boolean;
   dailyGiftAvailable?: boolean;
   dailyGiftReward?: number;
   onClaimDailyGift?: () => void;
   onOpenAiCamera?: () => void;
+  winterEventAnthropics?: number;
+  winterEventCountdown?: string;
+  winterEventHasAction?: boolean;
+  onOpenWinterEvent?: () => void;
+  adventState?: AdventCalendarState;
+  onOpenAdvent?: () => void;
+  onOpenStoreOretmiki?: () => void;
+  onOpenIronCrateTeaser?: () => void;
+  activeAvatarFrameId?: AvatarFrameId | null;
+  showCrown?: boolean;
 }
 
 function formatSessionDate(ts: number, locale = 'ru-RU'): string {
@@ -174,16 +207,29 @@ export function NavigationDrawer({
   incognitoMode = false,
   onToggleIncognito,
   tokenBalance = 0,
+  oretmikBalance = 0,
   subscriptionTier = 'basic',
   socialCreditScore = 100,
   unlockedOneShotSticker = false,
+  unlockedFourthLobotryasBadge = false,
   dailyGiftAvailable = false,
   dailyGiftReward = 5,
   onClaimDailyGift,
   onOpenAiCamera,
+  winterEventAnthropics = 0,
+  winterEventCountdown,
+  winterEventHasAction = false,
+  onOpenWinterEvent,
+  adventState,
+  onOpenAdvent,
+  onOpenStoreOretmiki,
+  onOpenIronCrateTeaser,
+  activeAvatarFrameId = null,
+  showCrown = false,
 }: NavigationDrawerProps) {
   const { language, t, isRtl, languageMeta } = useI18n();
   const f = getFeatureI18n(language);
+  const uiTexts = getPolishedUiI18n(language);
   const drawerDuration = getMotionDurationSeconds(refreshRateHz, animationEffect);
   const drawerEase = getMotionEaseTuple(animationEffect, refreshRateHz);
   const activePlan = getPlanMeta(subscriptionTier);
@@ -266,12 +312,23 @@ export function NavigationDrawer({
       label: 'Сочинение текстов',
       icon: PenTool,
     },
+    {
+      id: 'plugins' as MainView,
+      label: 'Плагины',
+      icon: Puzzle,
+    },
+    {
+      id: 'music-studio' as MainView,
+      label: 'Студия Музыки',
+      icon: Music,
+    },
   ];
 
   const navItems: Array<{
     id: string;
     label: string;
     icon: typeof Bookmark;
+    customIcon?: typeof VipBrandIcon;
     count?: number;
     active: boolean;
     onClick: () => void;
@@ -289,8 +346,9 @@ export function NavigationDrawer({
     },
     {
       id: 'plans',
-      label: t.plans,
+      label: uiTexts.navPlans,
       icon: Crown,
+      customIcon: PlansBrandIcon,
       active: activeView === 'plans',
       onClick: () => {
         onSelectView('plans');
@@ -299,8 +357,9 @@ export function NavigationDrawer({
     },
     {
       id: 'store',
-      label: 'Магазин',
+      label: uiTexts.navShop,
       icon: Store,
+      customIcon: StoreBrandIcon,
       count: tokenBalance,
       active: activeView === 'store',
       onClick: () => {
@@ -443,29 +502,86 @@ export function NavigationDrawer({
               className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 truncate max-w-[165px]"
             >
               {activePlan.vipBadge ? (
-                <Crown className="w-3 h-3 shrink-0" />
+                <VipBrandIcon className="w-3.5 h-3.5 shrink-0" />
               ) : (
                 <Sparkles className="w-3 h-3 shrink-0" />
               )}
               <span className="truncate">{activePlan.name}</span>
             </button>
 
-            <motion.button
-              key={tokenBalance}
-              initial={{ scale: 0.92 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-              type="button"
-              onClick={() => {
-                onSelectView('store');
-                closeIfOverlay();
-              }}
-              className="px-2.5 py-1 rounded-full bg-[#EEF2FA] dark:bg-[#2B2F3D] text-[11.5px] font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1 shrink-0 tabular-nums active:scale-[0.95] m3-transition"
-            >
-              <Coins className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent)' }} />
-              <span>{tokenBalance}</span>
-            </motion.button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <motion.button
+                key={`ort-${oretmikBalance}`}
+                initial={{ scale: 0.92 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                type="button"
+                title="Оретмики — для ИИ-генераций"
+                onClick={() => {
+                  if (onOpenStoreOretmiki) {
+                    onOpenStoreOretmiki();
+                  } else {
+                    onSelectView('store');
+                  }
+                  closeIfOverlay();
+                }}
+                className="px-2 py-1 rounded-full bg-sky-500/12 dark:bg-sky-500/18 border border-sky-500/25 text-[11.5px] font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1 shrink-0 tabular-nums active:scale-[0.95] m3-transition"
+              >
+                <OretmikBrandIcon className="w-3.5 h-3.5" />
+                <span>{oretmikBalance}</span>
+              </motion.button>
+
+              <motion.button
+                key={tokenBalance}
+                initial={{ scale: 0.92 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                type="button"
+                title="Жетоны ORETM"
+                onClick={() => {
+                  onSelectView('store');
+                  closeIfOverlay();
+                }}
+                className="px-2 py-1 rounded-full bg-[#EEF2FA] dark:bg-[#2B2F3D] text-[11.5px] font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1 shrink-0 tabular-nums active:scale-[0.95] m3-transition"
+              >
+                <TokenBrandIcon className="w-3.5 h-3.5" />
+                <span>{tokenBalance}</span>
+              </motion.button>
+            </div>
           </div>
+
+          {isAdventCalendarVisible() && onOpenAdvent && (() => {
+            const claimedCount = adventState?.claimedDays.length ?? 0;
+            const maxDay = getAdventAvailableMaxDay();
+            const hasNewGift = claimedCount < maxDay;
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  closeIfOverlay();
+                  onOpenAdvent();
+                }}
+                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#059669] via-[#0D9488] to-[#E11D48] text-white flex items-center justify-between gap-2 text-start shadow-sm active:scale-[0.98] m3-transition"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <AdventBrandIcon className="w-4 h-4 text-white" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[11.5px] font-bold leading-tight truncate">
+                      Адвент-календарь {hasNewGift ? '• Подарок!' : ''}
+                    </span>
+                    <span className="block text-[10px] text-white/90 leading-tight truncate">
+                      1–25 декабря · ORETM Plus 25-го
+                    </span>
+                  </span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-mono font-bold tabular-nums shrink-0">
+                  {claimedCount}/25
+                </span>
+              </button>
+            );
+          })()}
 
           {dailyGiftAvailable && onClaimDailyGift && (
             <button
@@ -477,8 +593,60 @@ export function NavigationDrawer({
               }}
               className="w-full min-h-[34px] px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] m3-transition"
             >
-              <Gift className="w-3.5 h-3.5 shrink-0" />
-              <span>Ежедневный подарок: +{dailyGiftReward} ж.</span>
+              <TokenBrandIcon className="w-4 h-4" />
+              <span>Ежедневный подарок: +{dailyGiftReward} ж. и +1 Ор.</span>
+            </button>
+          )}
+
+          {onOpenWinterEvent && (
+            <button
+              type="button"
+              onClick={() => {
+                closeIfOverlay();
+                onOpenWinterEvent();
+              }}
+              className="w-full min-h-[42px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#9A3412] via-[#C2410C] to-[#1E3A8A] text-white flex items-center justify-between gap-2 text-start shadow-xs active:scale-[0.98] m3-transition"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <AnthropicBrandIcon className="w-6 h-6 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[11.5px] font-bold leading-tight truncate">
+                    Зимний Сезон {winterEventHasAction ? '• Бонус!' : ''}
+                  </span>
+                  <span className="block text-[10px] text-white/80 leading-tight truncate tabular-nums">
+                    {winterEventCountdown || '30 ноя – 7 дек'}
+                  </span>
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-mono font-bold tabular-nums shrink-0">
+                {winterEventAnthropics}
+              </span>
+            </button>
+          )}
+
+          {onOpenIronCrateTeaser && (
+            <button
+              type="button"
+              onClick={() => {
+                closeIfOverlay();
+                onOpenIronCrateTeaser();
+              }}
+              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#2A2D37] via-[#3A352E] to-[#1C212C] border border-amber-400/25 text-white flex items-center justify-between gap-2 text-start shadow-2xs active:scale-[0.98] m3-transition"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <IronCrateBrandIcon className="w-6 h-6 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[11.5px] font-bold leading-tight truncate">
+                    Железный Ящик (15 000 HP)
+                  </span>
+                  <span className="block text-[10px] text-amber-200/85 leading-tight truncate">
+                    Тизер события · через ~1 месяц
+                  </span>
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 shrink-0">
+                Скоро
+              </span>
             </button>
           )}
         </div>
@@ -727,6 +895,7 @@ export function NavigationDrawer({
               <nav aria-label={t.settings} className="space-y-1">
                 {navItems.map((item) => {
                   const Icon = item.icon;
+                  const CustomBrandIcon = item.customIcon;
                   return (
                     <button
                       key={item.id}
@@ -747,10 +916,14 @@ export function NavigationDrawer({
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          className="w-[18px] h-[18px] shrink-0"
-                          style={!item.active ? { color: 'var(--m3-accent-ink)' } : undefined}
-                        />
+                        {CustomBrandIcon ? (
+                          <CustomBrandIcon className="w-[18px] h-[18px] shrink-0" />
+                        ) : (
+                          <Icon
+                            className="w-[18px] h-[18px] shrink-0"
+                            style={!item.active ? { color: 'var(--m3-accent-ink)' } : undefined}
+                          />
+                        )}
                         <span className="truncate">{item.label}</span>
                       </span>
                       {typeof item.count === 'number' && (
@@ -993,6 +1166,10 @@ export function NavigationDrawer({
                     }
                     avatarUrl={extendedProfile?.avatarUrl || activeProfile?.avatarUrl}
                     presetAvatarId={extendedProfile?.presetAvatarId}
+                    frameId={activeAvatarFrameId}
+                    ornamentId={extendedProfile?.activeOrnamentId}
+                    showCrown={showCrown}
+                    crownSizeClass="w-4 h-4 -top-2"
                     sizeClass="w-8 h-8 text-xs"
                     iconSizeClass="w-4 h-4"
                   />
@@ -1005,19 +1182,53 @@ export function NavigationDrawer({
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[#1A1C22] dark:text-[#F0F2F8] truncate leading-tight">
-                      {extendedProfile?.profilePrivate
-                        ? 'Скрытый профиль'
-                        : extendedProfile?.displayName || activeProfile?.name || 'Профиль ORETM'}
+                    <div className="text-[13px] font-semibold text-[#1A1C22] dark:text-[#F0F2F8] truncate leading-tight flex items-center gap-1.5">
+                      {(() => {
+                        const drawerName = extendedProfile?.profilePrivate
+                          ? 'Скрытый профиль'
+                          : extendedProfile?.displayName || activeProfile?.name || 'Профиль ORETM';
+                        const nickProps = extendedProfile?.profilePrivate
+                          ? { className: 'truncate' }
+                          : getNicknameRenderProps(extendedProfile?.nicknameColorId, 'truncate');
+                        return (
+                          <span className={nickProps.className} style={nickProps.style}>
+                            {drawerName}
+                          </span>
+                        );
+                      })()}
+                      {unlockedFourthLobotryasBadge && (
+                        <span
+                          title="Четвёртый Лоботряс"
+                          className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 inline-flex items-center gap-0.5"
+                        >
+                          <span>4-й</span>
+                          <Flame className="w-3 h-3" />
+                        </span>
+                      )}
                     </div>
                     <motion.div
-                      key={`${tokenBalance}-${socialCreditScore}`}
+                      key={`${tokenBalance}-${oretmikBalance}-${socialCreditScore}`}
                       initial={{ opacity: 0.75, y: 1 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5] truncate leading-tight tabular-nums"
+                      className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5] truncate leading-tight tabular-nums flex items-center gap-1"
                     >
-                      {activePlan.name} · {tokenBalance} ж. · 信 {formatSocialCreditScore(socialCreditScore)}
+                      <span className="truncate">{activePlan.name}</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <OretmikBrandIcon className="w-3.5 h-3.5" />
+                        <span>{oretmikBalance}</span>
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <TokenBrandIcon className="w-3.5 h-3.5" />
+                        <span>{tokenBalance}</span>
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <SocialCreditBrandIcon className="w-3.5 h-3.5" />
+                        <span>{formatSocialCreditScore(socialCreditScore)}</span>
+                      </span>
                     </motion.div>
                   </div>
                 </button>

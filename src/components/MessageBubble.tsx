@@ -12,6 +12,7 @@ import {
   Film,
   Forward,
   Globe,
+  Image as ImageIcon,
   Info,
   MapPin,
   MoreVertical,
@@ -34,6 +35,7 @@ import type {
   BubbleStyleOption,
   ChatMessage,
   DesignSystemOption,
+  LoadingStyleOption,
   RefreshRateOption,
   ReplyAnimationOption,
   ResponseLanguage,
@@ -120,6 +122,7 @@ interface MessageBubbleProps {
   voiceDictionary?: VoiceDictionaryEntry[];
   designSystem?: DesignSystemOption;
   bubbleStyle?: BubbleStyleOption;
+  loadingStyle?: LoadingStyleOption;
   sendAnimation?: SendAnimationOption;
   replyAnimation?: ReplyAnimationOption;
   refreshRateHz?: RefreshRateOption;
@@ -134,6 +137,9 @@ interface MessageBubbleProps {
   onResendUserMessage?: (messageId: string) => void;
   onForwardUserMessage?: (message: ChatMessage) => void;
   onDeleteUserMessage?: (messageId: string) => void;
+  onOpenQuoteCard?: (message: ChatMessage) => void;
+  onRegenerate?: (message: ChatMessage) => void;
+  onTransformMessage?: (message: ChatMessage, mode: 'simplify' | 'elaborate') => void;
 }
 
 function dataUrlToBlob(dataUrl: string): Blob {
@@ -220,6 +226,7 @@ export const MessageBubble = memo(function MessageBubble({
   voiceDictionary,
   designSystem = 'material-you',
   bubbleStyle = 'material-you',
+  loadingStyle,
   sendAnimation = 'slide',
   replyAnimation = 'fade-slide',
   refreshRateHz = 60,
@@ -234,6 +241,9 @@ export const MessageBubble = memo(function MessageBubble({
   onResendUserMessage,
   onForwardUserMessage,
   onDeleteUserMessage,
+  onOpenQuoteCard,
+  onRegenerate,
+  onTransformMessage,
 }: MessageBubbleProps) {
   const { language, t, languageMeta, isRtl } = useI18n();
   const f = getFeatureI18n(language);
@@ -618,13 +628,17 @@ export const MessageBubble = memo(function MessageBubble({
                   setIsUserMenuOpen(true);
                 }
               }}
-              style={{
-                backgroundColor:
-                  bubbleStyle === 'glass' || designSystem === 'ios-liquid-glass'
-                    ? 'color-mix(in srgb, var(--m3-accent-container) 82%, transparent)'
-                    : 'var(--m3-accent-container)',
-                color: 'var(--m3-on-accent-container)',
-              }}
+              style={
+                bubbleStyle === 'gradient' || bubbleStyle === 'cyberpunk'
+                  ? undefined
+                  : {
+                      backgroundColor:
+                        bubbleStyle === 'glass' || designSystem === 'ios-liquid-glass'
+                          ? 'color-mix(in srgb, var(--m3-accent-container) 82%, transparent)'
+                          : 'var(--m3-accent-container)',
+                      color: 'var(--m3-on-accent-container)',
+                    }
+              }
               className={`relative ${
                 isEditingUser ? 'w-full sm:max-w-[82%]' : 'max-w-[82%] sm:max-w-[75%]'
               } m3-user-bubble ${prettyEffects ? 'm3-pretty-card' : ''} ${
@@ -1138,11 +1152,20 @@ export const MessageBubble = memo(function MessageBubble({
             </div>
           </div>
         ) : visibleMarkdownText ? (
-          <MarkdownRenderer
-            content={visibleMarkdownText}
-            fontSize={fontSize}
-            onOpenInCodeStudio={onOpenInCodeStudio}
-          />
+          <div>
+            <MarkdownRenderer
+              content={visibleMarkdownText}
+              fontSize={fontSize}
+              onOpenInCodeStudio={onOpenInCodeStudio}
+            />
+            {isStreaming && (
+              <span
+                aria-hidden="true"
+                className="inline-block w-2 h-4 align-middle ml-1 rounded-xs animate-pulse"
+                style={{ backgroundColor: 'var(--m3-accent)' }}
+              />
+            )}
+          </div>
         ) : isImageGenerating ? (
           <div className="py-2 space-y-2.5" aria-label={t.drawingImage}>
             <div className="w-full h-52 rounded-[18px] bg-[#EEF2FA] dark:bg-[#232632] animate-pulse flex items-center justify-center">
@@ -1151,22 +1174,95 @@ export const MessageBubble = memo(function MessageBubble({
               </span>
             </div>
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5 py-2" aria-label="ORETM AI">
-            <span
-              className="w-1.5 h-4 rounded-full m3-typing-bar"
-              style={{ animationDelay: '0ms', backgroundColor: 'var(--m3-accent-ink)' }}
-            />
-            <span
-              className="w-1.5 h-5 rounded-full m3-typing-bar"
-              style={{ animationDelay: '160ms', backgroundColor: 'var(--m3-accent-ink)' }}
-            />
-            <span
-              className="w-1.5 h-3.5 rounded-full m3-typing-bar"
-              style={{ animationDelay: '320ms', backgroundColor: 'var(--m3-accent-ink)' }}
-            />
-          </div>
-        )}
+        ) : (() => {
+          const activeLoadingStyle: LoadingStyleOption =
+            loadingStyle ??
+            ((typeof document !== 'undefined'
+              ? (document.documentElement.dataset.loadingStyle as LoadingStyleOption | undefined)
+              : undefined) ||
+              'minimal');
+
+          if (activeLoadingStyle === 'neon-wave') {
+            return (
+              <div className="flex items-center gap-1.5 py-2.5 px-1" aria-label="ORETM AI">
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <span
+                    key={idx}
+                    className="w-1.5 h-5 rounded-full ai-neon-bar"
+                    style={{
+                      animationDelay: `${idx * 110}ms`,
+                      background:
+                        'linear-gradient(180deg, var(--m3-accent), var(--m3-accent-ink))',
+                      boxShadow: '0 0 10px var(--m3-accent)',
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          }
+
+          if (activeLoadingStyle === 'ziordr-pulse') {
+            return (
+              <div className="flex items-center gap-3 py-2" aria-label="ORETM AI">
+                <div className="relative w-7 h-7 flex items-center justify-center shrink-0">
+                  <span
+                    className="absolute inset-0 rounded-full animate-ping opacity-35"
+                    style={{ backgroundColor: 'var(--m3-accent)' }}
+                  />
+                  <span
+                    className="relative w-5 h-5 rounded-full flex items-center justify-center shadow-sm"
+                    style={{
+                      background:
+                        'linear-gradient(135deg, var(--m3-accent), var(--m3-accent-ink))',
+                    }}
+                  >
+                    <Sparkles className="w-2.5 h-2.5 text-white animate-pulse" />
+                  </span>
+                </div>
+                <span className="text-xs font-mono font-semibold tracking-wider uppercase opacity-80">
+                  ZIORDR · AI…
+                </span>
+              </div>
+            );
+          }
+
+          if (activeLoadingStyle === 'matrix') {
+            const glyphs = ['0', '1', 'アイ', 'オ', 'λ', '1', '0', 'ミ'];
+            return (
+              <div
+                className="flex items-center gap-1.5 py-2 px-2 rounded-xl bg-emerald-950/15 dark:bg-emerald-950/45 border border-emerald-500/25 w-fit"
+                aria-label="ORETM AI"
+              >
+                {glyphs.map((glyph, idx) => (
+                  <span
+                    key={idx}
+                    className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 ai-matrix-char"
+                    style={{ animationDelay: `${idx * 90}ms` }}
+                  >
+                    {glyph}
+                  </span>
+                ))}
+              </div>
+            );
+          }
+
+          return (
+            <div className="flex items-center gap-1.5 py-2" aria-label="ORETM AI">
+              <span
+                className="w-1.5 h-4 rounded-full m3-typing-bar"
+                style={{ animationDelay: '0ms', backgroundColor: 'var(--m3-accent-ink)' }}
+              />
+              <span
+                className="w-1.5 h-5 rounded-full m3-typing-bar"
+                style={{ animationDelay: '160ms', backgroundColor: 'var(--m3-accent-ink)' }}
+              />
+              <span
+                className="w-1.5 h-3.5 rounded-full m3-typing-bar"
+                style={{ animationDelay: '320ms', backgroundColor: 'var(--m3-accent-ink)' }}
+              />
+            </div>
+          );
+        })()}
 
         {/* Structured Smart Mode Interactive Cards */}
         {!isStreaming && message.mapCard && (
@@ -1243,6 +1339,42 @@ export const MessageBubble = memo(function MessageBubble({
           !message.imageUrl &&
           visibleMarkdownText && (
             <div className="flex flex-wrap items-center justify-end gap-1 mt-2.5 pt-1">
+              {onRegenerate && (
+                <button
+                  type="button"
+                  onClick={() => onRegenerate(message)}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                  aria-label="Перегенерировать ответ"
+                  title="Перегенерировать ответ"
+                >
+                  <RotateCw className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+                  <span className="hidden sm:inline">Перегенерировать</span>
+                </button>
+              )}
+
+              {onTransformMessage && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onTransformMessage(message, 'simplify')}
+                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                    aria-label="Упростить ответ"
+                    title="Сделать проще и короче"
+                  >
+                    <span>Упростить</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTransformMessage(message, 'elaborate')}
+                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                    aria-label="Раскрыть подробнее"
+                    title="Раскрыть подробнее"
+                  >
+                    <span>Подробнее</span>
+                  </button>
+                </>
+              )}
+
               {typeof window !== 'undefined' && 'speechSynthesis' in window && (
                 <button
                   type="button"
@@ -1255,6 +1387,7 @@ export const MessageBubble = memo(function MessageBubble({
                     className="w-3.5 h-3.5"
                     style={isSpeaking ? { color: 'var(--m3-accent)' } : undefined}
                   />
+                  <span className="hidden sm:inline">{isSpeaking ? t.stopSpeak : t.speak}</span>
                 </button>
               )}
 
@@ -1271,6 +1404,18 @@ export const MessageBubble = memo(function MessageBubble({
                   ) : (
                     <Bookmark className="w-3.5 h-3.5" />
                   )}
+                </button>
+              )}
+
+              {onOpenQuoteCard && (
+                <button
+                  type="button"
+                  onClick={() => onOpenQuoteCard(message)}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                  aria-label="Карточка цитаты"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+                  <span>Карточка цитаты</span>
                 </button>
               )}
 

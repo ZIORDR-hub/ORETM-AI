@@ -83,8 +83,11 @@ export function RegionCurrencyList({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-lg leading-none shrink-0" aria-hidden="true">
-                    {region.flag}
+                  <span
+                    className="w-8 h-6 rounded-lg bg-[#EAEFF9] dark:bg-[#2A2E3D] text-[10.5px] font-mono font-bold text-[#1A1C22] dark:text-[#E6E1E5] flex items-center justify-center shrink-0 uppercase"
+                    aria-hidden="true"
+                  >
+                    {region.id.split('-')[0]}
                   </span>
                   <div className="min-w-0">
                     <div className="text-[13.5px] leading-tight truncate">
@@ -173,7 +176,7 @@ export function RegionCurrencyModal({
                     Регион и валюта цен
                   </h2>
                   <p className="text-xs text-[#5A5F72] dark:text-[#9FA4B5] truncate">
-                    Сейчас: {activeRegion.flag} {activeRegion.countryRu} ({activeRegion.currencyCode})
+                    Сейчас: {activeRegion.countryRu} ({activeRegion.currencyCode})
                   </p>
                 </div>
               </div>

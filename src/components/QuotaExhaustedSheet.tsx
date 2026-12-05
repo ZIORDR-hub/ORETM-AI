@@ -1,15 +1,17 @@
 import { useEffect } from 'react';
-import { Clapperboard, Coins, Gift, Palette, ShoppingBag, Star, X } from 'lucide-react';
+import { Clapperboard, Palette, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PHOTO_DAILY_LIMIT, VIDEO_DAILY_LIMIT } from '../types/chat';
 import {
   formatConvertedEurPrice,
   getRegionCurrencyMeta,
 } from '../utils/tokenEconomy';
+import { TokenBrandIcon, OretmikBrandIcon, VipBrandIcon } from './BrandIcons';
 
 export type QuotaModalKind =
   | { type: 'photo' | 'video' }
-  | { type: 'tokens'; required: number; balance: number; actionLabel: string };
+  | { type: 'tokens'; required: number; balance: number; actionLabel: string }
+  | { type: 'oretmiki'; required: number; balance: number; actionLabel: string };
 
 interface QuotaExhaustedSheetProps {
   modal: QuotaModalKind | null;
@@ -19,7 +21,7 @@ interface QuotaExhaustedSheetProps {
   onClaimDailyGift?: () => void;
   onClose: () => void;
   onOpenPremium: () => void;
-  onOpenStore?: () => void;
+  onOpenStore?: (subTab?: 'oretmiki') => void;
 }
 
 export function QuotaExhaustedSheet({
@@ -47,23 +49,30 @@ export function QuotaExhaustedSheet({
   const region = getRegionCurrencyMeta(regionId);
   const premiumPrice = formatConvertedEurPrice(11.99, region);
 
+  const isOretmiki = modal?.type === 'oretmiki';
   const isTokens = modal?.type === 'tokens';
   const isVideo = modal?.type === 'video';
 
-  const title = isTokens
+  const title = isOretmiki
+    ? 'Недостаточно Оретмиков'
+    : isTokens
     ? 'Недостаточно жетонов'
     : isVideo
     ? 'Лимит генерации видео исчерпан'
     : 'Лимит генерации фото исчерпан';
 
-  const subtitle = isTokens
+  const subtitle = isOretmiki
+    ? `Баланс: ${modal.balance} Ор. · Требуется: ${modal.required} Ор.`
+    : isTokens
     ? `Баланс: ${modal.balance} ж. · Требуется: ${modal.required} ж.`
     : isVideo
     ? `0 из ${VIDEO_DAILY_LIMIT} попыток сегодня`
     : `0 из ${PHOTO_DAILY_LIMIT} попыток сегодня`;
 
-  const message = isTokens
-    ? `Для действия «${modal.actionLabel}» нужно ${modal.required} жетон(ов), а у вас сейчас ${modal.balance}. Заберите ежедневный подарок или пополните баланс в Магазине ORETM AI. Обычный текстовый чат всегда бесплатен (0 жетонов)!`
+  const message = isOretmiki
+    ? `Для ИИ-генерации «${modal.actionLabel}» нужно ${modal.required} Оретмик(ов), а у вас сейчас ${modal.balance}. Заберите ежедневный подарок (+1 Оретмик каждый день!), откройте сундук или обменяйте Жетоны в Магазине. Обычный текстовый чат всегда бесплатен (0 Оретмиков)!`
+    : isTokens
+    ? `Для покупки «${modal.actionLabel}» нужно ${modal.required} жетон(ов), а у вас сейчас ${modal.balance}. Заберите ежедневный подарок или пополните баланс в Магазине ORETM AI.`
     : isVideo
     ? `Дневной лимит генерации видео исчерпан. Новые ${VIDEO_DAILY_LIMIT} попытки появятся завтра, или откройте безлимит с ORETM Premium (${premiumPrice}/мес).`
     : `Дневной лимит генерации фото исчерпан. Новые ${PHOTO_DAILY_LIMIT} попыток появятся завтра, или откройте безлимит с ORETM Premium (${premiumPrice}/мес).`;
@@ -72,7 +81,7 @@ export function QuotaExhaustedSheet({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quota-exhausted-title"
@@ -104,8 +113,10 @@ export function QuotaExhaustedSheet({
                   }}
                   className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                 >
-                  {isTokens ? (
-                    <Coins className="w-5 h-5" />
+                  {isOretmiki ? (
+                    <OretmikBrandIcon className="w-6 h-6" />
+                  ) : isTokens ? (
+                    <TokenBrandIcon className="w-6 h-6" />
                   ) : isVideo ? (
                     <Clapperboard className="w-5 h-5" />
                   ) : (
@@ -142,7 +153,7 @@ export function QuotaExhaustedSheet({
             </div>
 
             <div className="space-y-2.5">
-              {isTokens && dailyGiftAvailable && onClaimDailyGift && (
+              {(isTokens || isOretmiki) && dailyGiftAvailable && onClaimDailyGift && (
                 <button
                   type="button"
                   onClick={() => {
@@ -155,8 +166,12 @@ export function QuotaExhaustedSheet({
                   }}
                   className="w-full min-h-[48px] px-4 rounded-full font-semibold text-[14.5px] flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-200 shadow-sm"
                 >
-                  <Gift className="w-4 h-4 shrink-0" />
-                  <span>Забрать +{dailyGiftReward} жетонов (Подарок дня)</span>
+                  {isOretmiki ? (
+                    <OretmikBrandIcon className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <TokenBrandIcon className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>Забрать Подарок дня (+{dailyGiftReward} ж. и +1 Оретмик)</span>
                 </button>
               )}
 
@@ -165,10 +180,10 @@ export function QuotaExhaustedSheet({
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenStore();
+                    onOpenStore(isOretmiki ? 'oretmiki' : undefined);
                   }}
                   style={
-                    !(isTokens && dailyGiftAvailable)
+                    !((isTokens || isOretmiki) && dailyGiftAvailable)
                       ? {
                           backgroundColor: 'var(--m3-accent)',
                           color: 'var(--m3-on-accent)',
@@ -176,13 +191,15 @@ export function QuotaExhaustedSheet({
                       : undefined
                   }
                   className={`w-full min-h-[46px] px-4 rounded-full font-semibold text-[14.5px] flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-200 ${
-                    !(isTokens && dailyGiftAvailable)
+                    !((isTokens || isOretmiki) && dailyGiftAvailable)
                       ? 'shadow-sm'
                       : 'bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#252836] dark:hover:bg-[#2E3242] text-[#1A1C22] dark:text-[#E6E1E5]'
                   }`}
                 >
                   <ShoppingBag className="w-4 h-4 shrink-0" />
-                  <span>Открыть Магазин жетонов</span>
+                  <span>
+                    {isOretmiki ? 'Открыть Магазин Оретмиков' : 'Открыть Магазин жетонов'}
+                  </span>
                 </button>
               )}
 
@@ -194,7 +211,7 @@ export function QuotaExhaustedSheet({
                 }}
                 className="w-full min-h-[46px] px-4 rounded-full bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#252836] dark:hover:bg-[#2E3242] text-[#1A1C22] dark:text-[#E6E1E5] font-medium text-[14px] flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-200"
               >
-                <Star className="w-4 h-4 shrink-0" style={{ color: 'var(--m3-accent)' }} />
+                <VipBrandIcon className="w-4 h-4 shrink-0" />
                 <span>ORETM Premium ({premiumPrice}/мес)</span>
               </button>
             </div>

@@ -485,6 +485,14 @@ const RU_SETTINGS: SettingsI18n = {
   newsBannerDesc: 'Актуальные новости разработки, релизы функций и улучшения ORETM AI.',
   newsItems: [
     {
+      id: 'alpha-oretm-2-promo',
+      date: 'Декабрь 2026',
+      badge: 'Промокод',
+      title: 'Промокод в Новостях: alpha_oretm_2',
+      summary:
+        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +1 Жетон ORETM, +1 Социальный Кредит и +1 Антропик!',
+    },
+    {
       id: 'social-credit-system',
       date: 'Ноябрь 2026',
       badge: 'Нововведение',
@@ -905,6 +913,14 @@ const EN_SETTINGS: SettingsI18n = {
   newsBannerTitle: 'ZIORDR Studio Announcements',
   newsBannerDesc: 'Latest development news, feature releases, and ORETM AI updates.',
   newsItems: [
+    {
+      id: 'alpha-oretm-2-promo',
+      date: 'December 2026',
+      badge: 'Promocode',
+      title: 'News Exclusive Promocode: alpha_oretm_2',
+      summary:
+        'A fresh ZIORDR Studio promocode alpha_oretm_2 is live for News readers. Redeem it in the Promocodes tab for +1 ORETM Token, +1 Social Credit, and +1 Anthropic!',
+    },
     {
       id: 'social-credit-system',
       date: 'November 2026',

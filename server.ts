@@ -31,16 +31,32 @@ const GEMINI_FALLBACK_CHAINS: Record<ModelSelection, string[]> = {
 
 const OPENROUTER_DEFAULT_MODELS: Record<ModelSelection, string> = {
   'gemini-3.5-flash-lite': 'openrouter/free',
-  'gemini-3.5-flash': 'google/gemini-2.0-flash-exp:free',
+  'gemini-3.5-flash': 'openrouter/auto',
   'gemini-3.5-pro': 'meta-llama/llama-3.3-70b-instruct:free',
 };
 
 const OPENROUTER_VISION_MODELS: string[] = [
-  'google/gemini-2.0-flash-exp:free',
+  'openrouter/auto',
+  'google/gemma-3-27b-it:free',
   'qwen/qwen2.5-vl-72b-instruct:free',
   'meta-llama/llama-3.2-11b-vision-instruct:free',
   'openrouter/free',
 ];
+
+const DEPRECATED_OPENROUTER_MODELS = new Set([
+  'google/gemini-2.0-flash-exp:free',
+  'google/gemini-2.0-flash-thinking-exp:free',
+  'google/gemini-exp-1206:free',
+]);
+
+function normalizeOpenRouterModelId(raw: unknown, fallbackModel: string): string {
+  if (typeof raw !== 'string' || !raw.trim()) return fallbackModel;
+  const cleaned = raw.trim().replace(/:online$/, '');
+  if (DEPRECATED_OPENROUTER_MODELS.has(cleaned)) {
+    return 'openrouter/auto';
+  }
+  return cleaned;
+}
 
 const TEXT_ONLY_OPENROUTER_MODELS = new Set([
   'meta-llama/llama-3.3-70b-instruct:free',
@@ -83,6 +99,10 @@ interface ChatRequestBody {
   preferOpenRouterVision?: boolean;
   userProfileContext?: string;
   socialCredit?: number;
+  aiSuperpower?: 'flash' | 'universal' | 'architect' | 'rebel' | 'deepthink';
+  aiDepth?: 'fast' | 'balanced' | 'deep';
+  oretmPersona?: 'classic' | 'mentor' | 'techno-genius' | 'philosopher';
+  activePluginsPrompt?: string;
 }
 
 const LANGUAGE_PROMPT_NAMES: Record<string, { russian: string; english: string; native: string }> = {
@@ -282,15 +302,59 @@ function buildSystemInstruction(body: ChatRequestBody): string {
     }
   }
 
+  let superpowerRule = '';
+  if (body.aiSuperpower === 'flash') {
+    superpowerRule =
+      '\nРежим мышления ⚡ Flash (как Gemini): отвечай максимально быстро, ёмко, чётко и без воды.';
+  } else if (body.aiSuperpower === 'architect') {
+    superpowerRule =
+      '\nРежим мышления 💻 Architect (как Claude): глубокий инженерный и архитектурный разбор, чистый код, учёт крайних случаев и нюансов.';
+  } else if (body.aiSuperpower === 'rebel') {
+    superpowerRule =
+      '\nРежим мышления 🔥 Rebel (как Grok): смелая, остроумная и живая подача с лёгкой харизматичной дерзостью, без потери точности и безопасности.';
+  } else if (body.aiSuperpower === 'deepthink') {
+    superpowerRule =
+      '\nРежим мышления 🧠 DeepThink (как DeepSeek): пошаговое аналитическое рассуждение, проверка логики, математики и скрытых допущений.';
+  } else if (body.aiSuperpower === 'universal') {
+    superpowerRule =
+      '\nРежим мышления ✨ Universal (как ChatGPT): сбалансированный, понятный, дружелюбный и универсальный подход к любой задаче.';
+  }
+
+  const activePluginsNote =
+    typeof body.activePluginsPrompt === 'string' && body.activePluginsPrompt.trim()
+      ? `\nАктивные плагины ORETM AI:\n${body.activePluginsPrompt.trim().slice(0, 3500)}`
+      : '';
+
+  let personaRule = '';
+  if (body.oretmPersona === 'mentor') {
+    personaRule =
+      '\nСистемная персона: Дружелюбный наставник — объясняй ясно, с поддержкой, структурированными шагами и понятными жизненными примерами.';
+  } else if (body.oretmPersona === 'techno-genius') {
+    personaRule =
+      '\nСистемная персона: Дерзкий техно-гений — пиши харизматично, с инженерным блеском, высокой плотностью смысла, лайфхаками и чёткой архитектурой.';
+  } else if (body.oretmPersona === 'philosopher') {
+    personaRule =
+      '\nСистемная персона: Мудрый философ — раскрывай суть явлений, причинно-следственные связи, тонкие смыслы и стратегический взгляд.';
+  }
+
+  let depthRule = '';
+  if (body.aiDepth === 'fast') {
+    depthRule =
+      '\nГлубина ответа: БЫСТРО — отвечай максимально компактно, по делу, без длинных вступлений.';
+  } else if (body.aiDepth === 'deep') {
+    depthRule =
+      '\nГлубина ответа: ГЛУБОКИЙ АНАЛИЗ — разбери тему системно, с альтернативами, скрытыми нюансами, проверкой крайних случаев и практическим планом.';
+  }
+
   return `Текущая дата и время устройства: ${currentDateTime}.
-Ты — ORETM AI, высокоинтеллектуальный персональный ИИ-ассистент нового поколения.
+Ты — ORETM AI, турецко-немецкая нейросеть нового поколения от студии ZIORDR Studio (создана в Германии; разработчик — русскоговорящий турок, который дружит со всеми русскоговорящими, казахами, украинцами и китайцами). Приложение названо в честь главного спонсора Артёма (от его никнейма ОРЕТМ). Другие спонсоры проекта: Тимофей, Реджеп, Мехмед и Макс.
 Основные принципы точности и ума ответа:
 1. ${langRule}
 2. ${styleRule} ${tempRule} ${presetRule}
 3. Глубокое рассуждение и самопроверка: прежде чем формулировать итоговый ответ, мысленно разложи задачу на составляющие, проверь логику, вычисления, даты, API и граничные случаи кода. Отвечай по существу без пустых вводных фраз вроде «Отличный вопрос!» или «Конечно, с радостью помогу». Если исходных данных не хватает или есть важные допущения — прямо назови их, а не выдумывай факты.
 4. Максимальная практическая ценность: давай точные, воспроизводимые решения, сразу предлагай готовые команды, формулы, примеры кода или чёткий план действий, а при неоднозначности показывай лучший вариант и короткую альтернативу.
 5. Чистое структурирование в Markdown: используй понятные подзаголовки (## / ###), короткие абзацы (2–4 строки), нумерованные шаги для алгоритмов, таблицы для сравнений, **жирные акценты** на ключевых выводах и блоки кода с указанием языка.
-6. Контекстная память: опирайся на историю текущего диалога (последние 20 сообщений), факты памяти о пользователе, профиль и прикреплённые изображения/файлы, чтобы сохранять точную нить разговора.${globalSourcesRule}${smarterRule}${humorRule}${modeRule}${socialCreditRule}${nicknameNote}${memoryNote}${userProfileNote}${projectNote}${customUserInst}${voicePersonaNote}`;
+6. Контекстная память: опирайся на историю текущего диалога (последние 24 сообщения), факты памяти о пользователе, профиль и прикреплённые изображения/файлы, чтобы сохранять точную нить разговора.${globalSourcesRule}${smarterRule}${humorRule}${personaRule}${depthRule}${modeRule}${superpowerRule}${activePluginsNote}${socialCreditRule}${nicknameNote}${memoryNote}${userProfileNote}${projectNote}${customUserInst}${voicePersonaNote}`;
 }
 
 function getDomainFromUri(uri: string): string {
@@ -558,7 +622,9 @@ function buildGeminiConfig(
   enableGrounding: boolean,
   modelTier: ModelSelection,
   abortSignal: AbortSignal,
-  smarterMode = false
+  smarterMode = false,
+  aiSuperpower?: ChatRequestBody['aiSuperpower'],
+  aiDepth?: ChatRequestBody['aiDepth']
 ) {
   const config: Record<string, unknown> = {
     systemInstruction,
@@ -569,14 +635,25 @@ function buildGeminiConfig(
     config.tools = [{ googleSearch: {} }];
   }
 
+  const wantsHighThinking =
+    aiDepth === 'deep' ||
+    (aiDepth !== 'fast' &&
+      (smarterMode ||
+        aiSuperpower === 'deepthink' ||
+        aiSuperpower === 'architect' ||
+        modelTier === 'gemini-3.5-pro' ||
+        modelName.includes('neon')));
+  const wantsMediumThinking =
+    aiDepth !== 'fast' &&
+    (aiSuperpower === 'universal' || modelTier === 'gemini-3.5-flash');
+
   if (isGemini4Series(modelName)) {
     // Gemini 4 series uses ThinkingLevel.LOW / MEDIUM / HIGH (MINIMAL is not supported on gemini-4-*)
-    const gemini4ThinkingLevel =
-      smarterMode || modelTier === 'gemini-3.5-pro' || modelName.includes('neon')
-        ? ThinkingLevel.HIGH
-        : modelTier === 'gemini-3.5-flash'
-        ? ThinkingLevel.MEDIUM
-        : ThinkingLevel.LOW;
+    const gemini4ThinkingLevel = wantsHighThinking
+      ? ThinkingLevel.HIGH
+      : wantsMediumThinking
+      ? ThinkingLevel.MEDIUM
+      : ThinkingLevel.LOW;
     config.thinkingConfig = {
       thinkingLevel: gemini4ThinkingLevel,
     };
@@ -584,9 +661,9 @@ function buildGeminiConfig(
     config.temperature = temperature;
     if (modelName.startsWith('gemini-3.')) {
       const gemini3ThinkingLevel =
-        smarterMode || modelTier === 'gemini-3.5-pro' || modelName.includes('pro')
+        wantsHighThinking || modelName.includes('pro')
           ? ThinkingLevel.HIGH
-          : modelTier === 'gemini-3.5-flash'
+          : wantsMediumThinking
           ? ThinkingLevel.MEDIUM
           : ThinkingLevel.LOW;
       config.thinkingConfig = {
@@ -683,7 +760,7 @@ async function startServer() {
           ((typeof m.text === 'string' && m.text.trim().length > 0) ||
             (Array.isArray(m.attachments) && m.attachments.length > 0))
       )
-      .slice(-20);
+      .slice(-24);
 
     if (validMessages.length === 0) {
       res.status(400).json({ error: 'Сообщение или вложение не может быть пустым.' });
@@ -745,16 +822,16 @@ async function startServer() {
         return;
       }
 
-      const rawBaseModel =
-        typeof body.openRouterModel === 'string' && body.openRouterModel.trim()
-          ? body.openRouterModel.trim().replace(/:online$/, '')
-          : OPENROUTER_DEFAULT_MODELS[modelTier] || 'openrouter/free';
+      const rawBaseModel = normalizeOpenRouterModelId(
+        body.openRouterModel,
+        OPENROUTER_DEFAULT_MODELS[modelTier] || 'openrouter/auto'
+      );
 
       const useWebSearch =
         enableGrounding && !body.preferOpenRouterVision && isLiveWebQuery(validMessages);
       const openAiMessages = buildOpenAIMessages(validMessages, systemInstruction);
 
-      const attemptPlans: Array<{
+      const basePlans: Array<{
         model: string;
         plugins?: Array<{ id: string }>;
       }> =
@@ -777,15 +854,51 @@ async function startServer() {
             ]
           : [{ model: rawBaseModel }];
 
+      const attemptPlans: Array<{
+        model: string;
+        plugins?: Array<{ id: string }>;
+      }> = [...basePlans];
+
+      for (const fallbackId of [
+        'openrouter/auto',
+        'openrouter/free',
+        'google/gemma-3-27b-it:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'qwen/qwen2.5-vl-72b-instruct:free',
+        'deepseek/deepseek-r1:free',
+      ]) {
+        if (!attemptPlans.some((p) => p.model === fallbackId && !p.plugins)) {
+          attemptPlans.push({ model: fallbackId });
+        }
+      }
+
+      const RETRYABLE_OPENROUTER_STATUSES = new Set([
+        400, 402, 404, 408, 429, 500, 502, 503, 504,
+      ]);
+
       resetTimeout();
 
       try {
-        let upstreamRes: Response | null = null;
-        let usedModelLabel = attemptPlans[0].model;
+        let streamStarted = false;
+        let lastFailedStatus = 502;
+        let lastFailedText = '';
+
+        const ensureSseStarted = () => {
+          if (streamStarted || clientDisconnected || res.writableEnded) return;
+          res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-transform');
+          res.setHeader('Connection', 'keep-alive');
+          res.setHeader('X-Accel-Buffering', 'no');
+          res.flushHeaders?.();
+          streamStarted = true;
+        };
 
         for (let idx = 0; idx < attemptPlans.length; idx++) {
+          if (clientDisconnected || timedOut) break;
           const plan = attemptPlans[idx];
-          usedModelLabel = plan.model;
+          const usedModelLabel = plan.model;
+          const hasNextFallback = idx < attemptPlans.length - 1;
+
           const requestBody: Record<string, unknown> = {
             model: plan.model,
             messages: openAiMessages,
@@ -796,81 +909,68 @@ async function startServer() {
             requestBody.plugins = plan.plugins;
           }
 
-          upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${openRouterKey}`,
-              'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
-              'X-Title': 'ORETM AI',
-            },
-            body: JSON.stringify(requestBody),
-            signal: sdkAbortController.signal,
-          });
-
-          if (upstreamRes.ok) break;
-
-          // If web plugin or model is rejected/unsupported (400/402/404/429), fall back cleanly to next plan
-          if (
-            (upstreamRes.status === 400 ||
-              upstreamRes.status === 402 ||
-              upstreamRes.status === 404 ||
-              upstreamRes.status === 429) &&
-            idx < attemptPlans.length - 1
-          ) {
-            await upstreamRes.text().catch(() => '');
-            resetTimeout();
-            continue;
+          let upstreamRes: Response;
+          try {
+            upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${openRouterKey}`,
+                'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
+                'X-Title': 'ORETM AI',
+              },
+              body: JSON.stringify(requestBody),
+              signal: sdkAbortController.signal,
+            });
+          } catch (fetchErr) {
+            if (hasNextFallback && !clientDisconnected && !timedOut) {
+              resetTimeout();
+              continue;
+            }
+            throw fetchErr;
           }
-          break;
-        }
 
-        if (!upstreamRes || !upstreamRes.ok) {
-          clearTimeoutSafe();
-          const errText = upstreamRes ? await upstreamRes.text().catch(() => '') : '';
-          const formatted = formatExactApiError(
-            new Error(errText || `HTTP ${upstreamRes?.status ?? 500}`),
-            false,
-            'OpenRouter'
-          );
-          res.status(formatted.status).json({ error: formatted.message });
-          return;
-        }
+          if (!upstreamRes.ok) {
+            lastFailedStatus = upstreamRes.status;
+            lastFailedText = await upstreamRes.text().catch(() => '');
+            if (RETRYABLE_OPENROUTER_STATUSES.has(upstreamRes.status) && hasNextFallback) {
+              resetTimeout();
+              continue;
+            }
+            const formatted = formatExactApiError(
+              new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
+              false,
+              'OpenRouter'
+            );
+            clearTimeoutSafe();
+            res.status(formatted.status).json({ error: formatted.message });
+            return;
+          }
 
-        const reader = upstreamRes.body?.getReader();
-        if (!reader) {
-          clearTimeoutSafe();
-          res.status(500).json({ error: 'OpenRouter не вернул поток ответа.' });
-          return;
-        }
+          const reader = upstreamRes.body?.getReader();
+          if (!reader) {
+            if (hasNextFallback) {
+              resetTimeout();
+              continue;
+            }
+            clearTimeoutSafe();
+            res.status(500).json({ error: 'OpenRouter не вернул поток ответа.' });
+            return;
+          }
 
-        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache, no-transform');
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('X-Accel-Buffering', 'no');
-        res.flushHeaders?.();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
+          let resolvedModelName = usedModelLabel;
+          let accumulatedText = '';
+          let emittedSourcesCount = 0;
+          let shouldRetryFallback = false;
+          const sourcesMap = new Map<string, GroundingSource>();
 
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let resolvedModelName = usedModelLabel;
-        let accumulatedText = '';
-        const sourcesMap = new Map<string, GroundingSource>();
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done || clientDisconnected) break;
-          resetTimeout();
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-
-          for (const rawLine of lines) {
+          const handleParsedLine = (rawLine: string) => {
             const line = rawLine.trim();
-            if (!line || line.startsWith(':')) continue;
-            if (!line.startsWith('data:')) continue;
+            if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
             const payload = line.slice(5).trim();
-            if (!payload || payload === '[DONE]') continue;
+            if (!payload || payload === '[DONE]') return;
             let parsed: {
               model?: string;
               citations?: Array<string | { url?: string; title?: string }>;
@@ -881,6 +981,7 @@ async function startServer() {
                   annotations?: OpenRouterAnnotation[];
                 };
                 message?: {
+                  content?: string | null;
                   annotations?: OpenRouterAnnotation[];
                 };
               }>;
@@ -889,40 +990,103 @@ async function startServer() {
             try {
               parsed = JSON.parse(payload);
             } catch {
-              continue;
+              return;
             }
             if (parsed.error?.message) {
+              if (!streamStarted && hasNextFallback) {
+                lastFailedText = parsed.error.message;
+                shouldRetryFallback = true;
+                return;
+              }
               throw new Error(parsed.error.message);
             }
             if (typeof parsed.model === 'string' && parsed.model.trim()) {
               resolvedModelName = parsed.model.trim();
             }
-            const prevSourceCount = sourcesMap.size;
             extractOpenRouterAnnotations(parsed, sourcesMap);
-            if (sourcesMap.size > prevSourceCount) {
+            const deltaText =
+              parsed.choices?.[0]?.delta?.content ??
+              parsed.choices?.[0]?.message?.content ??
+              '';
+            if (deltaText) {
+              ensureSseStarted();
+              if (sourcesMap.size > emittedSourcesCount && !clientDisconnected && !res.writableEnded) {
+                emittedSourcesCount = sourcesMap.size;
+                res.write(
+                  `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
+                );
+              }
+              accumulatedText += deltaText;
+              if (!clientDisconnected && !res.writableEnded) {
+                res.write(`data: ${JSON.stringify({ text: deltaText })}\n\n`);
+              }
+            }
+          };
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done || clientDisconnected) break;
+            resetTimeout();
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+            for (const rawLine of lines) {
+              handleParsedLine(rawLine);
+              if (shouldRetryFallback) break;
+            }
+            if (shouldRetryFallback) break;
+          }
+
+          if (!shouldRetryFallback && buffer.trim() && !clientDisconnected) {
+            handleParsedLine(buffer);
+          }
+
+          if ((shouldRetryFallback || (!streamStarted && !accumulatedText)) && hasNextFallback) {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore cancel error
+            }
+            resetTimeout();
+            continue;
+          }
+
+          if (!accumulatedText.trim()) {
+            if (!streamStarted) {
+              clearTimeoutSafe();
+              res.status(502).json({
+                error:
+                  lastFailedText ||
+                  'OpenRouter вернул пустой ответ. Выберите «Auto (Умный выбор)» или повторите запрос.',
+              });
+              return;
+            }
+          }
+
+          clearTimeoutSafe();
+          extractMarkdownLinksToSources(accumulatedText, sourcesMap);
+          if (!clientDisconnected && !res.writableEnded) {
+            ensureSseStarted();
+            if (sourcesMap.size > 0 && sourcesMap.size !== emittedSourcesCount) {
               res.write(
                 `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
               );
             }
-            const deltaText = parsed.choices?.[0]?.delta?.content;
-            if (deltaText) {
-              accumulatedText += deltaText;
-              res.write(`data: ${JSON.stringify({ text: deltaText })}\n\n`);
-            }
+            res.write(`data: ${JSON.stringify({ modelUsed: resolvedModelName })}\n\n`);
+            res.write('data: [DONE]\n\n');
+            res.end();
           }
+          return;
         }
 
         clearTimeoutSafe();
-        extractMarkdownLinksToSources(accumulatedText, sourcesMap);
-        if (!clientDisconnected && !res.writableEnded) {
-          if (sourcesMap.size > 0) {
-            res.write(
-              `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
-            );
-          }
-          res.write(`data: ${JSON.stringify({ modelUsed: resolvedModelName })}\n\n`);
-          res.write('data: [DONE]\n\n');
-          res.end();
+        const formatted = formatExactApiError(
+          new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
+          timedOut,
+          'OpenRouter'
+        );
+        if (!res.headersSent) {
+          res.status(formatted.status).json({ error: formatted.message });
         }
       } catch (err) {
         clearTimeoutSafe();
@@ -977,7 +1141,9 @@ async function startServer() {
           enableGrounding,
           modelTier,
           sdkAbortController.signal,
-          Boolean(body.smarterMode)
+          Boolean(body.smarterMode),
+          body.aiSuperpower,
+          body.aiDepth
         );
 
         const responseStream = await ai.models.generateContentStream({

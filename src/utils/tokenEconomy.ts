@@ -1,12 +1,16 @@
 export type SubscriptionTierId = 'basic' | 'plus' | 'premium' | 'premium-plus';
 
-export type TokenActionKind =
+export type OretmikActionKind =
   | 'chat'
   | 'image'
   | 'gif'
   | 'codeStudio'
   | 'photoEnhance'
+  | 'musicTrack'
+  | 'aiCamera'
   | 'video';
+
+export type TokenActionKind = OretmikActionKind;
 
 export type TokenTransactionType =
   | 'starter'
@@ -15,7 +19,12 @@ export type TokenTransactionType =
   | 'spend'
   | 'refund'
   | 'subscription'
-  | 'pack';
+  | 'pack'
+  | 'chest'
+  | 'store_item'
+  | 'oretmik_pack'
+  | 'oretmik_exchange'
+  | 'oretmik_spend';
 
 export interface TokenTransactionRecord {
   id: string;
@@ -25,6 +34,8 @@ export interface TokenTransactionRecord {
   subtitle: string;
   deltaTokens: number;
   balanceAfter: number;
+  deltaOretmiki?: number;
+  oretmikiAfter?: number;
   createdAt: number;
   amountLabel?: string;
   planName?: string;
@@ -32,12 +43,15 @@ export interface TokenTransactionRecord {
 
 export interface TokenEconomyState {
   balance: number;
+  oretmiki: number;
   subscriptionTier: SubscriptionTierId;
   regionId: string;
   firstLaunchAt: number;
   lastDailyGiftAt: number | null;
   promoDaysClaimed: number; // 0..5 for Day 1/5..5/5 (+5 tokens/day)
   totalGiftsClaimed: number;
+  ownedItemIds: string[];
+  prankOfferStartedAt: number;
   transactions: TokenTransactionRecord[];
 }
 
@@ -66,25 +80,134 @@ export interface SubscriptionPlanMeta {
 export interface TokenPackMeta {
   id: string;
   tokens: number;
+  title: string;
+  subtitle: string;
+  iconPath: string;
   bonusLabel?: string;
   baseEur: number;
   popular?: boolean;
 }
 
-export const TOKEN_COSTS: Record<TokenActionKind, number> = {
+export interface OretmikPackMeta {
+  id: string;
+  oretmiki: number;
+  title: string;
+  subtitle: string;
+  tokenExchangePrice: number;
+  baseEur: number;
+  bonusLabel?: string;
+  popular?: boolean;
+}
+
+export const ORETM_COST_CURRENCY_LABEL = 'Оретм.';
+
+export const ORETMIK_COSTS: Record<OretmikActionKind, number> = {
   chat: 0,
-  image: 2,
-  gif: 3,
+  image: 1,
+  gif: 2,
   codeStudio: 1,
   photoEnhance: 1,
-  video: 5,
+  musicTrack: 1,
+  aiCamera: 1,
+  video: 4,
 };
 
-export const INITIAL_STARTER_TOKENS = 10;
+// Backward-compatible alias mapped to Oretmik generation costs
+export const TOKEN_COSTS = ORETMIK_COSTS;
+
+export const INITIAL_STARTER_TOKENS = 4;
+export const INITIAL_STARTER_ORETMIKI = 2;
+export const ORETMIK_MAX = 999_999_999;
+export const ORETMIK_DAILY_BONUS = 1;
 export const DAILY_GIFT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const PROMO_DAYS_TOTAL = 5;
-export const PROMO_DAILY_TOKENS = 5;
-export const PAID_DAILY_TOKENS = 8;
+export const PROMO_DAILY_TOKENS = 2;
+export const PAID_DAILY_TOKENS = 3;
+
+export const ORETMIK_PACKS: OretmikPackMeta[] = [
+  {
+    id: 'oretmik-10',
+    oretmiki: 10,
+    title: '10 Оретмиков',
+    subtitle: 'Стартовый набор для генераций фото, музыки и ИИ-камеры',
+    tokenExchangePrice: 55,
+    baseEur: 2.49,
+    bonusLabel: 'Старт',
+  },
+  {
+    id: 'oretmik-20',
+    oretmiki: 20,
+    title: '20 Оретмиков',
+    subtitle: 'Компактный запас для фото, GIF и Код Студии',
+    tokenExchangePrice: 105,
+    baseEur: 4.29,
+    bonusLabel: '+12% выгоды',
+  },
+  {
+    id: 'oretmik-30',
+    oretmiki: 30,
+    title: '30 Оретмиков',
+    subtitle: 'Оптимальный набор на серию креативных задач',
+    tokenExchangePrice: 150,
+    baseEur: 5.99,
+    bonusLabel: '+18% выгоды',
+  },
+  {
+    id: 'oretmik-50',
+    oretmiki: 50,
+    title: '50 Оретмиков',
+    subtitle: 'Популярный пакет для фото, музыки и видео-роликов',
+    tokenExchangePrice: 230,
+    baseEur: 9.49,
+    bonusLabel: 'Хит ИИ',
+    popular: true,
+  },
+  {
+    id: 'oretmik-80',
+    oretmiki: 80,
+    title: '80 Оретмиков',
+    subtitle: 'Усиленный резерв для регулярных генераций',
+    tokenExchangePrice: 340,
+    baseEur: 13.99,
+    bonusLabel: '+28% выгоды',
+  },
+  {
+    id: 'oretmik-100',
+    oretmiki: 100,
+    title: '100 Оретмиков',
+    subtitle: 'Полный цикл продакшена: фото, код, треки и видео',
+    tokenExchangePrice: 410,
+    baseEur: 16.99,
+    bonusLabel: '+35% выгоды',
+  },
+  {
+    id: 'oretmik-200',
+    oretmiki: 200,
+    title: '200 Оретмиков',
+    subtitle: 'Студийный баланс для творческих экспериментов',
+    tokenExchangePrice: 760,
+    baseEur: 29.99,
+    bonusLabel: '+48% выгоды',
+  },
+  {
+    id: 'oretmik-500',
+    oretmiki: 500,
+    title: '500 Оретмиков',
+    subtitle: 'Профи-резерв для активной работы со всеми студиями',
+    tokenExchangePrice: 1680,
+    baseEur: 64.99,
+    bonusLabel: '+62% выгоды',
+  },
+  {
+    id: 'oretmik-850',
+    oretmiki: 850,
+    title: '850 Оретмиков',
+    subtitle: 'Максимальный запас премиум-валюты ORETM AI',
+    tokenExchangePrice: 2650,
+    baseEur: 99.99,
+    bonusLabel: 'Максимум',
+  },
+];
 
 export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
   {
@@ -92,10 +215,10 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     name: 'ORETM Basic / Free',
     badge: 'Бесплатно',
     baseEurMonthly: 0,
-    dailyGiftAfterPromo: '+2–3 жетона/день',
+    dailyGiftAfterPromo: '+1 жетон/день',
     features: [
       'Обычный чат с ИИ — всегда 0 жетонов (бесплатно)',
-      'Первые 5 дней: +5 жетонов/день (далее +2–3 жетона/день)',
+      'Первые 5 дней: +2 жетона/день (далее +1 жетон/день)',
       'Базовые модели генерации изображений (Flux, Turbo)',
       '5 попыток генерации фото в сутки',
     ],
@@ -104,10 +227,10 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     id: 'plus',
     name: 'ORETM Plus',
     badge: 'Популярный',
-    baseEurMonthly: 5.99,
-    dailyGiftAfterPromo: '+8 жетонов/день',
+    baseEurMonthly: 9.99,
+    dailyGiftAfterPromo: '+3 жетона/день',
     features: [
-      '+8 жетонов каждый день вместо 2–3',
+      '+3 жетона каждый день вместо 1',
       'Доступ к быстрым фото-моделям (Flux Realism)',
       'Приоритет в очереди генерации и ответов',
       'Эксклюзивные шрифты и расширенная кастомизация',
@@ -117,11 +240,11 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     id: 'premium',
     name: 'ORETM Premium',
     badge: 'Оптимальный',
-    baseEurMonthly: 11.99,
-    dailyGiftAfterPromo: '+8 жетонов/день',
+    baseEurMonthly: 19.99,
+    dailyGiftAfterPromo: '+3 жетона/день',
     highlighted: true,
     features: [
-      '+8 жетонов каждый день и все преимущества Plus',
+      '+3 жетона каждый день и все преимущества Plus',
       'Генерация видео (Veo 2, Kling) и топ фото-модели (Imagen 3, Midjourney v6)',
       'Увеличенная память ИИ для длинных фактов и контекста',
       'Без дневных ограничений на число попыток генерации',
@@ -131,12 +254,12 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     id: 'premium-plus',
     name: 'ORETM Premium Plus',
     badge: 'VIP',
-    baseEurMonthly: 21.99,
-    dailyGiftAfterPromo: '+8/день + 250/мес',
+    baseEurMonthly: 34.99,
+    dailyGiftAfterPromo: '+3/день + 25/мес',
     vipBadge: true,
     features: [
       'Всё из тарифа Premium без компромиссов',
-      '+250 бонусных жетонов ежемесячно и +8 жетонов ежедневно',
+      '+25 бонусных жетонов ежемесячно и +3 жетона ежедневно',
       'Максимальный лимит контекста и ранний доступ к функциям ZIORDR Studio',
       'Эксклюзивный VIP-бейдж в профиле и настройках',
     ],
@@ -147,26 +270,66 @@ export const TOKEN_PACKS: TokenPackMeta[] = [
   {
     id: 'pack-50',
     tokens: 50,
-    baseEur: 1.99,
+    title: 'Стартовый пакет',
+    subtitle: 'Базовый пакет для старта · мгновенно',
+    iconPath: '/assets/icons/tokens_pile_50.png',
+    bonusLabel: 'Старт',
+    baseEur: 2.49,
+  },
+  {
+    id: 'pack-100',
+    tokens: 100,
+    title: 'Стандартный запас',
+    subtitle: 'Оптимальный выбор • Выгода +8%',
+    iconPath: '/assets/icons/tokens_jar_100.png',
+    bonusLabel: '+8% выгоды',
+    baseEur: 4.49,
   },
   {
     id: 'pack-150',
     tokens: 150,
+    title: 'Популярный набор',
+    subtitle: 'Хит продаж • Выгода +15%',
+    iconPath: '/assets/icons/tokens_fulljar_150.png',
     bonusLabel: '+15% выгоды',
-    baseEur: 4.99,
+    baseEur: 6.49,
     popular: true,
+  },
+  {
+    id: 'pack-300',
+    tokens: 300,
+    title: 'Уверенный баланс',
+    subtitle: 'Выгодный запас • Выгода +20%',
+    iconPath: '/assets/icons/tokens_basket_300.png',
+    bonusLabel: '+20% выгоды',
+    baseEur: 11.99,
   },
   {
     id: 'pack-500',
     tokens: 500,
-    bonusLabel: '+30% выгоды',
-    baseEur: 13.99,
+    title: 'Продвинутый набор',
+    subtitle: 'Для частых генераций • Выгода +28%',
+    iconPath: '/assets/icons/tokens_suitcase_500.png',
+    bonusLabel: '+28% выгоды',
+    baseEur: 18.99,
   },
   {
     id: 'pack-1500',
     tokens: 1500,
-    bonusLabel: 'Максимум',
-    baseEur: 34.99,
+    title: 'Профи-резерв',
+    subtitle: 'Крупный резерв • Выгода +40%',
+    iconPath: '/assets/icons/tokens_cart_1500.png',
+    bonusLabel: '+40% выгоды',
+    baseEur: 44.99,
+  },
+  {
+    id: 'pack-2000',
+    tokens: 2000,
+    title: 'Максимум ZIORDR',
+    subtitle: 'Максимум выгоды • +45% бонус',
+    iconPath: '/assets/icons/tokens_crate_2000.png',
+    bonusLabel: '+45% бонус',
+    baseEur: 59.99,
   },
 ];
 
@@ -268,20 +431,26 @@ export function formatConvertedEurPrice(
   eurAmount: number,
   region: RegionCurrencyMeta
 ): string {
-  if (eurAmount <= 0) {
+  if (eurAmount === 0) {
     return region.symbolPosition === 'before'
       ? `${region.symbol}0`
       : `0 ${region.symbol}`;
   }
-  const raw = eurAmount * region.rateFromEur;
-  const rounded = roundNiceLocalAmount(raw, region.decimals);
+  const isNegative = eurAmount < 0;
+  const absEur = Math.abs(eurAmount);
+  const raw = absEur * region.rateFromEur;
+  const rounded =
+    absEur >= 1000 && region.decimals === 2 && region.rateFromEur === 1
+      ? Math.round(raw)
+      : roundNiceLocalAmount(raw, region.decimals);
   const formattedNumber =
-    region.decimals === 2
+    region.decimals === 2 && !(absEur >= 1000 && region.rateFromEur === 1)
       ? rounded.toFixed(2).replace('.', ',')
       : rounded.toLocaleString('ru-RU');
+  const signed = `${isNegative ? '-' : ''}`;
   return region.symbolPosition === 'before'
-    ? `${region.symbol}${formattedNumber}`
-    : `${formattedNumber} ${region.symbol}`;
+    ? `${signed}${region.symbol}${formattedNumber}`
+    : `${signed}${formattedNumber} ${region.symbol}`;
 }
 
 export function getTokenEconomyStorageKey(profileId: string): string {
@@ -302,9 +471,11 @@ export function createStarterTransaction(
     receiptNumber: createReceiptNumber(now),
     type: 'starter',
     title: 'Стартовый бонус ORETM AI',
-    subtitle: 'Приветственное начисление при активации профиля',
+    subtitle: 'Приветственное начисление: +4 Жетона и +2 Оретмика',
     deltaTokens: INITIAL_STARTER_TOKENS,
     balanceAfter: INITIAL_STARTER_TOKENS,
+    deltaOretmiki: INITIAL_STARTER_ORETMIKI,
+    oretmikiAfter: INITIAL_STARTER_ORETMIKI,
     createdAt: now,
     amountLabel: 'Бесплатно',
     planName: 'ORETM Basic / Free',
@@ -314,12 +485,15 @@ export function createStarterTransaction(
 export function createFreshTokenEconomy(now = Date.now()): TokenEconomyState {
   return {
     balance: INITIAL_STARTER_TOKENS,
+    oretmiki: INITIAL_STARTER_ORETMIKI,
     subscriptionTier: 'basic',
     regionId: 'de-eur',
     firstLaunchAt: now,
     lastDailyGiftAt: null,
     promoDaysClaimed: 0,
     totalGiftsClaimed: 0,
+    ownedItemIds: [],
+    prankOfferStartedAt: now,
     transactions: [createStarterTransaction(now)],
   };
 }
@@ -354,10 +528,16 @@ export function normalizeTokenEconomyState(
   const validTypes = new Set<TokenTransactionType>([
     'starter',
     'gift',
+    'promo',
     'spend',
     'refund',
     'subscription',
     'pack',
+    'chest',
+    'store_item',
+    'oretmik_pack',
+    'oretmik_exchange',
+    'oretmik_spend',
   ]);
 
   const rawTransactions = Array.isArray(raw?.transactions)
@@ -372,11 +552,29 @@ export function normalizeTokenEconomyState(
       )
     : [];
 
+  const ownedItemIds = Array.isArray(raw?.ownedItemIds)
+    ? Array.from(
+        new Set(
+          raw.ownedItemIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        )
+      )
+    : [];
+
+  const prankOfferStartedAt =
+    typeof raw?.prankOfferStartedAt === 'number' &&
+    Number.isFinite(raw.prankOfferStartedAt)
+      ? raw.prankOfferStartedAt
+      : firstLaunchAt;
+
   return {
     balance:
       typeof raw?.balance === 'number' && Number.isFinite(raw.balance)
         ? Math.max(0, Math.floor(raw.balance))
         : INITIAL_STARTER_TOKENS,
+    oretmiki:
+      typeof raw?.oretmiki === 'number' && Number.isFinite(raw.oretmiki)
+        ? Math.min(ORETMIK_MAX, Math.max(0, Math.floor(raw.oretmiki)))
+        : INITIAL_STARTER_ORETMIKI,
     subscriptionTier: tier,
     regionId,
     firstLaunchAt,
@@ -395,6 +593,8 @@ export function normalizeTokenEconomyState(
       Number.isFinite(raw.totalGiftsClaimed)
         ? Math.max(0, Math.floor(raw.totalGiftsClaimed))
         : 0,
+    ownedItemIds,
+    prankOfferStartedAt,
     transactions:
       rawTransactions.length > 0
         ? rawTransactions.slice(0, 120)
@@ -416,6 +616,7 @@ export interface DailyGiftStatus {
   available: boolean;
   msRemaining: number;
   rewardAmount: number;
+  oretmikBonus: number;
   isPromoPeriod: boolean;
   promoDayNumber: number; // 1..5
   promoDaysClaimed: number;
@@ -441,13 +642,14 @@ export function getDailyGiftStatus(
   } else if (state.subscriptionTier !== 'basic') {
     rewardAmount = PAID_DAILY_TOKENS;
   } else {
-    rewardAmount = state.totalGiftsClaimed % 2 === 0 ? 3 : 2;
+    rewardAmount = 1;
   }
 
   return {
     available,
     msRemaining,
     rewardAmount,
+    oretmikBonus: state.totalGiftsClaimed % 2 === 0 ? ORETMIK_DAILY_BONUS : 0,
     isPromoPeriod,
     promoDayNumber,
     promoDaysClaimed: state.promoDaysClaimed,

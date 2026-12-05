@@ -24,6 +24,7 @@ import {
   speakUtteranceWithPersona,
   stopAllVoiceAudio,
 } from '../utils/voicePersonas';
+import { MaterialFeatureIcon } from './BrandIcons';
 
 type LiveStatus = 'listening' | 'thinking' | 'speaking' | 'muted' | 'idle';
 
@@ -235,7 +236,7 @@ export function VoiceLiveOverlay({
       const cleanFinal = finalChunk.trim();
       if (cleanFinal && !isProcessingTurnRef.current) {
         if (voiceAutoSendRef.current) {
-          void submitVoiceTurn(cleanFinal);
+          void submitVoiceTurnRef.current(cleanFinal);
         } else {
           setLiveTranscript('');
           setManualText((prev) =>
@@ -382,6 +383,9 @@ export function VoiceLiveOverlay({
       stopSpeaking,
     ]
   );
+
+  const submitVoiceTurnRef = useRef(submitVoiceTurn);
+  submitVoiceTurnRef.current = submitVoiceTurn;
 
   // Initialize Mic Audio Analyser & SpeechRecognition when opened
   useEffect(() => {
@@ -771,7 +775,7 @@ export function VoiceLiveOverlay({
                   {f.voiceLiveTitle}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-100">
-                  <span aria-hidden="true">{personaMeta.badgeEmoji}</span>
+                  <MaterialFeatureIcon iconKey={personaMeta.iconKey} className="w-3.5 h-3.5 text-sky-200" />
                   <span>{f.voicePersonas[voicePersona].title}</span>
                 </span>
               </div>

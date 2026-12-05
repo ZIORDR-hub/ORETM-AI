@@ -4,6 +4,7 @@ import type {
   BubbleStyleOption,
   DesignSystemOption,
   ImageStylePresetId,
+  LoadingStyleOption,
   RefreshRateOption,
   ReplyAnimationOption,
   ResponseLanguage,
@@ -261,6 +262,9 @@ export interface FeatureI18n {
   fontPreviewSampleTitle: string;
   fontPreviewSampleBody: string;
   fontFamilies: Record<AppFontFamily, { title: string; subtitle: string; badge: string }>;
+  loadingStyleTitle: string;
+  loadingStyleDesc: string;
+  loadingStyles: Record<LoadingStyleOption, { title: string; subtitle: string; badge: string }>;
   incognitoToggleLabel: string;
   incognitoDrawerDesc: string;
   incognitoActiveBadge: string;
@@ -393,6 +397,9 @@ const RU_FEATURES: FeatureI18n = {
     messenger: 'С хвостиком',
     minimal: 'Минималистичные карточки',
     glass: 'Объемное стекло',
+    neon: 'Неон',
+    cyberpunk: 'Киберпанк',
+    gradient: 'Градиенты',
     soft: 'Мягкий',
     sharp: 'Чёткий',
     classic: 'Классический',
@@ -631,19 +638,48 @@ const RU_FEATURES: FeatureI18n = {
       badge: 'Serif',
     },
     tech: {
-      title: 'Технологичный',
-      subtitle: 'Space Grotesk / JetBrains Mono — футуристичный гик-стиль',
-      badge: 'Tech',
+      title: 'Киберпанк / Моно',
+      subtitle: 'JetBrains Mono + Space Grotesk — футуристичный моно-стиль',
+      badge: 'Mono',
     },
     rounded: {
-      title: 'Мягкий округлый',
-      subtitle: 'Nunito — дружелюбный, плавный и округлый шрифт',
+      title: 'Округлый',
+      subtitle: 'Nunito — дружелюбный, мягкий и округлый шрифт',
       badge: 'Soft',
     },
     elegant: {
       title: 'Элегантный',
       subtitle: 'Montserrat — чёткий современный журнальный стиль',
       badge: 'Editorial',
+    },
+    handwritten: {
+      title: 'Рукописный',
+      subtitle: 'Caveat — живой каллиграфический стиль от руки',
+      badge: 'Script',
+    },
+  },
+  loadingStyleTitle: 'Индикатор загрузки ИИ',
+  loadingStyleDesc: 'Анимация меню ожидания пока ORETM AI формирует ответ',
+  loadingStyles: {
+    minimal: {
+      title: 'Минимал',
+      subtitle: 'Чистые плавные столбики Material You',
+      badge: 'Classic',
+    },
+    'neon-wave': {
+      title: 'Неон-волна',
+      subtitle: 'Переливающийся неоновый градиент с сиянием',
+      badge: 'Neon',
+    },
+    'ziordr-pulse': {
+      title: 'Пульс ZIORDR',
+      subtitle: 'Фирменное пульсирующее ядро ZIORDR Studio',
+      badge: 'ZIORDR',
+    },
+    matrix: {
+      title: 'Матрица',
+      subtitle: 'Зелёный поток бинарного кода в реальном времени',
+      badge: 'Code',
     },
   },
   incognitoToggleLabel: 'Инкогнито',
@@ -776,6 +812,9 @@ const EN_FEATURES: FeatureI18n = {
     messenger: 'With Tail',
     minimal: 'Minimal Cards',
     glass: 'Volumetric Glass',
+    neon: 'Neon Glow',
+    cyberpunk: 'Cyberpunk',
+    gradient: 'Gradients',
     soft: 'Soft',
     sharp: 'Sharp',
     classic: 'Classic',
@@ -1014,12 +1053,12 @@ const EN_FEATURES: FeatureI18n = {
       badge: 'Serif',
     },
     tech: {
-      title: 'Tech',
-      subtitle: 'Space Grotesk / JetBrains Mono — futuristic developer aesthetic',
-      badge: 'Tech',
+      title: 'Cyberpunk / Mono',
+      subtitle: 'JetBrains Mono + Space Grotesk — futuristic monospace aesthetic',
+      badge: 'Mono',
     },
     rounded: {
-      title: 'Soft Rounded',
+      title: 'Rounded',
       subtitle: 'Nunito — friendly, smooth rounded letterforms',
       badge: 'Soft',
     },
@@ -1027,6 +1066,35 @@ const EN_FEATURES: FeatureI18n = {
       title: 'Elegant',
       subtitle: 'Montserrat — crisp contemporary editorial sans',
       badge: 'Editorial',
+    },
+    handwritten: {
+      title: 'Handwritten',
+      subtitle: 'Caveat — expressive flowing script typography',
+      badge: 'Script',
+    },
+  },
+  loadingStyleTitle: 'AI Loading Animation',
+  loadingStyleDesc: 'Thinking indicator displayed while ORETM AI composes a reply',
+  loadingStyles: {
+    minimal: {
+      title: 'Minimal',
+      subtitle: 'Clean Material You rhythmic equalizer bars',
+      badge: 'Classic',
+    },
+    'neon-wave': {
+      title: 'Neon Wave',
+      subtitle: 'Iridescent glowing neon gradient wave',
+      badge: 'Neon',
+    },
+    'ziordr-pulse': {
+      title: 'ZIORDR Pulse',
+      subtitle: 'Signature glowing ZIORDR Studio neural core',
+      badge: 'ZIORDR',
+    },
+    matrix: {
+      title: 'Matrix',
+      subtitle: 'Cascading emerald binary telemetry',
+      badge: 'Code',
     },
   },
   incognitoToggleLabel: 'Incognito',
@@ -1065,6 +1133,7 @@ type PartialFeature = Partial<
     | 'voicePersonas'
     | 'voiceModels'
     | 'fontFamilies'
+    | 'loadingStyles'
   >
 > & {
   imageStyleLabels?: Partial<FeatureI18n['imageStyleLabels']>;
@@ -1077,6 +1146,7 @@ type PartialFeature = Partial<
   voicePersonas?: Partial<FeatureI18n['voicePersonas']>;
   voiceModels?: Partial<FeatureI18n['voiceModels']>;
   fontFamilies?: Partial<FeatureI18n['fontFamilies']>;
+  loadingStyles?: Partial<FeatureI18n['loadingStyles']>;
 };
 
 function mergeFeature(ov: PartialFeature): FeatureI18n {
@@ -1104,6 +1174,10 @@ function mergeFeature(ov: PartialFeature): FeatureI18n {
     fontFamilies: {
       ...EN_FEATURES.fontFamilies,
       ...(ov.fontFamilies ?? {}),
+    },
+    loadingStyles: {
+      ...EN_FEATURES.loadingStyles,
+      ...(ov.loadingStyles ?? {}),
     },
   };
 }
@@ -2110,3 +2184,292 @@ const FEATURE_LOCALES: Record<ResponseLanguage, FeatureI18n> = {
 export function getFeatureI18n(lang: ResponseLanguage): FeatureI18n {
   return FEATURE_LOCALES[lang] ?? EN_FEATURES;
 }
+
+export interface UiLanguageChip {
+  code: ResponseLanguage;
+  short: string;
+  label: string;
+}
+
+export const UI_LANGUAGE_CHIPS: UiLanguageChip[] = [
+  { code: 'ru', short: 'RU', label: 'Русский' },
+  { code: 'tr', short: 'TR', label: 'Türkçe' },
+  { code: 'de', short: 'DE', label: 'Deutsch' },
+  { code: 'en', short: 'EN', label: 'English' },
+  { code: 'kk', short: 'KK', label: 'Қазақша' },
+  { code: 'uk', short: 'UK', label: 'Українська' },
+  { code: 'zh', short: 'ZH', label: '中文' },
+];
+
+export interface PolishedUiI18n {
+  navShop: string;
+  navPlans: string;
+  tabOverview: string;
+  tabWardrobe: string;
+  tabEvents: string;
+  tabInventory: string;
+  wardrobeOpenedOf: (owned: number, total: number) => string;
+  toStoreBtn: string;
+  languageTitle: string;
+  languageSubtitle: string;
+  avatarsTitle: string;
+  framesTitle: string;
+  ornamentsTitle: string;
+  titlesTitle: string;
+  themesTitle: string;
+  nickColorsTitle: string;
+  uploadPhoto: string;
+  removePhoto: string;
+  storeHeader: string;
+  plansHeader: string;
+  promoTab: string;
+  subsTab: string;
+  tokensOretmikiTab: string;
+  chestsJarsTab: string;
+  styleTab: string;
+  bundlesTitle: string;
+  chestsReadyTitle: string;
+  jarsReadyTitle: string;
+  openAction: string;
+  smashAction: string;
+  saveProfileBtn: string;
+}
+
+const POLISHED_UI_LOCALES: Partial<Record<ResponseLanguage, PolishedUiI18n>> = {
+  ru: {
+    navShop: 'Магазин',
+    navPlans: 'Планы',
+    tabOverview: 'Обзор',
+    tabWardrobe: 'Гардероб и Стиль',
+    tabEvents: 'Ивенты и Колесо',
+    tabInventory: 'Инвентарь',
+    wardrobeOpenedOf: (o, t) => `Открыто: ${o} из ${t}`,
+    toStoreBtn: 'В Магазин',
+    languageTitle: 'Язык интерфейса и ответов',
+    languageSubtitle: 'Мгновенно переключает язык приложения',
+    avatarsTitle: 'Аватарки ORETM (16 стилей + фото)',
+    framesTitle: 'Мои рамки аватара',
+    ornamentsTitle: 'Корона и украшения',
+    titlesTitle: 'Мои титулы',
+    themesTitle: 'Мои темы и фон чата',
+    nickColorsTitle: 'Цвет и сияние ника',
+    uploadPhoto: 'Загрузить фото',
+    removePhoto: 'Убрать фото',
+    storeHeader: 'Магазин ORETM AI',
+    plansHeader: 'Планы и VIP-статус',
+    promoTab: 'Акции и Наборы',
+    subsTab: 'Подписки',
+    tokensOretmikiTab: 'Жетоны и Оретмики',
+    chestsJarsTab: 'Сундуки и Банки',
+    styleTab: 'Стиль и Темы',
+    bundlesTitle: 'Выгодные комбо-наборы',
+    chestsReadyTitle: 'Сундуки к открытию',
+    jarsReadyTitle: 'Банки для разбития',
+    openAction: 'Открыть',
+    smashAction: 'Разбить',
+    saveProfileBtn: 'Сохранить профиль',
+  },
+  en: {
+    navShop: 'Store',
+    navPlans: 'Plans',
+    tabOverview: 'Overview',
+    tabWardrobe: 'Wardrobe & Style',
+    tabEvents: 'Events & Wheel',
+    tabInventory: 'Inventory',
+    wardrobeOpenedOf: (o, t) => `Unlocked: ${o} of ${t}`,
+    toStoreBtn: 'Go to Store',
+    languageTitle: 'Interface & Reply Language',
+    languageSubtitle: 'Switches app language immediately',
+    avatarsTitle: 'ORETM Avatars (16 Styles + Photo)',
+    framesTitle: 'Owned Avatar Frames',
+    ornamentsTitle: 'Crown & Ornaments',
+    titlesTitle: 'Owned Titles',
+    themesTitle: 'Owned Themes & Backgrounds',
+    nickColorsTitle: 'Nickname Color & Glow',
+    uploadPhoto: 'Upload Photo',
+    removePhoto: 'Remove Photo',
+    storeHeader: 'ORETM AI Store',
+    plansHeader: 'Plans & VIP Status',
+    promoTab: 'Deals & Bundles',
+    subsTab: 'Subscriptions',
+    tokensOretmikiTab: 'Tokens & Oretmiki',
+    chestsJarsTab: 'Chests & Jars',
+    styleTab: 'Style & Themes',
+    bundlesTitle: 'Value Combo Bundles',
+    chestsReadyTitle: 'Chests Ready to Open',
+    jarsReadyTitle: 'Breakable Jars',
+    openAction: 'Open',
+    smashAction: 'Smash',
+    saveProfileBtn: 'Save Profile',
+  },
+  tr: {
+    navShop: 'Mağaza',
+    navPlans: 'Planlar',
+    tabOverview: 'Genel Bakış',
+    tabWardrobe: 'Gardırop ve Stil',
+    tabEvents: 'Etkinlik ve Çark',
+    tabInventory: 'Envanter',
+    wardrobeOpenedOf: (o, t) => `Açılan: ${o} / ${t}`,
+    toStoreBtn: 'Mağazaya Git',
+    languageTitle: 'Arayüz ve Yanıt Dili',
+    languageSubtitle: 'Uygulama dilini anında değiştirir',
+    avatarsTitle: 'ORETM Avatarları (16 Stil + Foto)',
+    framesTitle: 'Sahip Olunan Çerçeveler',
+    ornamentsTitle: 'Taç ve Süslemeler',
+    titlesTitle: 'Sahip Olunan Unvanlar',
+    themesTitle: 'Temalar ve Sohbet Arka Planı',
+    nickColorsTitle: 'Takma Ad Rengi',
+    uploadPhoto: 'Fotoğraf Yükle',
+    removePhoto: 'Fotoğrafı Kaldır',
+    storeHeader: 'ORETM AI Mağazası',
+    plansHeader: 'Planlar ve VIP',
+    promoTab: 'Fırsatlar ve Paketler',
+    subsTab: 'Abonelikler',
+    tokensOretmikiTab: 'Jeton ve Oretmik',
+    chestsJarsTab: 'Sandıklar ve Kavanozlar',
+    styleTab: 'Stil ve Temalar',
+    bundlesTitle: 'Avantajlı Kombo Paketler',
+    chestsReadyTitle: 'Açılmaya Hazır Sandıklar',
+    jarsReadyTitle: 'Kırılacak Kavanozlar',
+    openAction: 'Aç',
+    smashAction: 'Kır',
+    saveProfileBtn: 'Profili Kaydet',
+  },
+  de: {
+    navShop: 'Shop',
+    navPlans: 'Pläne',
+    tabOverview: 'Übersicht',
+    tabWardrobe: 'Garderobe & Stil',
+    tabEvents: 'Events & Glücksrad',
+    tabInventory: 'Inventar',
+    wardrobeOpenedOf: (o, t) => `Freigeschaltet: ${o} von ${t}`,
+    toStoreBtn: 'Zum Shop',
+    languageTitle: 'Sprache der Oberfläche',
+    languageSubtitle: 'Wechselt die App-Sprache sofort',
+    avatarsTitle: 'ORETM-Avatare (16 Stile + Foto)',
+    framesTitle: 'Eigene Avatar-Rahmen',
+    ornamentsTitle: 'Krone & Dekore',
+    titlesTitle: 'Eigene Titel',
+    themesTitle: 'Eigene Themes & Hintergründe',
+    nickColorsTitle: 'Namensfarbe & Glanz',
+    uploadPhoto: 'Foto hochladen',
+    removePhoto: 'Foto entfernen',
+    storeHeader: 'ORETM AI Shop',
+    plansHeader: 'Pläne & VIP-Status',
+    promoTab: 'Angebote & Pakete',
+    subsTab: 'Abos',
+    tokensOretmikiTab: 'Tokens & Oretmiki',
+    chestsJarsTab: 'Truhen & Gläser',
+    styleTab: 'Stil & Themes',
+    bundlesTitle: 'Vorteils-Kombi-Pakete',
+    chestsReadyTitle: 'Bereite Truhen',
+    jarsReadyTitle: 'Gläser zum Zerbrechen',
+    openAction: 'Öffnen',
+    smashAction: 'Zerbrechen',
+    saveProfileBtn: 'Profil speichern',
+  },
+  kk: {
+    navShop: 'Дүкен',
+    navPlans: 'Жоспарлар',
+    tabOverview: 'Шолу',
+    tabWardrobe: 'Гардероб және Стиль',
+    tabEvents: 'Ивенттер мен Дөңгелек',
+    tabInventory: 'Инвентарь',
+    wardrobeOpenedOf: (o, t) => `Ашылды: ${o} / ${t}`,
+    toStoreBtn: 'Дүкенге өту',
+    languageTitle: 'Интерфейс және жауап тілі',
+    languageSubtitle: 'Қолданба тілін бірден ауыстырады',
+    avatarsTitle: 'ORETM аватарлары (16 стиль + фото)',
+    framesTitle: 'Менің жақтауларым',
+    ornamentsTitle: 'Тәж және әшекейлер',
+    titlesTitle: 'Менің атақтарым',
+    themesTitle: 'Менің тақырыптарым',
+    nickColorsTitle: 'Ник түсі мен жарқылы',
+    uploadPhoto: 'Фото жүктеу',
+    removePhoto: 'Фотоны өшіру',
+    storeHeader: 'ORETM AI Дүкені',
+    plansHeader: 'Жоспарлар мен VIP',
+    promoTab: 'Акциялар мен Жинақтар',
+    subsTab: 'Жазылымдар',
+    tokensOretmikiTab: 'Жетістер мен Оретмик',
+    chestsJarsTab: 'Сандықтар мен Банкалар',
+    styleTab: 'Стиль және Тақырыптар',
+    bundlesTitle: 'Тиімді комбо-жинақтар',
+    chestsReadyTitle: 'Ашуға дайын сандықтар',
+    jarsReadyTitle: 'Сындыратын банкалар',
+    openAction: 'Ашу',
+    smashAction: 'Сындыру',
+    saveProfileBtn: 'Профильді сақтау',
+  },
+  uk: {
+    navShop: 'Магазин',
+    navPlans: 'Плани',
+    tabOverview: 'Огляд',
+    tabWardrobe: 'Гардероб і Стиль',
+    tabEvents: 'Івенти й Колесо',
+    tabInventory: 'Інвентар',
+    wardrobeOpenedOf: (o, t) => `Відкрито: ${o} з ${t}`,
+    toStoreBtn: 'До Магазину',
+    languageTitle: 'Мова інтерфейсу та відповідей',
+    languageSubtitle: 'Миттєво перемикає мову застосунку',
+    avatarsTitle: 'Аватарки ORETM (16 стилів + фото)',
+    framesTitle: 'Мої рамки аватара',
+    ornamentsTitle: 'Корона та прикраси',
+    titlesTitle: 'Мої титули',
+    themesTitle: 'Мої теми та фон чату',
+    nickColorsTitle: 'Колір і сяйво ніка',
+    uploadPhoto: 'Завантажити фото',
+    removePhoto: 'Прибрати фото',
+    storeHeader: 'Магазин ORETM AI',
+    plansHeader: 'Плани та VIP-статус',
+    promoTab: 'Акції та Набори',
+    subsTab: 'Підписки',
+    tokensOretmikiTab: 'Жетони й Оретміки',
+    chestsJarsTab: 'Скрині та Банки',
+    styleTab: 'Стиль і Теми',
+    bundlesTitle: 'Вигідні комбо-набори',
+    chestsReadyTitle: 'Скрині для відкриття',
+    jarsReadyTitle: 'Банки для розбиття',
+    openAction: 'Відкрити',
+    smashAction: 'Розбити',
+    saveProfileBtn: 'Зберегти профіль',
+  },
+  zh: {
+    navShop: '商店',
+    navPlans: '套餐计划',
+    tabOverview: '概览',
+    tabWardrobe: '衣橱与风格',
+    tabEvents: '活动与转盘',
+    tabInventory: '背包库存',
+    wardrobeOpenedOf: (o, t) => `已解锁：${o} / ${t}`,
+    toStoreBtn: '前往商店',
+    languageTitle: '界面与回复语言',
+    languageSubtitle: '即时切换应用界面语言',
+    avatarsTitle: 'ORETM 头像（16 款 + 自定义）',
+    framesTitle: '已拥有的头像框',
+    ornamentsTitle: '皇冠与挂饰',
+    titlesTitle: '已拥有的称号',
+    themesTitle: '已拥有的主题与背景',
+    nickColorsTitle: '昵称流光色',
+    uploadPhoto: '上传照片',
+    removePhoto: '移除照片',
+    storeHeader: 'ORETM AI 商店',
+    plansHeader: '套餐与 VIP 权益',
+    promoTab: '特惠与礼包',
+    subsTab: '会员订阅',
+    tokensOretmikiTab: '代币与奥雷特米克',
+    chestsJarsTab: '宝箱与罐子',
+    styleTab: '外观与主题',
+    bundlesTitle: '超值组合礼包',
+    chestsReadyTitle: '待开启宝箱',
+    jarsReadyTitle: '可砸开罐子',
+    openAction: '开启',
+    smashAction: '砸开',
+    saveProfileBtn: '保存个人资料',
+  },
+};
+
+export function getPolishedUiI18n(lang: ResponseLanguage): PolishedUiI18n {
+  return POLISHED_UI_LOCALES[lang] ?? POLISHED_UI_LOCALES.en!;
+}
+

@@ -1,28 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeft,
   Bell,
   BookOpen,
   Brain,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clapperboard,
   Clock,
-  Coins,
   Copy,
   Cpu,
   Crown,
   Database,
   Download,
+  Droplets,
   ExternalLink,
   Eye,
   EyeOff,
   FileJson,
   FileText,
   Gauge,
-  Gift,
   Globe,
   HardDrive,
   Headphones,
@@ -78,9 +80,13 @@ import {
   VIDEO_DAILY_LIMIT,
   WEEKLY_MESSAGE_LIMIT,
   WINDOW_MESSAGE_LIMIT,
+  type AiDepthOption,
   type AnimationEffectOption,
+  type AnimatedBgId,
+  type AnimatedBgScope,
   type ApiProvider,
   type AppSettings,
+  type BubbleRadiusOption,
   type BubbleStyleOption,
   type ChatSession,
   type DailyQuota,
@@ -90,9 +96,11 @@ import {
   type ImageStylePresetId,
   type KeepNote,
   type LibraryItem,
+  type LoadingStyleOption,
   type LogoShapeOption,
   type ModelTier,
   type OpenRouterModelId,
+  type OretmPersonaId,
   type PersonalityPreset,
   type ProjectItem,
   type RefreshRateOption,
@@ -101,7 +109,10 @@ import {
   type ResponseStyle,
   type SavedPasswordItem,
   type SendAnimationOption,
+  type ShellStyleOption,
+  type SocialCreditSoundId,
   type ThemeMode,
+  type UiDensityOption,
   type UsageStats,
   type UserExtendedProfile,
   type UserProfile,
@@ -120,15 +131,28 @@ import {
   ACCENT_PALETTES,
   CULTURAL_COUNTRY_THEMES,
   KEBAB_TEA_THEME,
+  NEW_YEAR_THEME,
   getActiveCulturalTheme,
 } from '../utils/accentTheme';
 import {
   APP_FONT_FAMILIES,
   FONT_FAMILY_STACKS,
+  LOADING_STYLE_OPTIONS,
   getDesignSystemPresetDefaults,
   getMotionDurationSeconds,
   getMotionEaseTuple,
+  normalizeLoadingStyle,
 } from '../utils/appearanceEngine';
+import {
+  SOCIAL_CREDIT_SOUND_PRESETS,
+  SOUND_PRESET_OPTIONS,
+  playAppSound,
+  playJarShatterSound,
+  playJarTapSound,
+  playSocialCreditEventSound,
+  readAudioFileAsDataUrl,
+} from '../utils/soundEngine';
+import { ANIMATED_BACKGROUNDS } from './AnimatedBackdrop';
 import { IMAGE_STYLE_PRESETS } from '../utils/imageStyles';
 import {
   VOICE_PERSONAS,
@@ -176,6 +200,14 @@ import {
   type PickerOptionItem,
 } from './SettingsPickers';
 import { SocialCreditCounterBadge } from './SocialCreditBadge';
+import {
+  MaterialFeatureIcon,
+  PlansBrandIcon,
+  StoreBrandIcon,
+  TokenBrandIcon,
+  TokenPackBrandIcon,
+  VipBrandIcon,
+} from './BrandIcons';
 import { TelegramIcon, ZiordrLogo } from './ZiordrLogo';
 
 export type SettingsSubscreen =
@@ -238,6 +270,7 @@ interface SettingsScreenProps {
   tokenEconomy?: TokenEconomyState;
   onSelectRegion?: (regionId: string) => void;
   onOpenPlansOrStore?: (tab: 'plans' | 'store') => void;
+  onOpenAnimatedBgStore?: () => void;
   onCheckoutPlan?: (tierId: SubscriptionTierId) => void;
   onCheckoutPack?: (pack: TokenPackMeta) => void;
   onClaimDailyGift?: () => void;
@@ -249,11 +282,17 @@ interface SettingsScreenProps {
   onClearTemporaryCache?: () =>
     | Promise<{ freedBytes: number }>
     | { freedBytes: number };
+  backActionRef?: MutableRefObject<(() => boolean) | null>;
+  onDepthChange?: (depth: number) => void;
+  onTriggerAtaturkEasterEgg?: () => void;
+  activeAvatarFrameId?: import('../utils/winterEventPass').AvatarFrameId | null;
+  showCrown?: boolean;
+  onImportFullBackup?: (payload: unknown) => { ok: boolean; message: string };
 }
 
 const OPENROUTER_FREE_MODEL_IDS: OpenRouterModelId[] = [
+  'openrouter/auto',
   'openrouter/free',
-  'google/gemini-2.0-flash-exp:free',
   'meta-llama/llama-3.3-70b-instruct:free',
   'deepseek/deepseek-r1:free',
 ];
@@ -312,6 +351,7 @@ type PickerModalKind =
   | 'logo-shape'
   | 'icon-style'
   | 'bubble-style'
+  | 'loading-style'
   | 'appear-anim'
   | 'send-anim'
   | 'reply-anim'
@@ -471,6 +511,7 @@ export function SettingsScreen({
   tokenEconomy,
   onSelectRegion,
   onOpenPlansOrStore,
+  onOpenAnimatedBgStore,
   onCheckoutPlan,
   onCheckoutPack,
   onClaimDailyGift,
@@ -480,6 +521,12 @@ export function SettingsScreen({
   avgLatencyMs = null,
   latencyCount = 0,
   onClearTemporaryCache,
+  backActionRef,
+  onDepthChange,
+  onTriggerAtaturkEasterEgg,
+  activeAvatarFrameId = null,
+  showCrown = false,
+  onImportFullBackup,
 }: SettingsScreenProps) {
   const { language, t, isRtl, languageMeta } = useI18n();
   const s = getSettingsI18n(language);
@@ -553,6 +600,230 @@ export function SettingsScreen({
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [isClearingTempCache, setIsClearingTempCache] = useState(false);
   const [cacheClearNotice, setCacheClearNotice] = useState<string | null>(null);
+  const [customScSoundNotice, setCustomScSoundNotice] = useState<{
+    text: string;
+    isError?: boolean;
+  } | null>(null);
+  const [backupNotice, setBackupNotice] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [diagResults, setDiagResults] = useState<
+    Array<{
+      id: string;
+      label: string;
+      status: 'ok' | 'warn' | 'err';
+      detail: string;
+    }>
+  >([]);
+  const [isRunningDiag, setIsRunningDiag] = useState(false);
+
+  const runModuleDiagnostics = async () => {
+    setIsRunningDiag(true);
+    playAppSound('tap');
+    const items: Array<{
+      id: string;
+      label: string;
+      status: 'ok' | 'warn' | 'err';
+      detail: string;
+    }> = [];
+
+    // 1. AudioContext & Mixer
+    try {
+      const AudioCtor =
+        typeof window !== 'undefined'
+          ? window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext })
+              .webkitAudioContext
+          : undefined;
+      if (AudioCtor) {
+        const testCtx = new AudioCtor();
+        const sr = testCtx.sampleRate;
+        const st = testCtx.state;
+        void testCtx.close().catch(() => {});
+        items.push({
+          id: 'audio',
+          label: 'Аудиодвижок и микшер',
+          status: 'ok',
+          detail: `${sr} Гц (${st}) · Музыка ${Math.round((settings.musicVolume ?? 0.65) * 100)}% · Звуки ${Math.round((settings.sfxVolume ?? settings.soundVolume ?? 0.85) * 100)}%`,
+        });
+      } else {
+        items.push({
+          id: 'audio',
+          label: 'Аудиодвижок и микшер',
+          status: 'warn',
+          detail: 'Web Audio API не поддерживается в этом браузере',
+        });
+      }
+    } catch (err) {
+      items.push({
+        id: 'audio',
+        label: 'Аудиодвижок и микшер',
+        status: 'err',
+        detail: err instanceof Error ? err.message : 'Ошибка инициализации',
+      });
+    }
+
+    // 2. LocalStorage R/W
+    try {
+      const probeKey = '__oretm_diag_probe__';
+      localStorage.setItem(probeKey, 'ok');
+      const val = localStorage.getItem(probeKey);
+      localStorage.removeItem(probeKey);
+      const totalKb = Math.max(1, Math.round(storageSizes.totalBytes / 1024));
+      items.push({
+        id: 'storage',
+        label: 'Хранилище LocalStorage',
+        status: val === 'ok' ? 'ok' : 'err',
+        detail:
+          val === 'ok'
+            ? `Чтение/запись исправны · Занято ${totalKb} КБ (${sessions.length} чатов)`
+            : 'Сбой проверки записи',
+      });
+    } catch {
+      items.push({
+        id: 'storage',
+        label: 'Хранилище LocalStorage',
+        status: 'err',
+        detail: 'Доступ ограничен или квота переполнена',
+      });
+    }
+
+    // 3. SpeechSynthesis TTS
+    try {
+      const hasTts =
+        typeof window !== 'undefined' && 'speechSynthesis' in window;
+      const voices = hasTts ? window.speechSynthesis.getVoices().length : 0;
+      items.push({
+        id: 'tts',
+        label: 'Синтез речи (TTS)',
+        status: hasTts ? (voices > 0 ? 'ok' : 'warn') : 'warn',
+        detail: hasTts
+          ? voices > 0
+            ? `Готово · Доступно ${voices} системных голосов`
+            : 'API доступно, список голосов ещё подгружается'
+          : 'SpeechSynthesis недоступен в текущей среде',
+      });
+    } catch {
+      items.push({
+        id: 'tts',
+        label: 'Синтез речи (TTS)',
+        status: 'warn',
+        detail: 'Ошибка опроса голосов',
+      });
+    }
+
+    // 4. Canvas 2D Engine (RPG & Backdrops)
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      const ctx2d = canvas.getContext('2d');
+      items.push({
+        id: 'canvas',
+        label: 'Графика Canvas 2D (RPG и фоны)',
+        status: ctx2d ? 'ok' : 'err',
+        detail: ctx2d
+          ? `Ускорение 2D активно · Фон: ${settings.animatedBgId} (${settings.animatedBgScope})`
+          : 'Контекст 2D недоступен',
+      });
+    } catch {
+      items.push({
+        id: 'canvas',
+        label: 'Графика Canvas 2D (RPG и фоны)',
+        status: 'err',
+        detail: 'Сбой создания 2D-контекста',
+      });
+    }
+
+    // 5. Shell & CSS Variables
+    try {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const accent = rootStyle.getPropertyValue('--m3-accent').trim();
+      const shell =
+        document.documentElement.dataset.shellStyle || settings.shellStyle || 'material-you';
+      items.push({
+        id: 'theme',
+        label: 'Оболочка и CSS-тема',
+        status: accent ? 'ok' : 'warn',
+        detail: `${shell === 'liquid-glass' ? 'Liquid Glass (iOS 26 / HyperOS 4)' : 'Material You (Android 15)'} · Акцент ${accent || 'стандарт'}`,
+      });
+    } catch {
+      items.push({
+        id: 'theme',
+        label: 'Оболочка и CSS-тема',
+        status: 'warn',
+        detail: 'Не удалось прочитать CSS-переменные',
+      });
+    }
+
+    // 6. Freiberg Quest RPG Save Integrity
+    try {
+      const rpgKey = Object.keys(localStorage).find((k) =>
+        k.startsWith('oretm_freiberg_rpg_save_')
+      );
+      if (rpgKey) {
+        const parsed = JSON.parse(localStorage.getItem(rpgKey) || '{}') as {
+          mapId?: string;
+          coins?: number;
+          defeatedBossIds?: unknown[];
+        };
+        items.push({
+          id: 'rpg',
+          label: 'ORETM: Freiberg Quest RPG',
+          status: 'ok',
+          detail: `Сохранение найдено · Локация: ${parsed.mapId || 'freiberg'} · Побеждено боссов: ${
+            Array.isArray(parsed.defeatedBossIds) ? parsed.defeatedBossIds.length : 0
+          }`,
+        });
+      } else {
+        items.push({
+          id: 'rpg',
+          label: 'ORETM: Freiberg Quest RPG',
+          status: 'ok',
+          detail: 'Чистый профиль RPG готов к первому запуску',
+        });
+      }
+    } catch {
+      items.push({
+        id: 'rpg',
+        label: 'ORETM: Freiberg Quest RPG',
+        status: 'warn',
+        detail: 'Некорректное сохранение RPG (будет восстановлено)',
+      });
+    }
+
+    // 7. Server API Health (/api/geocode)
+    try {
+      const started = performance.now();
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 3500);
+      const res = await fetch('/api/geocode?q=Freiberg', {
+        signal: controller.signal,
+      });
+      window.clearTimeout(timer);
+      const pingMs = Math.round(performance.now() - started);
+      items.push({
+        id: 'api',
+        label: 'Серверный шлюз /api/*',
+        status: res.ok ? 'ok' : 'warn',
+        detail: res.ok
+          ? `Отклик ${pingMs} мс · Провайдер: ${settings.provider}`
+          : `HTTP ${res.status} (${pingMs} мс)`,
+      });
+    } catch {
+      items.push({
+        id: 'api',
+        label: 'Серверный шлюз /api/*',
+        status: 'warn',
+        detail: 'Автономный режим или таймаут локального сервера',
+      });
+    }
+
+    setDiagResults(items);
+    setIsRunningDiag(false);
+    playAppSound('done');
+  };
 
   useEffect(() => {
     if (!isOpen || subscreen !== 'tokens' || !giftStatus || giftStatus.available) {
@@ -627,6 +898,7 @@ export function SettingsScreen({
       setActiveIntegrationModal(null);
       setCopiedPasswordId(null);
       setCacheClearNotice(null);
+      setCustomScSoundNotice(null);
     }
   }, [isOpen, initialSubscreen]);
 
@@ -640,6 +912,7 @@ export function SettingsScreen({
   }, [isOpen, settings.openRouterModel]);
 
   const navigateSubscreen = (next: SettingsSubscreen) => {
+    playAppSound('tab');
     setSubscreenStack((prev) => {
       const current = prev[prev.length - 1] ?? 'root';
       if (current === next) return prev;
@@ -668,34 +941,74 @@ export function SettingsScreen({
     }
   };
 
+  const handleBackRef = useRef<() => void>(() => {});
+  handleBackRef.current = handleBack;
+
+  useEffect(() => {
+    if (!backActionRef) return;
+    if (!isOpen) {
+      backActionRef.current = null;
+      return;
+    }
+    backActionRef.current = () => {
+      if (activePickerModal) {
+        setActivePickerModal(null);
+        return true;
+      }
+      if (confirmDeleteAccount) {
+        setConfirmDeleteAccount(false);
+        return true;
+      }
+      if (activeIntegrationModal) {
+        setActiveIntegrationModal(null);
+        return true;
+      }
+      if (subscreenStack.length > 1) {
+        setSubscreenStack((prev) => prev.slice(0, -1));
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      if (backActionRef) backActionRef.current = null;
+    };
+  }, [
+    backActionRef,
+    isOpen,
+    activePickerModal,
+    confirmDeleteAccount,
+    activeIntegrationModal,
+    subscreenStack.length,
+  ]);
+
+  useEffect(() => {
+    if (!onDepthChange) return;
+    if (!isOpen) {
+      onDepthChange(0);
+      return;
+    }
+    const extraModal =
+      activePickerModal || activeIntegrationModal || confirmDeleteAccount ? 1 : 0;
+    onDepthChange(subscreenStack.length + extraModal);
+  }, [
+    onDepthChange,
+    isOpen,
+    subscreenStack.length,
+    activePickerModal,
+    activeIntegrationModal,
+    confirmDeleteAccount,
+  ]);
+
   useEffect(() => {
     if (!isOpen || isBlockingModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (activePickerModal) {
-          setActivePickerModal(null);
-        } else if (confirmDeleteAccount) {
-          setConfirmDeleteAccount(false);
-        } else if (activeIntegrationModal) {
-          setActiveIntegrationModal(null);
-        } else if (subscreenStack.length > 1) {
-          setSubscreenStack((prev) => prev.slice(0, -1));
-        } else {
-          onClose();
-        }
+        handleBackRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isOpen,
-    isBlockingModalOpen,
-    subscreenStack,
-    activePickerModal,
-    activeIntegrationModal,
-    confirmDeleteAccount,
-    onClose,
-  ]);
+  }, [isOpen, isBlockingModalOpen]);
 
   const isDarkEffective =
     settings.theme === 'dark' ||
@@ -823,7 +1136,7 @@ export function SettingsScreen({
           giftStatus?.available ? ` · Подарок дня +${giftStatus.rewardAmount} ж.` : ''
         }`,
         keywords: 'жетоны магазин баланс подарок дня пополнение чеки tokens store gift',
-        icon: Coins,
+        icon: Sparkles,
         action: () => navigateSubscreen('tokens'),
       },
       {
@@ -842,11 +1155,15 @@ export function SettingsScreen({
         group: t.groupPersonalization,
         id: 'customization',
         title: t.customizationTitle,
-        subtitle: `${f.designSystems[settings.designSystem].title} · ${
-          f.fontFamilies[settings.fontFamily].title
-        } · ${activeCulturalMeta ? activeCulturalMeta.title : activePaletteLabel}`,
+        subtitle: `${
+          settings.shellStyle === 'liquid-glass'
+            ? 'Жидкое стекло (iOS 26 / HyperOS 4)'
+            : f.designSystems[settings.designSystem].title
+        } · ${f.fontFamilies[settings.fontFamily].title} · ${
+          activeCulturalMeta ? activeCulturalMeta.title : activePaletteLabel
+        }`,
         keywords:
-          'кастомизация палитра цвет dynamic color стиль помощника material you ios liquid glass hyperos harmonyos шрифт интерфейса обычный mi sans xiaomi классический lora merriweather технологичный space grotesk мягкий округлый nunito элегантный montserrat font roboto текстуры блюр blur глюр glow зернистость бумага пузыри анимация герцы 60 90 120 144 fps theme color icon',
+          'кастомизация палитра цвет dynamic color стиль помощника material you жидкое стекло liquid glass ios 26 hyperos harmonyos живые фоны animated background шрифт интерфейса blur glow пузыри скругление плотность theme color icon',
         icon: Palette,
         action: () => navigateSubscreen('customization'),
       },
@@ -921,9 +1238,9 @@ export function SettingsScreen({
         group: t.groupGeneral,
         id: 'region-currency',
         title: 'Регион и валюта цен',
-        subtitle: `${activeRegion.flag} ${activeRegion.countryRu} (${activeRegion.currencyCode})`,
+        subtitle: `${activeRegion.id.split('-')[0].toUpperCase()} · ${activeRegion.countryRu} (${activeRegion.currencyCode})`,
         keywords: 'регион страна валюта цены eur usd try kzt uah cny gbp krw jpy магазин тарифы currency region',
-        icon: Coins,
+        icon: Globe,
         action: () => navigateSubscreen('region-currency'),
       },
       {
@@ -952,7 +1269,7 @@ export function SettingsScreen({
         group: t.groupGeneral,
         id: 'voice',
         title: f.voiceSectionTitle,
-        subtitle: `${f.voiceModels[settings.voiceModel]?.title ?? 'Live'} · ${getVoicePersonaMeta(settings.voicePersona).badgeEmoji} ${f.voicePersonas[settings.voicePersona].title}`,
+        subtitle: `${f.voiceModels[settings.voiceModel]?.title ?? 'Live'} · ${f.voicePersonas[settings.voicePersona].title}`,
         keywords:
           'голос озвучка tts речь диктовка словарь история модель скорость тон тембр губка боб патрик робот voice pitch persona',
         icon: Mic,
@@ -962,20 +1279,23 @@ export function SettingsScreen({
         group: t.groupGeneral,
         id: 'notifications',
         title: t.notificationsTitle,
-        subtitle: settings.hapticsAndSound ? s.onLabel : s.offLabel,
-        keywords: 'уведомления звуки вибрация отклик notifications',
+        subtitle:
+          settings.soundEffectsEnabled || settings.hapticsAndSound
+            ? s.onLabel
+            : s.offLabel,
+        keywords: 'уведомления звуки вибрация отклик социальный кредит mp3 wav notifications',
         icon: Bell,
         action: () => navigateSubscreen('notifications'),
       },
       {
         group: t.groupGeneral,
         id: 'optimization',
-        title: 'Оптимизация приложения',
+        title: 'Оптимизация и диагностика',
         subtitle: `${settings.batterySaver60Hz ? 'Экономия 60 Гц' : `${settings.refreshRateHz} Гц`}${
-          lastLatencyMs !== null ? ` · Отклик ${lastLatencyMs} мс` : ' · Кэш и рендер'
+          lastLatencyMs !== null ? ` · Отклик ${lastLatencyMs} мс` : ' · Проверка модулей и кэша'
         }`,
         keywords:
-          'оптимизация кэш батарея экономия трафика 60 гц скорость отклика пинг длинные чаты рендер optimization cache battery latency',
+          'оптимизация кэш диагностика проверка модулей батарея экономия трафика 60 гц скорость отклика пинг длинные чаты рендер optimization cache battery latency diagnostics',
         icon: Gauge,
         action: () => navigateSubscreen('optimization'),
       },
@@ -1096,6 +1416,7 @@ export function SettingsScreen({
       activePaletteLabel,
       activeCulturalMeta,
       logoShapeLabel,
+      settings.shellStyle,
       settings.designSystem,
       settings.fontFamily,
       settings.imageStylePreset,
@@ -1161,11 +1482,19 @@ export function SettingsScreen({
   }, [rootItems, searchQuery, t]);
 
   const handleExportJson = () => {
+    const safeSettings = {
+      ...settings,
+      openRouterApiKey: '',
+      customApiKey: '',
+    };
     const payload = {
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       developer: 'ZIORDR Studio',
-      appVersion: 'v2.0 (Android 15 Edition)',
+      appVersion: 'v2.6 (Liquid Glass & Material You)',
       profile: activeProfile?.email ?? 'guest',
+      extendedProfile,
+      settings: safeSettings,
       sessions,
       library,
       projects,
@@ -1182,6 +1511,40 @@ export function SettingsScreen({
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    playAppSound('done');
+    setBackupNotice({
+      ok: true,
+      message: `Резервная копия сохранена (${sessions.length} чатов, настройки и библиотека)`,
+    });
+  };
+
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const raw = typeof reader.result === 'string' ? reader.result : '';
+        const parsed = JSON.parse(raw);
+        if (onImportFullBackup) {
+          const result = onImportFullBackup(parsed);
+          setBackupNotice(result);
+          if (result.ok) playAppSound('done');
+        } else {
+          setBackupNotice({
+            ok: false,
+            message: 'Обработчик восстановления недоступен',
+          });
+        }
+      } catch {
+        setBackupNotice({
+          ok: false,
+          message: 'Некорректный JSON-файл резервной копии',
+        });
+      }
+    };
+    reader.readAsText(file);
   };
 
   const effectiveVoiceBcp47 =
@@ -1284,8 +1647,8 @@ export function SettingsScreen({
           </header>
 
           {/* Scrollable Settings Body */}
-          <div className="flex-1 overflow-y-auto px-3.5 sm:px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] chat-scroll">
-            <div className="mx-auto w-full max-w-2xl">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] chat-scroll">
+            <div className="mx-auto w-full max-w-2xl min-w-0">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={subscreen}
@@ -1371,6 +1734,9 @@ export function SettingsScreen({
                                             activeProfile?.avatarUrl
                                           }
                                           presetAvatarId={extendedProfile?.presetAvatarId}
+                                          frameId={activeAvatarFrameId}
+                                          showCrown={showCrown}
+                                          crownSizeClass="w-4 h-4 -top-2.5"
                                           sizeClass="w-10 h-10 text-sm"
                                           iconSizeClass="w-5 h-5"
                                         />
@@ -1385,6 +1751,20 @@ export function SettingsScreen({
                                         shape={settings.logoShape}
                                         withBadgeBackground
                                       />
+                                    ) : item.id === 'plans' ? (
+                                      <span className="w-10 h-10 rounded-[14px] bg-[#E8F1FF] dark:bg-[#1E2A40] border border-sky-400/25 flex items-center justify-center shrink-0">
+                                        <PlansBrandIcon className="w-6 h-6" />
+                                      </span>
+                                    ) : item.id === 'tokens' ? (
+                                      <span
+                                        style={{
+                                          backgroundColor: 'var(--m3-accent)',
+                                          color: 'var(--m3-on-accent)',
+                                        }}
+                                        className="w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0"
+                                      >
+                                        <StoreBrandIcon className="w-6 h-6" />
+                                      </span>
                                     ) : (
                                       <span
                                         style={
@@ -1415,7 +1795,7 @@ export function SettingsScreen({
                                             }}
                                             className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0"
                                           >
-                                            {activePlan.vipBadge && <Crown className="w-3 h-3" />}
+                                            {activePlan.vipBadge && <VipBrandIcon className="w-3.5 h-3.5" />}
                                             <span>{activePlan.name}</span>
                                           </span>
                                         )}
@@ -1446,7 +1826,7 @@ export function SettingsScreen({
                                       }}
                                       className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-[11.5px] font-semibold active:scale-[0.97] transition-transform"
                                     >
-                                      <Gift className="w-3.5 h-3.5" />
+                                      <TokenBrandIcon className="w-4 h-4 shrink-0" />
                                       <span>Забрать подарок дня +{giftStatus.rewardAmount} ж.</span>
                                     </button>
                                   </div>
@@ -1556,7 +1936,7 @@ export function SettingsScreen({
                           }}
                           className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
                         >
-                          {activePlan.vipBadge && <Crown className="w-3 h-3" />}
+                          {activePlan.vipBadge && <VipBrandIcon className="w-3.5 h-3.5" />}
                           <span>{activePlan.name}</span>
                         </span>
                       </div>
@@ -1572,7 +1952,7 @@ export function SettingsScreen({
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {tokenEconomy && (
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FA] dark:bg-[#252836] text-[11px] font-semibold text-[#111318] dark:text-[#F0F2F8]">
-                            <Coins className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent)' }} />
+                            <TokenBrandIcon className="w-4 h-4" />
                             <span>Баланс: {tokenEconomy.balance} жетонов</span>
                           </div>
                         )}
@@ -2082,7 +2462,10 @@ export function SettingsScreen({
                     ? s.iconStyleOutlined
                     : s.iconStyleMaterialYou;
                 const isKebabThemeActive = settings.specialChatTheme === 'kebab-tea';
-                const activeCulturalSummary = isKebabThemeActive
+                const isNewYearThemeActive = settings.specialChatTheme === 'new-year';
+                const activeCulturalSummary = isNewYearThemeActive
+                  ? NEW_YEAR_THEME.title
+                  : isKebabThemeActive
                   ? KEBAB_TEA_THEME.title
                   : settings.autoCountryStyle && activeCulturalMeta
                   ? activeCulturalMeta.title
@@ -2121,7 +2504,9 @@ export function SettingsScreen({
                             </span>
                           </div>
                           <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5] truncate mt-0.5">
-                            {isKebabThemeActive
+                            {isNewYearThemeActive
+                              ? `${NEW_YEAR_THEME.title} · ${settings.refreshRateHz} Hz`
+                              : isKebabThemeActive
                               ? `${KEBAB_TEA_THEME.title} · ${settings.refreshRateHz} Hz`
                               : activeCulturalMeta
                               ? `${activeCulturalMeta.title} · ${settings.refreshRateHz} Hz`
@@ -2217,11 +2602,94 @@ export function SettingsScreen({
                     )}
                   </div>
 
+                  {/* Shell Switcher: Material You vs Liquid Glass (iOS 26 / HyperOS 4) */}
+                  <div className="m3-shell-card m3-glass-surface rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.06] dark:border-white/[0.07] p-4 space-y-3 shadow-[0_4px_18px_rgba(15,23,42,0.035)] dark:shadow-none">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-9 h-9 m3-icon-badge flex items-center justify-center shrink-0">
+                          <Droplets className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                            Оболочка интерфейса (Shell)
+                          </div>
+                          <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5]">
+                            Мгновенное переключение между Material You и Жидким стеклом
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          {
+                            id: 'material-you' as ShellStyleOption,
+                            title: 'Material You',
+                            subtitle: 'Android 15 · Строгий минимализм',
+                          },
+                          {
+                            id: 'liquid-glass' as ShellStyleOption,
+                            title: 'Жидкое стекло',
+                            subtitle: 'iOS 26 / HyperOS 4 · Световые блики',
+                          },
+                        ] as const
+                      ).map((sh) => {
+                        const active =
+                          (settings.shellStyle ?? 'material-you') === sh.id;
+                        return (
+                          <button
+                            key={sh.id}
+                            type="button"
+                            onClick={() => {
+                              playAppSound('tab');
+                              if (sh.id === 'liquid-glass') {
+                                onUpdateSettings({
+                                  shellStyle: 'liquid-glass',
+                                  designSystem: 'ios-liquid-glass',
+                                  glassBlur: true,
+                                  blurAmount: Math.max(24, settings.blurAmount ?? 24),
+                                  glowEffect: true,
+                                });
+                              } else {
+                                onUpdateSettings({
+                                  shellStyle: 'material-you',
+                                  designSystem: 'material-you',
+                                });
+                              }
+                            }}
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: 'var(--m3-accent-container)',
+                                    color: 'var(--m3-on-accent-container)',
+                                    borderColor: 'var(--m3-accent)',
+                                  }
+                                : undefined
+                            }
+                            className={`p-3 rounded-[18px] border text-start transition-all active:scale-[0.98] ${
+                              active
+                                ? 'shadow-xs font-semibold'
+                                : 'bg-[#F4F6FB] dark:bg-[#222531] border-black/[0.05] dark:border-white/[0.07] text-[#111318] dark:text-[#F0F2F8]'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold truncate">{sh.title}</div>
+                            <div className="text-[10.5px] opacity-75 mt-0.5 leading-snug">
+                              {sh.subtitle}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* ACCORDION 1: Внешний вид и цвета */}
                   <SettingsAccordionCard
                     title="Внешний вид и цвета"
                     summary={`${activeThemeLabel} · ${
-                      isKebabThemeActive
+                      isNewYearThemeActive
+                        ? NEW_YEAR_THEME.title
+                        : isKebabThemeActive
                         ? KEBAB_TEA_THEME.title
                         : activeCulturalMeta && settings.autoCountryStyle
                         ? activeCulturalMeta.title
@@ -2278,6 +2746,150 @@ export function SettingsScreen({
                       </div>
                     </div>
 
+                    {/* Живые анимированные фоны (платные, открываются в Магазине) */}
+                    {(() => {
+                      const ownedItemIds = tokenEconomy?.ownedItemIds ?? [];
+                      const activeBgId = settings.animatedBgId ?? 'aurora-live';
+                      const activeBgOwned = ownedItemIds.includes(`animatedbg:${activeBgId}`);
+                      const effectiveScope: AnimatedBgScope = activeBgOwned
+                        ? settings.animatedBgScope ?? 'off'
+                        : 'off';
+
+                      return (
+                        <div className="px-4 py-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-medium text-[#111318] dark:text-[#F0F2F8]">
+                                Живые анимированные фоны
+                              </div>
+                              <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5]">
+                                Включаются только купленные в Магазине фоны (за Жетоны, Оретмики или €)
+                              </div>
+                            </div>
+                            {onOpenAnimatedBgStore && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playAppSound('tap');
+                                  onOpenAnimatedBgStore();
+                                }}
+                                className="min-h-[32px] px-3 rounded-full bg-[var(--m3-accent-soft)] text-[11px] font-bold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1 shrink-0 active:scale-[0.97]"
+                              >
+                                <StoreBrandIcon className="w-3.5 h-3.5" />
+                                <span>В Магазин</span>
+                              </button>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {ANIMATED_BACKGROUNDS.map((bg) => {
+                              const owned = ownedItemIds.includes(`animatedbg:${bg.id}`);
+                              const active = owned && activeBgId === bg.id && effectiveScope !== 'off';
+                              return (
+                                <button
+                                  key={bg.id}
+                                  type="button"
+                                  onClick={() => {
+                                    playAppSound('tap');
+                                    if (!owned) {
+                                      onOpenAnimatedBgStore?.();
+                                      return;
+                                    }
+                                    onUpdateSettings({
+                                      animatedBgId: bg.id as AnimatedBgId,
+                                      animatedBgScope:
+                                        settings.animatedBgScope === 'off'
+                                          ? 'system'
+                                          : settings.animatedBgScope,
+                                    });
+                                  }}
+                                  style={
+                                    active
+                                      ? {
+                                          borderColor: 'var(--m3-accent)',
+                                          backgroundColor: 'var(--m3-accent-soft)',
+                                        }
+                                      : undefined
+                                  }
+                                  className={`px-2.5 py-2 rounded-2xl border text-start transition-all ${
+                                    active
+                                      ? 'font-semibold shadow-2xs'
+                                      : owned
+                                      ? 'bg-[#F4F6FB] dark:bg-[#222531] border-black/[0.05] dark:border-white/[0.07]'
+                                      : 'bg-[#F4F6FB]/75 dark:bg-[#1B1D26] border-black/[0.05] dark:border-white/[0.06] opacity-85 hover:opacity-100'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: bg.previewAccent }}
+                                      />
+                                      <span className="text-xs font-semibold truncate text-[#111318] dark:text-[#F0F2F8]">
+                                        {bg.name}
+                                      </span>
+                                    </div>
+                                    {!owned && (
+                                      <Lock className="w-3 h-3 text-[#7B8194] shrink-0" />
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] text-[#5A5F72] dark:text-[#9FA4B5] truncate mt-0.5 tabular-nums">
+                                    {owned
+                                      ? bg.subtitle
+                                      : `Магазин: ${bg.priceTokens} ж. / ${bg.priceOretmiki} Ор.`}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="grid grid-cols-4 gap-1 p-1 rounded-[16px] bg-[#EEF1F7] dark:bg-[#14151B]">
+                            {(
+                              [
+                                { id: 'off' as AnimatedBgScope, label: 'Выкл' },
+                                { id: 'profile' as AnimatedBgScope, label: 'Профиль' },
+                                { id: 'chat' as AnimatedBgScope, label: 'Чат' },
+                                { id: 'system' as AnimatedBgScope, label: 'Везде' },
+                              ] as const
+                            ).map((sc) => {
+                              const active = effectiveScope === sc.id;
+                              const lockedScope = sc.id !== 'off' && !activeBgOwned;
+                              return (
+                                <button
+                                  key={sc.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (lockedScope) {
+                                      playAppSound('tap');
+                                      onOpenAnimatedBgStore?.();
+                                      return;
+                                    }
+                                    onUpdateSettings({ animatedBgScope: sc.id });
+                                  }}
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: 'var(--m3-accent)',
+                                          color: 'var(--m3-on-accent)',
+                                        }
+                                      : undefined
+                                  }
+                                  className={`min-h-[34px] rounded-[12px] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-all ${
+                                    active
+                                      ? 'shadow-xs'
+                                      : lockedScope
+                                      ? 'text-[#7B8194] opacity-70'
+                                      : 'text-[#5A5F72] dark:text-[#969AA8]'
+                                  }`}
+                                >
+                                  {lockedScope && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                                  <span>{sc.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* Compact Dynamic Color Palette Picker Row */}
                     <SettingsSelectRow
                       label={s.dynamicColorTitle}
@@ -2319,15 +2931,19 @@ export function SettingsScreen({
                     <SettingsSelectRow
                       label="Стиль оформления"
                       description={
-                        isKebabThemeActive
+                        isNewYearThemeActive
+                          ? NEW_YEAR_THEME.subtitle
+                          : isKebabThemeActive
                           ? KEBAB_TEA_THEME.subtitle
                           : activeCulturalTheme && activeCulturalMeta
                           ? activeCulturalMeta.subtitle
-                          : 'Выберите тему страны или эксклюзивную тему'
+                          : 'Выберите тему страны, Новогоднюю тему или эксклюзив'
                       }
                       valueText={activeCulturalSummary}
                       swatchHex={
-                        isKebabThemeActive
+                        isNewYearThemeActive
+                          ? NEW_YEAR_THEME.swatchHex
+                          : isKebabThemeActive
                           ? KEBAB_TEA_THEME.swatchHex
                           : settings.autoCountryStyle && activeCulturalTheme
                           ? activeCulturalTheme.swatchHex
@@ -2335,6 +2951,36 @@ export function SettingsScreen({
                       }
                       onClick={() => setActivePickerModal('cultural-theme')}
                     />
+
+                    {/* Quick Toggle Row for New Year Festive Theme */}
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          style={{ backgroundColor: NEW_YEAR_THEME.swatchHex }}
+                          className="w-9 h-9 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-2xs"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-medium text-[#111318] dark:text-[#F0F2F8]">
+                            Новогодняя тема
+                          </div>
+                          <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5] leading-snug">
+                            Зимняя ночь, хвойно-золотой глянец и падающий снег
+                          </div>
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={isNewYearThemeActive}
+                        label="Новогодняя тема"
+                        onToggle={() =>
+                          onUpdateSettings({
+                            specialChatTheme: isNewYearThemeActive ? null : 'new-year',
+                            autoCountryStyle: false,
+                          })
+                        }
+                      />
+                    </div>
                   </SettingsAccordionCard>
 
                   {/* ACCORDION 2: Стиль и шрифты */}
@@ -2399,6 +3045,86 @@ export function SettingsScreen({
                               }`}
                             >
                               {sz.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Bubble Corner Radius */}
+                    <div className="px-4 py-3 space-y-2">
+                      <div className="text-[13px] font-medium text-[#111318] dark:text-[#F0F2F8]">
+                        Скругление пузырей сообщений
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[18px] bg-[#EEF1F7] dark:bg-[#14151B]">
+                        {(
+                          [
+                            { id: 'sharp' as BubbleRadiusOption, label: 'Острые (12px)' },
+                            { id: 'standard' as BubbleRadiusOption, label: 'Стандарт (22px)' },
+                            { id: 'smooth' as BubbleRadiusOption, label: 'Плавные (30px)' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = (settings.bubbleRadius ?? 'standard') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => onUpdateSettings({ bubbleRadius: opt.id })}
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: 'var(--m3-accent)',
+                                      color: 'var(--m3-on-accent)',
+                                    }
+                                  : undefined
+                              }
+                              className={`min-h-[38px] px-1 rounded-[13px] text-[11px] font-semibold transition-all ${
+                                active
+                                  ? 'shadow-xs'
+                                  : 'text-[#5A5F72] dark:text-[#969AA8]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Interface Density */}
+                    <div className="px-4 py-3 space-y-2">
+                      <div className="text-[13px] font-medium text-[#111318] dark:text-[#F0F2F8]">
+                        Плотность интерфейса
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[18px] bg-[#EEF1F7] dark:bg-[#14151B]">
+                        {(
+                          [
+                            { id: 'compact' as UiDensityOption, label: 'Компактно' },
+                            { id: 'normal' as UiDensityOption, label: 'Обычная' },
+                            { id: 'spacious' as UiDensityOption, label: 'Просторно' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = (settings.uiDensity ?? 'normal') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => onUpdateSettings({ uiDensity: opt.id })}
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: 'var(--m3-accent)',
+                                      color: 'var(--m3-on-accent)',
+                                    }
+                                  : undefined
+                              }
+                              className={`min-h-[38px] rounded-[13px] text-xs font-semibold transition-all ${
+                                active
+                                  ? 'shadow-xs'
+                                  : 'text-[#5A5F72] dark:text-[#969AA8]'
+                              }`}
+                            >
+                              {opt.label}
                             </button>
                           );
                         })}
@@ -2579,6 +3305,15 @@ export function SettingsScreen({
                     />
 
                     <SettingsSelectRow
+                      label={f.loadingStyleTitle}
+                      description={f.loadingStyleDesc}
+                      valueText={
+                        f.loadingStyles[normalizeLoadingStyle(settings.loadingStyle)].title
+                      }
+                      onClick={() => setActivePickerModal('loading-style')}
+                    />
+
+                    <SettingsSelectRow
                       label={f.appearAnimTitle}
                       description={f.appearAnimDesc}
                       valueText={f.sendAnims[activeAppearGroup]}
@@ -2655,9 +3390,9 @@ export function SettingsScreen({
                         activePresetObj ? (
                           <span
                             style={{ background: activePresetObj.gradient }}
-                            className="w-9 h-9 rounded-[12px] flex items-center justify-center text-base border border-black/10"
+                            className="w-9 h-9 rounded-[12px] flex items-center justify-center text-white border border-black/10"
                           >
-                            {activePresetObj.badgeEmoji}
+                            <MaterialFeatureIcon iconKey={activePresetObj.iconKey} className="w-4 h-4" />
                           </span>
                         ) : (
                           <span className="w-9 h-9 m3-icon-badge flex items-center justify-center">
@@ -2858,6 +3593,14 @@ export function SettingsScreen({
                         description={f.bubbleStyleDesc}
                         valueText={f.bubbleStyles[settings.bubbleStyle]}
                         onClick={() => setActivePickerModal('bubble-style')}
+                      />
+                      <SettingsSelectRow
+                        label={f.loadingStyleTitle}
+                        description={f.loadingStyleDesc}
+                        valueText={
+                          f.loadingStyles[normalizeLoadingStyle(settings.loadingStyle)].title
+                        }
+                        onClick={() => setActivePickerModal('loading-style')}
                       />
                       <SettingsSelectRow
                         label={f.sendAnimTitle}
@@ -3120,7 +3863,7 @@ export function SettingsScreen({
                   {/* Accordion 2: Профиль ответов и регион */}
                   <SettingsAccordionCard
                     title="Профиль ответов и регион"
-                    summary={`${settings.nickname.trim() || t.nicknameLabel} · ${generalResponseLabel} · ${activeRegion.flag} ${activeRegion.currencyCode}`}
+                    summary={`${settings.nickname.trim() || t.nicknameLabel} · ${generalResponseLabel} · ${activeRegion.currencyCode}`}
                     icon={<Globe className="w-[18px] h-[18px]" />}
                     isOpen={isSubAccordionOpen('general-profile', false)}
                     onToggle={() => toggleSubAccordion('general-profile', false)}
@@ -3187,8 +3930,8 @@ export function SettingsScreen({
                       className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-start hover:bg-[#F6F8FD] dark:hover:bg-[#222531] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 m3-icon-badge flex items-center justify-center shrink-0 text-base">
-                          {activeRegion.flag}
+                        <span className="w-9 h-9 m3-icon-badge flex items-center justify-center shrink-0 text-[11px] font-bold tracking-wider">
+                          {activeRegion.id.split('-')[0].toUpperCase()}
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13.5px] font-medium text-[#111318] dark:text-[#F0F2F8]">
@@ -3212,8 +3955,8 @@ export function SettingsScreen({
                   <div className="rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-9 h-9 m3-icon-badge flex items-center justify-center shrink-0 text-lg">
-                          {activeRegion.flag}
+                        <span className="w-9 h-9 m3-icon-badge flex items-center justify-center shrink-0 text-xs font-bold tracking-wider">
+                          {activeRegion.id.split('-')[0].toUpperCase()}
                         </span>
                         <div className="min-w-0">
                           <div className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8] truncate">
@@ -3485,7 +4228,155 @@ export function SettingsScreen({
                     </div>
                   </SettingsAccordionCard>
 
-                  {/* Accordion 3: Веб-поиск и креативность */}
+                  {/* Accordion 3: Персона, глубина ИИ и умные диалоги */}
+                  <SettingsAccordionCard
+                    title="Персона ОРЕТМ и глубина ИИ"
+                    summary={`${
+                      settings.aiDepth === 'deep'
+                        ? 'Глубокий анализ'
+                        : settings.aiDepth === 'fast'
+                        ? 'Быстро'
+                        : 'Сбалансированно'
+                    } · t=${settings.temperature.toFixed(1)}`}
+                    icon={<Sparkles className="w-[18px] h-[18px]" />}
+                    isOpen={isSubAccordionOpen('model-persona', true)}
+                    onToggle={() => toggleSubAccordion('model-persona', true)}
+                  >
+                    <div className="p-4 space-y-3">
+                      <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#9FA4B5]">
+                        Системная персона ОРЕТМ
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            {
+                              id: 'classic' as OretmPersonaId,
+                              title: 'Классический ORETM',
+                              desc: 'Дружелюбный, точный и сдержанный помощник',
+                            },
+                            {
+                              id: 'mentor' as OretmPersonaId,
+                              title: 'Строгий наставник',
+                              desc: 'Чёткая структура, минимум воды, проверка фактов',
+                            },
+                            {
+                              id: 'techno-genius' as OretmPersonaId,
+                              title: 'Техно-гений',
+                              desc: 'Архитектура, код, паттерны и оптимизация',
+                            },
+                            {
+                              id: 'philosopher' as OretmPersonaId,
+                              title: 'Философ',
+                              desc: 'Глубокие смыслы, аналогии и спокойный стиль',
+                            },
+                          ] as const
+                        ).map((p) => {
+                          const active = (settings.oretmPersona ?? 'classic') === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => onUpdateSettings({ oretmPersona: p.id })}
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: 'var(--m3-accent-container)',
+                                      color: 'var(--m3-on-accent-container)',
+                                      borderColor: 'var(--m3-accent)',
+                                    }
+                                  : undefined
+                              }
+                              className={`p-2.5 rounded-2xl border text-start transition-all ${
+                                active
+                                  ? 'font-semibold shadow-2xs'
+                                  : 'bg-[#F4F6FB] dark:bg-[#222531] border-black/[0.05] dark:border-white/[0.07]'
+                              }`}
+                            >
+                              <div className="text-xs font-semibold truncate">{p.title}</div>
+                              <div className="text-[10.5px] opacity-75 leading-snug mt-0.5">
+                                {p.desc}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.06] space-y-2">
+                        <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#9FA4B5]">
+                          Глубина ответа по умолчанию
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[16px] bg-[#EEF1F7] dark:bg-[#14151B]">
+                          {(
+                            [
+                              { id: 'fast' as AiDepthOption, label: 'Быстро' },
+                              { id: 'balanced' as AiDepthOption, label: 'Баланс' },
+                              { id: 'deep' as AiDepthOption, label: 'Глубоко' },
+                            ] as const
+                          ).map((d) => {
+                            const active = (settings.aiDepth ?? 'balanced') === d.id;
+                            return (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => onUpdateSettings({ aiDepth: d.id })}
+                                style={
+                                  active
+                                    ? {
+                                        backgroundColor: 'var(--m3-accent)',
+                                        color: 'var(--m3-on-accent)',
+                                      }
+                                    : undefined
+                                }
+                                className={`min-h-[36px] rounded-[12px] text-xs font-semibold transition-all ${
+                                  active
+                                    ? 'shadow-xs'
+                                    : 'text-[#5A5F72] dark:text-[#969AA8]'
+                                }`}
+                              >
+                                {d.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">Умные авто-заголовки чатов</div>
+                        <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                          Автоматически называет диалог по смыслу первого вопроса
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.autoChatTitles ?? true}
+                        label="Умные авто-заголовки чатов"
+                        onToggle={() =>
+                          onUpdateSettings({
+                            autoChatTitles: !(settings.autoChatTitles ?? true),
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">Автоозвучка новых ответов</div>
+                        <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                          Читает вслух готовый ответ ИИ выбранным голосом
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.voiceAutoRead}
+                        label="Автоозвучка новых ответов"
+                        onToggle={() =>
+                          onUpdateSettings({ voiceAutoRead: !settings.voiceAutoRead })
+                        }
+                      />
+                    </div>
+                  </SettingsAccordionCard>
+
+                  {/* Accordion 4: Веб-поиск и креативность */}
                   <SettingsAccordionCard
                     title={`${s.webSearchOnlineTitle} и креативность`}
                     summary={`${settings.enableGrounding ? s.onLabel : s.offLabel} · t=${settings.temperature.toFixed(1)}`}
@@ -3821,10 +4712,10 @@ export function SettingsScreen({
                         >
                           <span
                             style={{ background: activePersonaMeta.gradient }}
-                            className="w-10 h-10 rounded-[14px] flex items-center justify-center text-lg shrink-0 shadow-xs select-none"
+                            className="w-10 h-10 rounded-[14px] flex items-center justify-center text-white shrink-0 shadow-xs select-none"
                             aria-hidden="true"
                           >
-                            {activePersonaMeta.badgeEmoji}
+                            <MaterialFeatureIcon iconKey={activePersonaMeta.iconKey} className="w-5 h-5" />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="text-[14.5px] font-medium text-[#111318] dark:text-[#F0F2F8]">
@@ -4100,10 +4991,10 @@ export function SettingsScreen({
                       <div className="flex items-center gap-3.5">
                         <div
                           style={{ background: activePersonaMeta.gradient }}
-                          className="w-14 h-14 rounded-[18px] flex items-center justify-center text-2xl shadow-sm shrink-0 select-none"
+                          className="w-14 h-14 rounded-[18px] flex items-center justify-center text-white shadow-sm shrink-0 select-none"
                           aria-hidden="true"
                         >
-                          {activePersonaMeta.badgeEmoji}
+                          <MaterialFeatureIcon iconKey={activePersonaMeta.iconKey} className="w-7 h-7" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-base font-semibold text-[#1A1C22] dark:text-[#E6E1E5] truncate">
@@ -4159,7 +5050,15 @@ export function SettingsScreen({
                       <SettingsSelectRow
                         label={f.voicePersonaTitle}
                         description={f.voicePersonaDesc}
-                        valueText={`${activePersonaMeta.badgeEmoji} ${activePersonaLabels.title}`}
+                        leading={
+                          <span
+                            style={{ background: activePersonaMeta.gradient }}
+                            className="w-8 h-8 rounded-[10px] flex items-center justify-center text-white shrink-0"
+                          >
+                            <MaterialFeatureIcon iconKey={activePersonaMeta.iconKey} className="w-4 h-4" />
+                          </span>
+                        }
+                        valueText={activePersonaLabels.title}
                         onClick={() => setActivePickerModal('voice-persona')}
                       />
                     </div>
@@ -4510,42 +5409,423 @@ export function SettingsScreen({
                 </div>
               )}
 
-              {/* SUBSCREEN 6: NOTIFICATIONS */}
+              {/* SUBSCREEN 6: NOTIFICATIONS & SOUND ENGINE */}
               {subscreen === 'notifications' && (
-                <div className="rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                  <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium">{s.hapticsTitle}</div>
-                      <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
-                        {s.hapticsDesc}
+                <div className="space-y-3.5">
+                  <div className="rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium">
+                          Звуковые эффекты приложения
+                        </div>
+                        <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                          Звуки нажатий, вкладок, печати, сундуков, Адвента и Соц. Кредита
+                        </div>
                       </div>
+                      <ToggleSwitch
+                        checked={settings.soundEffectsEnabled}
+                        label="Звуковые эффекты приложения"
+                        onToggle={() => {
+                          const next = !settings.soundEffectsEnabled;
+                          onUpdateSettings({ soundEffectsEnabled: next });
+                          if (next) {
+                            playAppSound('done');
+                          }
+                        }}
+                      />
                     </div>
-                    <ToggleSwitch
-                      checked={settings.hapticsAndSound}
-                      label={s.hapticsTitle}
-                      onToggle={() =>
-                        onUpdateSettings({ hapticsAndSound: !settings.hapticsAndSound })
-                      }
-                    />
+
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-medium">{s.hapticsTitle}</div>
+                        <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                          {s.hapticsDesc}
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.hapticsAndSound}
+                        label={s.hapticsTitle}
+                        onToggle={() =>
+                          onUpdateSettings({ hapticsAndSound: !settings.hapticsAndSound })
+                        }
+                      />
+                    </div>
+
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-medium">
+                          {s.notifyCompleteTitle}
+                        </div>
+                        <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                          {s.notifyCompleteDesc}
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.notifyOnComplete}
+                        label={s.notifyCompleteTitle}
+                        onToggle={() =>
+                          onUpdateSettings({
+                            notifyOnComplete: !settings.notifyOnComplete,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
-                  <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium">
-                        {s.notifyCompleteTitle}
+
+                  {/* Sound Theme Preset & Dual Audio Mixer (Music + Interface SFX) */}
+                  {(() => {
+                    const sfxVolVal = Math.round(
+                      (settings.sfxVolume ?? settings.soundVolume ?? 0.85) * 100
+                    );
+                    const musicVolVal = Math.round(
+                      (settings.musicVolume ?? 0.65) * 100
+                    );
+                    const volTrackStyle = {
+                      background: isDarkEffective
+                        ? `linear-gradient(${trackDir}, var(--m3-accent) 0%, var(--m3-accent) ${sfxVolVal}%, #2B2E3B ${sfxVolVal}%, #2B2E3B 100%)`
+                        : `linear-gradient(${trackDir}, var(--m3-accent) 0%, var(--m3-accent) ${sfxVolVal}%, #DCE2EE ${sfxVolVal}%, #DCE2EE 100%)`,
+                    };
+                    const musicTrackStyle = {
+                      background: isDarkEffective
+                        ? `linear-gradient(${trackDir}, var(--m3-accent) 0%, var(--m3-accent) ${musicVolVal}%, #2B2E3B ${musicVolVal}%, #2B2E3B 100%)`
+                        : `linear-gradient(${trackDir}, var(--m3-accent) 0%, var(--m3-accent) ${musicVolVal}%, #DCE2EE ${musicVolVal}%, #DCE2EE 100%)`,
+                    };
+
+                    const SOUND_EFFECT_TESTS: Array<{
+                      id: string;
+                      label: string;
+                      play: () => void;
+                    }> = [
+                      { id: 'tap', label: 'Клик', play: () => playAppSound('tap', true) },
+                      { id: 'tab', label: 'Вкладка', play: () => playAppSound('tab', true) },
+                      { id: 'type', label: 'Клавиша', play: () => playAppSound('type', true) },
+                      { id: 'send', label: 'Отправка', play: () => playAppSound('send', true) },
+                      { id: 'done', label: 'Успех', play: () => playAppSound('done', true) },
+                      { id: 'tokens', label: 'Жетоны', play: () => playAppSound('tokens', true) },
+                      { id: 'jar-tap', label: 'Удар банки', play: () => playJarTapSound(0.65, true) },
+                      { id: 'jar-shatter', label: 'Разбитие банки', play: () => playJarShatterSound(true) },
+                      { id: 'chest-open', label: 'Сундук', play: () => playAppSound('chest-open', true) },
+                      { id: 'chest-reveal', label: 'Дроп', play: () => playAppSound('chest-reveal', true) },
+                      { id: 'luck-up', label: 'Удача +', play: () => playAppSound('luck-up', true) },
+                      { id: 'luck-down', label: 'Удача -', play: () => playAppSound('luck-down', true) },
+                      { id: 'banana', label: 'Банан', play: () => playAppSound('banana', true) },
+                      { id: 'advent', label: 'Адвент', play: () => playAppSound('advent', true) },
+                    ];
+
+                    return (
+                      <div className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] p-4 space-y-4">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                              Звуковая тема интерфейса
+                            </span>
+                            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EEF2FA] dark:bg-[#252836] text-[#5A5F72] dark:text-[#9FA4B5]">
+                              {SOUND_PRESET_OPTIONS.find((p) => p.id === (settings.soundPreset ?? 'material'))?.label}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {SOUND_PRESET_OPTIONS.map((preset) => {
+                              const active = (settings.soundPreset ?? 'material') === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateSettings({ soundPreset: preset.id });
+                                    window.setTimeout(() => playAppSound('done', true), 40);
+                                  }}
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: 'var(--m3-accent-container)',
+                                          color: 'var(--m3-on-accent-container)',
+                                          borderColor: 'var(--m3-accent)',
+                                        }
+                                      : undefined
+                                  }
+                                  className={`min-h-[54px] px-3 py-2 rounded-2xl border text-start transition-all active:scale-[0.98] ${
+                                    active
+                                      ? 'font-semibold shadow-2xs'
+                                      : 'bg-[#F5F7FC] dark:bg-[#232632] border-black/[0.05] dark:border-white/[0.07] text-[#111318] dark:text-[#F0F2F8]'
+                                  }`}
+                                >
+                                  <div className="text-xs font-semibold truncate">{preset.label}</div>
+                                  <div className="text-[10.5px] opacity-75 truncate mt-0.5">{preset.description}</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+                          <div className="flex items-center justify-between gap-2 pt-2">
+                            <span className="text-sm font-medium text-[#111318] dark:text-[#F0F2F8]">
+                              Громкость музыки (RPG и Плеер)
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: 'var(--m3-accent-soft)',
+                                color: 'var(--m3-accent-ink)',
+                              }}
+                              className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold tabular-nums"
+                            >
+                              {musicVolVal}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={musicVolVal}
+                            aria-label="Громкость музыки"
+                            style={musicTrackStyle}
+                            onChange={(e) => {
+                              const nextVol = Math.round(Number(e.target.value)) / 100;
+                              onUpdateSettings({ musicVolume: nextVol });
+                            }}
+                            className="m3-slider w-full"
+                          />
+                        </div>
+
+                        <div className="space-y-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+                          <div className="flex items-center justify-between gap-2 pt-2">
+                            <span className="text-sm font-medium text-[#111318] dark:text-[#F0F2F8]">
+                              Громкость звуков интерфейса
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: 'var(--m3-accent-soft)',
+                                color: 'var(--m3-accent-ink)',
+                              }}
+                              className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold tabular-nums"
+                            >
+                              {sfxVolVal}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={sfxVolVal}
+                            aria-label="Громкость звуков интерфейса"
+                            style={volTrackStyle}
+                            onChange={(e) => {
+                              const nextVol = Math.round(Number(e.target.value)) / 100;
+                              onUpdateSettings({ soundVolume: nextVol, sfxVolume: nextVol });
+                            }}
+                            onMouseUp={() => playAppSound('tap', true)}
+                            onTouchEnd={() => playAppSound('tap', true)}
+                            className="m3-slider w-full"
+                          />
+                        </div>
+
+                        <div className="space-y-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+                          <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#9FA4B5] pt-2">
+                            Проверка всех звуковых эффектов
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {SOUND_EFFECT_TESTS.map((sfx) => (
+                              <button
+                                key={sfx.id}
+                                type="button"
+                                onClick={sfx.play}
+                                className="min-h-[38px] px-2.5 rounded-xl bg-[#F5F7FC] hover:bg-[#EAEFF9] dark:bg-[#232632] dark:hover:bg-[#2A2E3D] border border-black/[0.05] dark:border-white/[0.07] text-[11.5px] font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-transform"
+                              >
+                                <Play className="w-3 h-3 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
+                                <span className="truncate">{sfx.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
-                        {s.notifyCompleteDesc}
+                    );
+                  })()}
+
+                  {/* Social Credit Sound Selector, Presets & Custom Upload */}
+                  <div className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] p-4 space-y-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-10 h-10 m3-icon-badge flex items-center justify-center shrink-0">
+                          <Volume2 className="w-5 h-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                            Звуки Социального Кредита
+                          </div>
+                          <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                            Выберите основной MP3-джингл наград или загрузите свой
+                          </div>
+                        </div>
                       </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                          (settings.socialCreditSoundId ?? 'up') === 'custom' && settings.customSocialCreditSound
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-[#EEF2FA] dark:bg-[#252836] text-[#5A5F72] dark:text-[#9FA4B5]'
+                        }`}
+                      >
+                        {(settings.socialCreditSoundId ?? 'up') === 'custom' && settings.customSocialCreditSound
+                          ? 'Свой звук'
+                          : 'Встроенный MP3'}
+                      </span>
                     </div>
-                    <ToggleSwitch
-                      checked={settings.notifyOnComplete}
-                      label={s.notifyCompleteTitle}
-                      onToggle={() =>
-                        onUpdateSettings({
-                          notifyOnComplete: !settings.notifyOnComplete,
-                        })
-                      }
-                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {SOCIAL_CREDIT_SOUND_PRESETS.map((scOpt) => {
+                        const active = (settings.socialCreditSoundId ?? 'up') === scOpt.id;
+                        const disabledCustom =
+                          scOpt.id === 'custom' && !settings.customSocialCreditSound;
+                        return (
+                          <button
+                            key={scOpt.id}
+                            type="button"
+                            disabled={disabledCustom}
+                            onClick={() => {
+                              onUpdateSettings({
+                                socialCreditSoundId: scOpt.id as SocialCreditSoundId,
+                              });
+                              window.setTimeout(() => {
+                                playSocialCreditEventSound(
+                                  scOpt.id === 'high' || scOpt.id === 'down'
+                                    ? scOpt.id
+                                    : 'up',
+                                  true
+                                );
+                              }, 30);
+                            }}
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: 'var(--m3-accent-container)',
+                                    color: 'var(--m3-on-accent-container)',
+                                    borderColor: 'var(--m3-accent)',
+                                  }
+                                : undefined
+                            }
+                            className={`px-3 py-2.5 rounded-2xl border text-start transition-all disabled:opacity-45 ${
+                              active
+                                ? 'font-semibold shadow-2xs'
+                                : 'bg-[#F5F7FC] dark:bg-[#232632] border-black/[0.05] dark:border-white/[0.07]'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold truncate">{scOpt.label}</div>
+                            <div className="text-[10.5px] opacity-75 truncate mt-0.5">
+                              {scOpt.description}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSocialCreditEventSound('up', true);
+                        }}
+                        className="min-h-[40px] px-2.5 rounded-2xl bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#242836] dark:hover:bg-[#2D3244] text-xs font-semibold text-[#1A1C22] dark:text-[#F0F2F8] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>Рост</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSocialCreditEventSound('high', true);
+                        }}
+                        className="min-h-[40px] px-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-800 dark:text-emerald-200 inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>Рубеж</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSocialCreditEventSound('down', true);
+                        }}
+                        className="min-h-[40px] px-2.5 rounded-2xl bg-[#FDECEA] hover:bg-[#FAD2CF] dark:bg-[#49181C] dark:hover:bg-[#5E2025] text-xs font-semibold text-[#B3261E] dark:text-[#FFDAD6] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>Сирена</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        style={{
+                          backgroundColor: 'var(--m3-accent)',
+                          color: 'var(--m3-on-accent)',
+                        }}
+                        className="flex-1 min-w-[190px] min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] transition-transform"
+                      >
+                        <Upload className="w-4 h-4 shrink-0" />
+                        <span>Свой звук Соц. Кредита (.mp3/.wav)</span>
+                        <input
+                          type="file"
+                          accept="audio/*,.mp3,.wav"
+                          className="sr-only"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              const dataUrl = await readAudioFileAsDataUrl(file);
+                              onUpdateSettings({
+                                customSocialCreditSound: dataUrl,
+                                socialCreditSoundId: 'custom',
+                              });
+                              setCustomScSoundNotice({
+                                text: `Загружен звук «${file.name}»!`,
+                              });
+                              window.setTimeout(() => {
+                                playSocialCreditEventSound('up', true, dataUrl);
+                              }, 60);
+                            } catch (err) {
+                              setCustomScSoundNotice({
+                                text:
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Не удалось загрузить аудиофайл',
+                                isError: true,
+                              });
+                            }
+                          }}
+                        />
+                      </label>
+
+                      {settings.customSocialCreditSound && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateSettings({
+                              customSocialCreditSound: null,
+                              socialCreditSoundId: 'up',
+                            });
+                            setCustomScSoundNotice({
+                              text: 'Возвращены встроенные звуки Социального Кредита',
+                            });
+                          }}
+                          className="min-h-[44px] px-4 rounded-full bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#252836] dark:hover:bg-[#2F3344] text-xs font-semibold text-[#1A1C22] dark:text-[#F0F2F8] inline-flex items-center justify-center gap-1.5"
+                        >
+                          <RotateCw className="w-3.5 h-3.5" />
+                          <span>Сбросить</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {customScSoundNotice && (
+                      <div
+                        className={`text-xs rounded-2xl px-3 py-2 font-medium ${
+                          customScSoundNotice.isError
+                            ? 'bg-[#FDECEA] dark:bg-[#49181C] text-[#B3261E] dark:text-[#FFDAD6]'
+                            : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200'
+                        }`}
+                      >
+                        {customScSoundNotice.text}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -4660,8 +5940,9 @@ export function SettingsScreen({
                             key={pk.id}
                             className="flex items-center justify-between gap-2 text-xs"
                           >
-                            <span className="truncate text-[#1A1C22] dark:text-[#E6E1E5]">
-                              🔑 {pk.label}
+                            <span className="truncate text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 min-w-0">
+                              <KeyRound className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
+                              <span className="truncate">{pk.label}</span>
                             </span>
                             <button
                               type="button"
@@ -4902,8 +6183,8 @@ export function SettingsScreen({
                                       {cs.title}
                                     </span>
                                     {isLocked && isUnlockedNow && (
-                                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10">
-                                        ✓
+                                      <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10">
+                                        <Check className="w-3 h-3" />
                                       </span>
                                     )}
                                   </div>
@@ -5731,6 +7012,72 @@ export function SettingsScreen({
                         </div>
                       )}
                     </div>
+
+                    {/* Island 5: Live Module Diagnostics */}
+                    <div className="m3-shell-card m3-glass-surface rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-10 h-10 m3-icon-badge flex items-center justify-center shrink-0">
+                            <Activity className="w-5 h-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                              Живая диагностика модулей
+                            </div>
+                            <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5] mt-0.5 leading-snug">
+                              Проверяет звук, хранилище, синтез речи, Canvas 2D, тему, RPG и API /api/*
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isRunningDiag}
+                        onClick={() => void runModuleDiagnostics()}
+                        style={{
+                          backgroundColor: 'var(--m3-accent)',
+                          color: 'var(--m3-on-accent)',
+                        }}
+                        className="w-full min-h-[44px] px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60"
+                      >
+                        <Activity className="w-4 h-4" />
+                        <span>
+                          {isRunningDiag
+                            ? 'Проверка модулей...'
+                            : 'Проверить все модули'}
+                        </span>
+                      </button>
+
+                      {diagResults.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {diagResults.map((res) => (
+                            <div
+                              key={res.id}
+                              className="px-3 py-2 rounded-2xl bg-[#F4F6FB] dark:bg-[#222531] flex items-start justify-between gap-2.5"
+                            >
+                              <div className="flex items-start gap-2 min-w-0">
+                                {res.status === 'ok' ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                                ) : res.status === 'warn' ? (
+                                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                                ) : (
+                                  <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                                    {res.label}
+                                  </div>
+                                  <div className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5] break-words">
+                                    {res.detail}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })()}
@@ -5794,17 +7141,44 @@ export function SettingsScreen({
                     <ChevronRight className={`w-4 h-4 text-[#5A5F72] ${isRtl ? 'rotate-180' : ''}`} />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleExportJson}
-                    className="w-full min-h-[50px] px-4 rounded-[22px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between text-sm font-medium"
-                  >
-                    <span className="flex items-center gap-3">
-                      <FileJson className="w-5 h-5" style={{ color: 'var(--m3-accent)' }} />
-                      <span>{s.exportAllChatsBtn}</span>
-                    </span>
-                    <Download className="w-4 h-4 text-[#5A5F72]" />
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleExportJson}
+                      className="w-full min-h-[50px] px-4 rounded-[22px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between text-sm font-medium active:scale-[0.98] transition-transform"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <FileJson className="w-5 h-5 shrink-0" style={{ color: 'var(--m3-accent)' }} />
+                        <span className="truncate">{s.exportAllChatsBtn}</span>
+                      </span>
+                      <Download className="w-4 h-4 text-[#5A5F72] shrink-0" />
+                    </button>
+
+                    <label className="w-full min-h-[50px] px-4 rounded-[22px] bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between text-sm font-medium cursor-pointer active:scale-[0.98] transition-transform">
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Upload className="w-5 h-5 shrink-0" style={{ color: 'var(--m3-accent)' }} />
+                        <span className="truncate">Импорт бэкапа (.json)</span>
+                      </span>
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleImportJsonFile}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  {backupNotice && (
+                    <div
+                      className={`rounded-2xl px-3.5 py-2.5 text-xs font-medium ${
+                        backupNotice.ok
+                          ? 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200'
+                          : 'bg-[#FDECEA] dark:bg-[#49181C] text-[#B3261E] dark:text-[#FFDAD6]'
+                      }`}
+                    >
+                      {backupNotice.message}
+                    </div>
+                  )}
 
                   {!confirmClearChats ? (
                     <button
@@ -5850,14 +7224,8 @@ export function SettingsScreen({
                 <div className="space-y-4">
                   <div className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.06] dark:border-white/[0.07] p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        style={{
-                          backgroundColor: 'var(--m3-accent-container)',
-                          color: 'var(--m3-on-accent-container)',
-                        }}
-                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-                      >
-                        <Crown className="w-5 h-5" />
+                      <span className="w-11 h-11 rounded-2xl bg-[#E8F1FF] dark:bg-[#1E2A40] border border-sky-400/25 flex items-center justify-center shrink-0">
+                        <PlansBrandIcon className="w-7 h-7" />
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
@@ -5873,7 +7241,7 @@ export function SettingsScreen({
                       onClick={() => navigateSubscreen('region-currency')}
                       className="min-h-[38px] px-3.5 rounded-full bg-[#F2F4FA] hover:bg-[#E7ECF7] dark:bg-[#232632] dark:hover:bg-[#2B2F3D] text-xs font-semibold inline-flex items-center gap-1.5"
                     >
-                      <span>{activeRegion.flag}</span>
+                      <span className="text-[10.5px] font-bold opacity-75">{activeRegion.id.split('-')[0].toUpperCase()}</span>
                       <span>{activeRegion.currencyCode}</span>
                       <ChevronRight className={`w-3.5 h-3.5 opacity-70 ${isRtl ? 'rotate-180' : ''}`} />
                     </button>
@@ -6019,7 +7387,7 @@ export function SettingsScreen({
                           }}
                           className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
                         >
-                          <Coins className="w-6 h-6" />
+                          <TokenBrandIcon className="w-7 h-7" />
                         </span>
                         <div className="min-w-0">
                           <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
@@ -6070,7 +7438,7 @@ export function SettingsScreen({
                       <div className="rounded-[18px] bg-[#F5F7FC] dark:bg-[#232632] p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8] flex items-center gap-1.5">
-                            <Gift className="w-4 h-4 shrink-0" style={{ color: 'var(--m3-accent)' }} />
+                            <TokenBrandIcon className="w-4 h-4 shrink-0" />
                             <span>
                               {giftStatus.isPromoPeriod
                                 ? `Ежедневный подарок (День ${giftStatus.promoDayNumber} из ${PROMO_DAYS_TOTAL})`
@@ -6107,7 +7475,7 @@ export function SettingsScreen({
                           >
                             {giftStatus.available ? (
                               <>
-                                <Gift className="w-3.5 h-3.5" />
+                                <TokenBrandIcon className="w-4 h-4 shrink-0" />
                                 <span>Забрать +{giftStatus.rewardAmount}</span>
                               </>
                             ) : (
@@ -6126,7 +7494,7 @@ export function SettingsScreen({
                   <SettingsAccordionCard
                     title="Стоимость действий"
                     summary={`Чат 0 ж. · Фото ${TOKEN_COSTS.image} ж. · Видео ${TOKEN_COSTS.video} ж.`}
-                    icon={<Coins className="w-[18px] h-[18px]" />}
+                    icon={<TokenBrandIcon className="w-5 h-5" />}
                     isOpen={isSubAccordionOpen('tokens-costs', false)}
                     onToggle={() => toggleSubAccordion('tokens-costs', false)}
                   >
@@ -6167,7 +7535,7 @@ export function SettingsScreen({
                         style={{ color: 'var(--m3-accent-ink)' }}
                       >
                         <span>
-                          {activeRegion.flag} {activeRegion.currencyCode}
+                          {activeRegion.id.split('-')[0].toUpperCase()} · {activeRegion.currencyCode}
                         </span>
                       </button>
                     </div>
@@ -6184,26 +7552,36 @@ export function SettingsScreen({
                               onOpenPlansOrStore('store');
                             }
                           }}
-                          className="rounded-[18px] bg-[#F5F7FC] hover:bg-[#EAEFF9] dark:bg-[#232632] dark:hover:bg-[#2A2E3D] border border-black/[0.05] dark:border-white/[0.07] p-3 text-start space-y-1 active:scale-[0.98] m3-transition"
+                          className="rounded-[18px] bg-[#F5F7FC] hover:bg-[#EAEFF9] dark:bg-[#232632] dark:hover:bg-[#2A2E3D] border border-black/[0.05] dark:border-white/[0.07] p-3 text-start flex items-center gap-2.5 active:scale-[0.98] m3-transition"
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-display text-sm font-bold tabular-nums text-[#111318] dark:text-[#F0F2F8]">
-                              {pack.tokens} ж.
-                            </span>
-                            {pack.bonusLabel && (
-                              <span
-                                style={{
-                                  backgroundColor: 'var(--m3-accent-soft)',
-                                  color: 'var(--m3-accent-ink)',
-                                }}
-                                className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
-                              >
-                                {pack.bonusLabel}
+                          <TokenPackBrandIcon
+                            iconPath={pack.iconPath}
+                            alt={pack.title}
+                            className="w-9 h-9 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-display text-sm font-bold tabular-nums text-[#111318] dark:text-[#F0F2F8]">
+                                {pack.tokens} ж.
                               </span>
-                            )}
-                          </div>
-                          <div className="text-xs font-semibold tabular-nums text-[#5A5F72] dark:text-[#9FA4B5]">
-                            {formatConvertedEurPrice(pack.baseEur, activeRegion)}
+                              {pack.bonusLabel && (
+                                <span
+                                  style={{
+                                    backgroundColor: 'var(--m3-accent-soft)',
+                                    color: 'var(--m3-accent-ink)',
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0"
+                                >
+                                  {pack.bonusLabel}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] font-medium text-[#5A5F72] dark:text-[#9FA4B5] truncate">
+                              {pack.title}
+                            </div>
+                            <div className="text-xs font-semibold tabular-nums text-[#111318] dark:text-[#E6E1E5]">
+                              {formatConvertedEurPrice(pack.baseEur, activeRegion)}
+                            </div>
                           </div>
                         </button>
                       ))}
@@ -6410,6 +7788,7 @@ export function SettingsScreen({
                   onOpenMemoryImport={() => navigateSubscreen('memory-import')}
                   onOpenPrivacyCenter={() => navigateSubscreen('privacy')}
                   onOpenSupport={() => navigateSubscreen('support')}
+                  onTriggerAtaturkEasterEgg={onTriggerAtaturkEasterEgg}
                   onCloseSettings={onClose}
                 />
               )}
@@ -6825,7 +8204,9 @@ export function SettingsScreen({
                 modalTitle = s.dynamicColorTitle;
                 modalSubtitle = s.dynamicColorDesc;
                 selectedId =
-                  activeCulturalTheme || settings.specialChatTheme === 'kebab-tea'
+                  activeCulturalTheme ||
+                  settings.specialChatTheme === 'kebab-tea' ||
+                  settings.specialChatTheme === 'new-year'
                     ? ''
                     : settings.accentColor;
                 options = ACCENT_PALETTES.map((pal) => ({
@@ -6847,7 +8228,9 @@ export function SettingsScreen({
                 modalSubtitle = s.languageThemeDesc;
                 searchable = true;
                 selectedId =
-                  settings.specialChatTheme === 'kebab-tea'
+                  settings.specialChatTheme === 'new-year'
+                    ? 'new-year'
+                    : settings.specialChatTheme === 'kebab-tea'
                     ? 'kebab-tea'
                     : settings.autoCountryStyle
                     ? activeCulturalTheme?.language ?? '__off__'
@@ -6861,12 +8244,20 @@ export function SettingsScreen({
                     searchKeywords: 'выключен стандартная тема off default',
                   },
                   {
+                    id: 'new-year',
+                    title: NEW_YEAR_THEME.title,
+                    subtitle: NEW_YEAR_THEME.subtitle,
+                    badge: NEW_YEAR_THEME.badgeText,
+                    swatchHex: NEW_YEAR_THEME.swatchHex,
+                    searchKeywords: 'новый год новогодняя тема зима снег гирлянда new year winter',
+                  },
+                  {
                     id: 'kebab-tea',
                     title: KEBAB_TEA_THEME.title,
                     subtitle: socialCredit?.unlockedKebabTheme
                       ? KEBAB_TEA_THEME.subtitle
-                      : 'Закрыто · Активируйте промокод Turkeyy🇹🇷!!',
-                    badge: socialCredit?.unlockedKebabTheme ? 'Эксклюзив' : '🔒 Закрыто',
+                      : 'Закрыто · Активируйте промокод Turkeyy!!',
+                    badge: socialCredit?.unlockedKebabTheme ? 'Эксклюзив' : 'Закрыто',
                     swatchHex: KEBAB_TEA_THEME.swatchHex,
                     disabled: !socialCredit?.unlockedKebabTheme,
                     searchKeywords: 'кебаб чай турция turkey kebab tea эксклюзив',
@@ -6887,6 +8278,11 @@ export function SettingsScreen({
                 onSelectOption = (id) => {
                   if (id === '__off__') {
                     onUpdateSettings({ autoCountryStyle: false, specialChatTheme: null });
+                  } else if (id === 'new-year') {
+                    onUpdateSettings({
+                      specialChatTheme: 'new-year',
+                      autoCountryStyle: false,
+                    });
                   } else if (id === 'kebab-tea') {
                     if (socialCredit?.unlockedKebabTheme) {
                       onUpdateSettings({
@@ -7016,6 +8412,9 @@ export function SettingsScreen({
                     'messenger',
                     'minimal',
                     'glass',
+                    'neon',
+                    'cyberpunk',
+                    'gradient',
                     'soft',
                     'sharp',
                     'classic',
@@ -7178,7 +8577,7 @@ export function SettingsScreen({
                       title: meta.title,
                       subtitle: meta.subtitle,
                       gradient: preset.gradient,
-                      emoji: preset.badgeEmoji,
+                      iconKey: preset.iconKey,
                     };
                   }),
                 ];
@@ -7194,7 +8593,12 @@ export function SettingsScreen({
                 options = [
                   ...OPENROUTER_FREE_MODEL_IDS.map((mId) => ({
                     id: mId,
-                    title: mId === 'openrouter/free' ? s.openRouterAutoDefault : mId,
+                    title:
+                      mId === 'openrouter/free'
+                        ? s.openRouterAutoDefault
+                        : mId === 'openrouter/auto'
+                        ? 'OpenRouter · Auto Smart (openrouter/auto)'
+                        : mId,
                   })),
                   {
                     id: '__custom__',
@@ -7250,7 +8654,7 @@ export function SettingsScreen({
                     title: label.title,
                     subtitle: label.subtitle,
                     gradient: persona.gradient,
-                    emoji: persona.badgeEmoji,
+                    iconKey: persona.iconKey,
                     trailingAction: (
                       <button
                         type="button"
@@ -7311,6 +8715,71 @@ export function SettingsScreen({
                     voiceLanguage: id as 'auto' | ResponseLanguage,
                   });
                 break;
+
+              case 'loading-style': {
+                const currentLoadingStyle = normalizeLoadingStyle(settings.loadingStyle);
+                modalTitle = f.loadingStyleTitle;
+                modalSubtitle = f.loadingStyleDesc;
+                selectedId = currentLoadingStyle;
+                options = LOADING_STYLE_OPTIONS.map((styleId) => ({
+                  id: styleId,
+                  title: f.loadingStyles[styleId].title,
+                  subtitle: f.loadingStyles[styleId].subtitle,
+                  badge: f.loadingStyles[styleId].badge,
+                }));
+                onSelectOption = (id) =>
+                  onUpdateSettings({ loadingStyle: id as LoadingStyleOption });
+                headerPreview = (
+                  <div className="rounded-[20px] bg-[#F3F6FC] dark:bg-[#12141B] border border-black/[0.06] dark:border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <OretmLogo
+                        size={26}
+                        className={currentLoadingStyle === 'ziordr-pulse' ? 'animate-spin' : ''}
+                        shape={settings.logoShape}
+                        withBadgeBackground
+                      />
+                      <span className="text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] truncate">
+                        {f.loadingStyles[currentLoadingStyle].title}
+                      </span>
+                    </div>
+                    {currentLoadingStyle === 'neon-wave' ? (
+                      <div className="flex items-center gap-1 h-5 shrink-0">
+                        {[0, 1, 2, 3, 4].map((idx) => (
+                          <span
+                            key={idx}
+                            className="ai-neon-bar"
+                            style={{ animationDelay: `${idx * 0.11}s` }}
+                          />
+                        ))}
+                      </div>
+                    ) : currentLoadingStyle === 'matrix' ? (
+                      <div className="flex items-center gap-1 text-emerald-500 font-mono text-xs font-bold shrink-0">
+                        {['0', '1', 'Z', 'A'].map((ch, idx) => (
+                          <span
+                            key={idx}
+                            className="ai-matrix-char"
+                            style={{ animationDelay: `${idx * 0.14}s` }}
+                          >
+                            {ch}
+                          </span>
+                        ))}
+                      </div>
+                    ) : currentLoadingStyle === 'ziordr-pulse' ? (
+                      <div className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold animate-pulse shrink-0 inline-flex items-center gap-1">
+                        <span>ZIORDR</span>
+                        <Zap className="w-3 h-3" />
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="w-2 h-2 rounded-full bg-[var(--m3-accent)] animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-[var(--m3-accent)] opacity-75 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-[var(--m3-accent)] opacity-50 animate-pulse" />
+                      </div>
+                    )}
+                  </div>
+                );
+                break;
+              }
             }
 
             return (
