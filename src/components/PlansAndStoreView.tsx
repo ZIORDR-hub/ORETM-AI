@@ -86,7 +86,6 @@ import {
   STORE_ORNAMENTS,
   STORE_PRANK_OFFER,
   STORE_PROFILE_THEMES,
-  STORE_PROMO_ANTHROPIC_EXCHANGE,
   STORE_PROMO_BANANA_CHEST,
   STORE_PROMO_FREE_CHEST_LUCK_MINUS,
   STORE_PROMO_TOKENS_ORETMIKI,
@@ -117,7 +116,6 @@ import { RegionCurrencyModal } from './RegionCurrencyPicker';
 import { SocialCreditCounterBadge } from './SocialCreditBadge';
 import { ZiordrLogo } from './ZiordrLogo';
 import {
-  AnthropicBrandIcon,
   ChestBrandIcon,
   CloverLuckIcon,
   CrownBrandIcon,
@@ -135,6 +133,22 @@ import {
   VipBrandIcon,
 } from './BrandIcons';
 import { playAppSound } from '../utils/soundEngine';
+import { RarityBadge } from './RarityBadge';
+import {
+  COSMETIC_RARITY_META,
+  COSMETIC_RARITY_ORDER,
+  getAnimatedBgRarity,
+  getBubbleRarity,
+  getChatBgRarity,
+  getCosmeticRarityScore,
+  getFrameRarity,
+  getNicknameColorRarity,
+  getOrnamentRarity,
+  getProfileThemeRarity,
+  getTitleRarity,
+  normalizeLegacyRarity,
+  type CosmeticRarityId,
+} from '../utils/cosmeticRarity';
 
 export type StoreDepartmentTab =
   | 'promos'
@@ -250,7 +264,6 @@ interface PlansAndStoreViewProps {
   onBuyLuckBoosterWithTokens?: (boosterId: string) => void;
   onExchangeSocialCreditForLuck?: (optionId: string) => void;
   onClaimFreeLuckMinusPromo?: () => void;
-  onBuyAnthropicPromo?: () => void;
   onBuyBananaPromoWithTokens?: () => void;
   onBuyStoreBundle?: (bundle: StoreBundleOfferMeta) => void;
   onBuyOrEquipStoreItem?: (payload: StorePurchaseItemPayload) => void;
@@ -303,12 +316,7 @@ function resolveInitialDepartments(initialTab: StoreInitialTab): {
 }
 
 function getRarityScore(label?: string): number {
-  const s = (label || '').toLowerCase();
-  if (s.includes('легенд') || s.includes('миф')) return 5;
-  if (s.includes('эпич') || s.includes('премиум') || s.includes('хит')) return 4;
-  if (s.includes('редк') || s.includes('европа') || s.includes('титан')) return 3;
-  if (s.includes('мат') || s.includes('тонир')) return 2;
-  return 1;
+  return getCosmeticRarityScore(normalizeLegacyRarity(label));
 }
 
 function sortByStoreMode<T>(
@@ -368,7 +376,6 @@ export function PlansAndStoreView({
   onBuyLuckBoosterWithTokens,
   onExchangeSocialCreditForLuck,
   onClaimFreeLuckMinusPromo,
-  onBuyAnthropicPromo,
   onBuyBananaPromoWithTokens,
   onBuyStoreBundle,
   onBuyOrEquipStoreItem,
@@ -382,6 +389,7 @@ export function PlansAndStoreView({
   const [styleFilter, setStyleFilter] = useState<StyleCategoryFilter>(() =>
     isNewYearThemeActive ? 'new-year' : 'themes'
   );
+  const [rarityFilter, setRarityFilter] = useState<'all' | CosmeticRarityId>('all');
   const [sortMode, setSortMode] = useState<StoreSortMode>('popular');
   const [currencySegment, setCurrencySegment] = useState<'all' | 'tokens' | 'oretmiki'>(
     initialTab === 'oretmiki' ? 'oretmiki' : 'all'
@@ -423,6 +431,23 @@ export function PlansAndStoreView({
 
   const [nowTs, setNowTs] = useState(() => Date.now());
   const [justClaimedAmount, setJustClaimedAmount] = useState<number | null>(null);
+  const [quickPromoInput, setQuickPromoInput] = useState('');
+  const [quickPromoFeedback, setQuickPromoFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const [flashAnchorTs] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('oretm_store_flash_anchor_v1') || '0');
+      if (Number.isFinite(saved) && saved > 0) return saved;
+      const anchor = Date.now();
+      localStorage.setItem('oretm_store_flash_anchor_v1', String(anchor));
+      return anchor;
+    } catch {
+      return Date.now();
+    }
+  });
 
   useEffect(() => {
     const next = resolveInitialDepartments(initialTab);
@@ -653,79 +678,131 @@ export function PlansAndStoreView({
       styleFilter === 'new-year'
         ? STORE_PROFILE_THEMES.filter((t) => t.id === 'nitro-new-year-festive')
         : STORE_PROFILE_THEMES;
+    const filtered =
+      rarityFilter === 'all'
+        ? base
+        : base.filter(
+            (t) => getProfileThemeRarity(t.id, t.rarity, t.tokenPrice) === rarityFilter
+          );
     return sortByStoreMode(
-      base,
+      filtered,
       sortMode,
       (t) => t.tokenPrice,
-      (t) => t.rarity
+      (t) => getProfileThemeRarity(t.id, t.rarity, t.tokenPrice)
     );
-  }, [sortMode, styleFilter]);
+  }, [sortMode, styleFilter, rarityFilter]);
 
   const sortedAnimatedBgs = useMemo(() => {
     const base =
       styleFilter === 'new-year'
         ? STORE_ANIMATED_BACKGROUNDS.filter((b) => b.id === 'new-year-snow')
         : STORE_ANIMATED_BACKGROUNDS;
+    const filtered =
+      rarityFilter === 'all'
+        ? base
+        : base.filter((b) => getAnimatedBgRarity(b.id, b.tokenPrice) === rarityFilter);
     return sortByStoreMode(
-      base,
+      filtered,
       sortMode,
       (b) => b.tokenPrice,
-      (b) => b.badge
+      (b) => getAnimatedBgRarity(b.id, b.tokenPrice)
     );
-  }, [sortMode, styleFilter]);
+  }, [sortMode, styleFilter, rarityFilter]);
 
   const sortedChatBgs = useMemo(() => {
     const base =
       styleFilter === 'new-year'
         ? STORE_CHAT_BACKGROUNDS.filter((b) => b.id === 'new-year-night')
         : STORE_CHAT_BACKGROUNDS;
-    return sortByStoreMode(base, sortMode, (b) => b.tokenPrice);
-  }, [sortMode, styleFilter]);
+    const filtered =
+      rarityFilter === 'all'
+        ? base
+        : base.filter((b) => getChatBgRarity(b.id, b.tokenPrice) === rarityFilter);
+    return sortByStoreMode(
+      filtered,
+      sortMode,
+      (b) => b.tokenPrice,
+      (b) => getChatBgRarity(b.id, b.tokenPrice)
+    );
+  }, [sortMode, styleFilter, rarityFilter]);
 
-  const sortedBubbles = useMemo(
-    () => sortByStoreMode(STORE_BUBBLE_OFFERS, sortMode, (b) => b.tokenPrice),
-    [sortMode]
-  );
+  const sortedBubbles = useMemo(() => {
+    const filtered =
+      rarityFilter === 'all'
+        ? STORE_BUBBLE_OFFERS
+        : STORE_BUBBLE_OFFERS.filter(
+            (b) => getBubbleRarity(b.styleId, b.tokenPrice) === rarityFilter
+          );
+    return sortByStoreMode(
+      filtered,
+      sortMode,
+      (b) => b.tokenPrice,
+      (b) => getBubbleRarity(b.styleId, b.tokenPrice)
+    );
+  }, [sortMode, rarityFilter]);
 
-  const sortedOrnaments = useMemo(
-    () =>
-      sortByStoreMode(
-        STORE_ORNAMENTS.filter((o) => !o.exclusiveOnly),
-        sortMode,
-        (o) => o.tokenPrice,
-        (o) => (o.isCrown ? 'Легендарный' : 'Редкий')
-      ),
-    [sortMode]
-  );
+  const sortedOrnaments = useMemo(() => {
+    const base = STORE_ORNAMENTS.filter((o) => !o.exclusiveOnly);
+    const filtered =
+      rarityFilter === 'all'
+        ? base
+        : base.filter((o) => getOrnamentRarity(o.id, o.tokenPrice) === rarityFilter);
+    return sortByStoreMode(
+      filtered,
+      sortMode,
+      (o) => o.tokenPrice,
+      (o) => getOrnamentRarity(o.id, o.tokenPrice)
+    );
+  }, [sortMode, rarityFilter]);
 
   const sortedFrames = useMemo(() => {
     const raw = AVATAR_FRAMES.filter((f) => {
       if (styleFilter === 'new-year') return f.id === 'new-year-wreath';
       return STORE_FRAME_PRICES.some((p) => p.frameId === f.id);
     });
+    const filtered =
+      rarityFilter === 'all'
+        ? raw
+        : raw.filter((f) => getFrameRarity(f.id, f.rarity) === rarityFilter);
     return sortByStoreMode(
-      raw,
+      filtered,
       sortMode,
       (f) =>
         STORE_FRAME_PRICES.find((p) => p.frameId === f.id)?.tokenPrice ?? 90,
-      (f) => f.rarity
+      (f) => getFrameRarity(f.id, f.rarity)
     );
-  }, [sortMode, styleFilter]);
+  }, [sortMode, styleFilter, rarityFilter]);
 
-  const sortedGradientNicks = useMemo(
-    () =>
-      sortByStoreMode(
-        STORE_NICKNAME_COLORS.filter((c) => c.kind === 'gradient'),
-        sortMode,
-        (c) => c.tokenPrice
-      ),
-    [sortMode]
-  );
+  const sortedGradientNicks = useMemo(() => {
+    const base = STORE_NICKNAME_COLORS.filter((c) => c.kind === 'gradient');
+    const filtered =
+      rarityFilter === 'all'
+        ? base
+        : base.filter(
+            (c) => getNicknameColorRarity(c.id, c.tokenPrice) === rarityFilter
+          );
+    return sortByStoreMode(
+      filtered,
+      sortMode,
+      (c) => c.tokenPrice,
+      (c) => getNicknameColorRarity(c.id, c.tokenPrice)
+    );
+  }, [sortMode, rarityFilter]);
 
-  const sortedTitles = useMemo(
-    () => sortByStoreMode(STORE_TITLES, sortMode, (t) => t.tokenPrice),
-    [sortMode]
-  );
+  const sortedTitles = useMemo(() => {
+    const filtered =
+      rarityFilter === 'all'
+        ? STORE_TITLES
+        : STORE_TITLES.filter(
+            (t) => getTitleRarity(t.titleValue, t.tokenPrice) === rarityFilter
+          );
+    return sortByStoreMode(
+      filtered,
+      sortMode,
+      (t) => t.tokenPrice,
+      (t) => getTitleRarity(t.titleValue, t.tokenPrice)
+    );
+  }, [sortMode, rarityFilter]);
 
   const showSortBar =
     activeDept === 'chests' ||
@@ -801,15 +878,6 @@ export function PlansAndStoreView({
           <div className="flex flex-wrap items-center gap-2">
             {socialCredit && (
               <SocialCreditCounterBadge score={socialCredit.score} compact />
-            )}
-
-            {winterEventState && (
-              <div className="min-h-[38px] px-3 rounded-full bg-[#F5F7FC] dark:bg-[#232632] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-1.5">
-                <AnthropicBrandIcon className="w-4 h-4" />
-                <span className="font-mono text-xs font-bold text-[#111318] dark:text-[#F0F2F8] tabular-nums">
-                  {winterEventState.anthropics}
-                </span>
-              </div>
             )}
 
             <button
@@ -1057,13 +1125,20 @@ export function PlansAndStoreView({
               {/* Main EUR Promos Grid (2 Columns) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Main Real Promo Bundle */}
-                <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1D2B53] via-[#273B7A] to-[#4F2D7F] text-white border border-white/15 p-5 flex flex-col justify-between gap-4 shadow-sm min-w-0">
+                <div className="relative overflow-hidden rounded-[26px] m3-store-card-hover bg-gradient-to-br from-[#1D2B53] via-[#273B7A] to-[#4F2D7F] text-white border border-white/15 p-5 flex flex-col justify-between gap-4 shadow-sm min-w-0">
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="px-3 py-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold tracking-wide uppercase">
-                        {STORE_FEATURED_BUNDLE.discountBadge} · -57%
+                      <span className="px-3 py-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold tracking-wide uppercase tabular-nums">
+                        {STORE_FEATURED_BUNDLE.discountBadge} · -
+                        {Math.round(
+                          (1 -
+                            STORE_FEATURED_BUNDLE.eurPrice /
+                              STORE_FEATURED_BUNDLE.oldEurPrice) *
+                            100
+                        )}
+                        %
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold text-sky-100">
+                      <span className="text-[11px] font-semibold text-sky-100/85">
                         Выгодный старт
                       </span>
                     </div>
@@ -1370,62 +1445,6 @@ export function PlansAndStoreView({
                   );
                 })()}
 
-                {/* Anthropic Exchange Promo */}
-                {(() => {
-                  const deadline =
-                    lootInventory?.promoAnthropicDeadline ??
-                    nowTs + 7 * 24 * 60 * 60 * 1000;
-                  const remMs = Math.max(0, deadline - nowTs);
-                  const anthropicBal = winterEventState?.anthropics ?? 0;
-                  const canAfford =
-                    anthropicBal >= STORE_PROMO_ANTHROPIC_EXCHANGE.anthropicCost;
-                  return (
-                    <div className="rounded-[24px] bg-gradient-to-br from-[#3D1D0D] via-[#4A2511] to-[#1D243B] text-white border border-orange-400/35 p-4 flex flex-col justify-between gap-3 shadow-sm min-w-0">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10.5px] font-extrabold uppercase">
-                            {STORE_PROMO_ANTHROPIC_EXCHANGE.badgeText}
-                          </span>
-                          <span className="text-[11px] font-mono text-orange-200 inline-flex items-center gap-1 tabular-nums">
-                            <Clock className="w-3 h-3" />
-                            <span>{formatDaysCountdown(remMs)}</span>
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-14 h-14 rounded-2xl bg-slate-800/80 border border-white/10 p-2 flex items-center justify-center shrink-0">
-                            <AnthropicBrandIcon className="w-9 h-9" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-display text-sm font-bold break-words">
-                              {STORE_PROMO_ANTHROPIC_EXCHANGE.title}
-                            </h3>
-                            <p className="text-[11px] text-white/75 mt-0.5 break-words">
-                              {STORE_PROMO_ANTHROPIC_EXCHANGE.subtitle}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!canAfford || remMs <= 0}
-                        onClick={() => onBuyAnthropicPromo?.()}
-                        className={`w-full min-h-[42px] px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 tabular-nums ${
-                          canAfford && remMs > 0
-                            ? 'bg-orange-500 hover:bg-orange-400 text-white active:scale-[0.97]'
-                            : 'bg-white/10 text-white/60 cursor-not-allowed'
-                        }`}
-                      >
-                        <AnthropicBrandIcon className="w-4 h-4" />
-                        <span>
-                          {canAfford
-                            ? `Обменять за ${STORE_PROMO_ANTHROPIC_EXCHANGE.anthropicCost} Ант.`
-                            : `Нужно ${STORE_PROMO_ANTHROPIC_EXCHANGE.anthropicCost} Ант. (у вас ${anthropicBal})`}
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })()}
-
                 {/* Banana Chest 24h Promo */}
                 {(() => {
                   const deadline =
@@ -1527,31 +1546,49 @@ export function PlansAndStoreView({
 
               {/* Token Combo Bundles (2 Columns) */}
               <div className="space-y-3">
-                <div className="px-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                   <h2 className="font-display text-base font-bold text-[#111318] dark:text-[#F0F2F8] flex items-center gap-2">
                     <Package className="w-4 h-4 shrink-0" style={{ color: 'var(--m3-accent)' }} />
                     <span>{uiTexts.bundlesTitle}</span>
                   </h2>
+                  <span className="text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5]">
+                    Сундуки · Банки · Оретмики и Удача
+                  </span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {STORE_BUNDLE_OFFERS.map((bundle) => {
                     const canAfford = tokenEconomy.balance >= bundle.tokenPrice;
+                    const cycleMs = bundle.flashDurationHours
+                      ? bundle.flashDurationHours * 60 * 60 * 1000
+                      : 0;
+                    const bundleRemainingMs =
+                      cycleMs > 0
+                        ? cycleMs - ((Math.max(0, nowTs - flashAnchorTs)) % cycleMs)
+                        : null;
                     return (
                       <div
                         key={bundle.id}
-                        className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex flex-col justify-between gap-3 shadow-xs min-w-0"
+                        className="rounded-[24px] m3-glass-surface m3-store-card-hover bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.09] p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-xs min-w-0 h-full"
                       >
-                        <div className="space-y-2.5 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
+                        <div className="space-y-3 min-w-0">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
                             <span
                               style={{ backgroundColor: bundle.accentHex }}
-                              className="px-2.5 py-0.5 rounded-full text-white text-[10.5px] font-extrabold uppercase"
+                              className="px-2.5 py-0.5 rounded-full text-white text-[10.5px] font-extrabold uppercase tracking-wide"
                             >
                               {bundle.badgeText}
                             </span>
-                            <span className="text-xs font-mono text-[#7B8194] line-through tabular-nums">
-                              {bundle.oldTokenPrice} ж.
-                            </span>
+                            <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
+                              {bundleRemainingMs !== null && (
+                                <span className="text-amber-600 dark:text-amber-300 font-semibold inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>{formatDaysCountdown(bundleRemainingMs)}</span>
+                                </span>
+                              )}
+                              <span className="text-[#7B8194] line-through">
+                                {bundle.oldTokenPrice} ж.
+                              </span>
+                            </div>
                           </div>
                           <div className="flex items-center gap-3 min-w-0">
                             <span
@@ -1564,15 +1601,15 @@ export function PlansAndStoreView({
                               <MaterialFeatureIcon iconKey={bundle.iconKey} className="w-7 h-7" />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <h3 className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8] break-words">
+                              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#111318] dark:text-[#F0F2F8] break-words leading-snug">
                                 {bundle.title}
                               </h3>
-                              <p className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5] break-words">
+                              <p className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5] break-words leading-snug mt-0.5">
                                 {bundle.subtitle}
                               </p>
                             </div>
                           </div>
-                          <ul className="space-y-1 text-[11.5px] text-[#323746] dark:text-[#D5D9E6] rounded-2xl bg-[#F4F7FC] dark:bg-[#222634] p-3">
+                          <ul className="space-y-1.5 text-[11.5px] text-[#323746] dark:text-[#D5D9E6] rounded-2xl bg-[#F4F7FC] dark:bg-[#222634] p-3">
                             {bundle.highlights.map((line) => (
                               <li key={line} className="flex items-start gap-2 min-w-0">
                                 <Check
@@ -1592,7 +1629,7 @@ export function PlansAndStoreView({
                               ? { backgroundColor: bundle.accentHex, color: '#FFFFFF' }
                               : undefined
                           }
-                          className={`w-full min-h-[42px] px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.97] tabular-nums ${
+                          className={`w-full min-h-[44px] px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all tabular-nums ${
                             canAfford
                               ? 'shadow-xs hover:brightness-105'
                               : 'bg-[#EEF2FA] dark:bg-[#252836] text-[#5A5F72] dark:text-[#9FA4B5]'
@@ -1610,6 +1647,92 @@ export function PlansAndStoreView({
                   })}
                 </div>
               </div>
+
+              {/* Quick Inline Promocode Activation Bar */}
+              {onRedeemPromocode && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const res = onRedeemPromocode(quickPromoInput);
+                    setQuickPromoFeedback({ ok: res.ok, message: res.message });
+                    if (res.ok) setQuickPromoInput('');
+                  }}
+                  className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.09] p-4 sm:p-5 space-y-3 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        style={{
+                          backgroundColor: 'var(--m3-accent-container)',
+                          color: 'var(--m3-on-accent-container)',
+                        }}
+                        className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      >
+                        <Tag className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8]">
+                          Активация промокодов
+                        </h3>
+                        <p className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5]">
+                          Бонусные жетоны, очки репутации и эксклюзивные награды
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWalletSubTab('promocodes');
+                        handleSelectDept('billing');
+                        onTabChange?.('promocodes');
+                      }}
+                      className="text-xs font-semibold hover:underline shrink-0"
+                      style={{ color: 'var(--m3-accent)' }}
+                    >
+                      Все награды →
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={quickPromoInput}
+                      onChange={(e) => {
+                        setQuickPromoInput(e.target.value);
+                        if (quickPromoFeedback) setQuickPromoFeedback(null);
+                      }}
+                      placeholder="Введите промокод..."
+                      aria-label="Быстрый ввод промокода"
+                      className="flex-1 min-w-0 h-11 px-4 rounded-2xl bg-[#F4F7FC] dark:bg-[#232632] border border-black/[0.07] dark:border-white/[0.1] text-sm font-medium text-[#111318] dark:text-[#F0F2F8] placeholder:text-[#8A90A2] focus:outline-none focus:border-[var(--m3-accent)] transition-colors"
+                    />
+                    <button
+                      type="submit"
+                      style={{
+                        backgroundColor: 'var(--m3-accent)',
+                        color: 'var(--m3-on-accent)',
+                      }}
+                      className="min-h-[44px] px-5 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all shrink-0"
+                    >
+                      <Sparkles className="w-4 h-4 shrink-0" />
+                      <span>Активировать</span>
+                    </button>
+                  </div>
+
+                  {quickPromoFeedback && (
+                    <div
+                      role="status"
+                      className={`rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2 border ${
+                        quickPromoFeedback.ok
+                          ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
+                          : 'bg-[#FDECEA] dark:bg-[#49181C]/85 border-[#D93025]/30 text-[#8C1D18] dark:text-[#FFDAD6]'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                      <span>{quickPromoFeedback.message}</span>
+                    </div>
+                  )}
+                </form>
+              )}
 
               {/* Weekly Rotating Promos (2 Columns) */}
               <div className="space-y-3">
@@ -2615,6 +2738,57 @@ export function PlansAndStoreView({
                 })}
               </div>
 
+              {/* 6-Tier Rarity Filter Bar */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playAppSound('tap');
+                    setRarityFilter('all');
+                  }}
+                  style={
+                    rarityFilter === 'all'
+                      ? {
+                          backgroundColor: 'var(--m3-accent)',
+                          color: 'var(--m3-on-accent)',
+                        }
+                      : undefined
+                  }
+                  className={`min-h-[32px] px-3 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 transition-all ${
+                    rarityFilter === 'all'
+                      ? 'border-transparent shadow-xs'
+                      : 'bg-white dark:bg-[#1A1C24] border-black/[0.07] dark:border-white/[0.08] text-[#5A5F72] dark:text-[#9FA4B5]'
+                  }`}
+                >
+                  Все редкости
+                </button>
+                {COSMETIC_RARITY_ORDER.map((rid) => {
+                  const meta = COSMETIC_RARITY_META[rid];
+                  const selected = rarityFilter === rid;
+                  return (
+                    <button
+                      key={rid}
+                      type="button"
+                      onClick={() => {
+                        playAppSound('tap');
+                        setRarityFilter(selected ? 'all' : rid);
+                      }}
+                      className={`min-h-[32px] px-3 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 transition-all inline-flex items-center gap-1.5 ${
+                        selected
+                          ? meta.filterActiveClass
+                          : 'bg-white dark:bg-[#1A1C24] border-black/[0.07] dark:border-white/[0.08] text-[#5A5F72] dark:text-[#9FA4B5] hover:text-[#111318] dark:hover:text-[#F0F2F8]'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: meta.hex }}
+                      />
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* 1-Click New Year Global Theme Activator */}
               {styleFilter === 'new-year' &&
                 onToggleNewYearTheme && (
@@ -2662,11 +2836,17 @@ export function PlansAndStoreView({
                         const owned = ownedSet.has(themeItem.itemId);
                         const equipped =
                           extendedProfile?.activeProfileThemeId === themeItem.id;
+                        const rarityId = getProfileThemeRarity(
+                          themeItem.id,
+                          themeItem.rarity,
+                          themeItem.tokenPrice
+                        );
+                        const rarityMeta = COSMETIC_RARITY_META[rarityId];
                         return (
                           <div
                             key={themeItem.id}
                             style={equipped ? { borderColor: themeItem.accentColor } : undefined}
-                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${
+                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${rarityMeta.cardGlowClass} ${
                               equipped
                                 ? 'border-2 shadow-sm'
                                 : 'border border-black/[0.07] dark:border-white/[0.08]'
@@ -2675,11 +2855,9 @@ export function PlansAndStoreView({
                             <div>
                               <div
                                 style={{ background: themeItem.bannerGradient }}
-                                className="h-18 p-3 flex items-start justify-between text-white"
+                                className="h-18 p-3 flex items-start justify-between text-white gap-2"
                               >
-                                <span className="px-2 py-0.5 rounded-full bg-black/35 backdrop-blur-sm text-[10.5px] font-bold">
-                                  {themeItem.rarity}
-                                </span>
+                                <RarityBadge rarity={rarityId} compact />
                                 <span className="px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-[10.5px] font-semibold inline-flex items-center gap-1">
                                   <MaterialFeatureIcon iconKey={themeItem.iconKey} className="w-3.5 h-3.5 shrink-0" />
                                   <span>{themeItem.effectLabel}</span>
@@ -2792,26 +2970,31 @@ export function PlansAndStoreView({
                           owned &&
                           settings?.animatedBgId === bg.id &&
                           settings?.animatedBgScope !== 'off';
+                        const rarityId = getAnimatedBgRarity(bg.id, bg.tokenPrice);
+                        const rarityMeta = COSMETIC_RARITY_META[rarityId];
                         return (
                           <div
                             key={bg.id}
                             style={active ? { borderColor: bg.previewAccent } : undefined}
-                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${
+                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${rarityMeta.cardGlowClass} ${
                               active
                                 ? 'border-2 shadow-sm'
                                 : 'border border-black/[0.07] dark:border-white/[0.08]'
                             }`}
                           >
                             <div>
-                              <div className="relative h-22 w-full bg-[#0F131F] overflow-hidden p-3 flex items-start justify-between">
+                              <div className="relative h-22 w-full bg-[#0F131F] overflow-hidden p-3 flex items-start justify-between gap-2">
                                 <AnimatedBackdrop
                                   id={bg.id}
                                   className="absolute inset-0"
                                   opacity={0.95}
                                 />
-                                <span className="relative z-10 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-[10.5px] font-bold text-white">
-                                  {bg.badge}
-                                </span>
+                                <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
+                                  <RarityBadge rarity={rarityId} compact />
+                                  <span className="px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-[10px] font-bold text-white">
+                                    {bg.badge}
+                                  </span>
+                                </div>
                                 <span className="relative z-10 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm font-mono text-[10.5px] font-bold text-white tabular-nums inline-flex items-center gap-1">
                                   {owned ? (
                                     <>
@@ -2947,11 +3130,13 @@ export function PlansAndStoreView({
                     {sortedBubbles.map((offer) => {
                       const owned = ownedSet.has(offer.itemId);
                       const active = settings?.bubbleStyle === offer.styleId;
+                      const rarityId = getBubbleRarity(offer.styleId, offer.tokenPrice);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
                       return (
                         <div
                           key={offer.styleId}
                           style={active ? { borderColor: 'var(--m3-accent)' } : undefined}
-                          className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] p-4 flex flex-col justify-between gap-3 ${
+                          className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] p-4 flex flex-col justify-between gap-3 ${rarityMeta.cardGlowClass} ${
                             active
                               ? 'border-2 shadow-xs'
                               : 'border border-black/[0.07] dark:border-white/[0.08]'
@@ -2959,11 +3144,14 @@ export function PlansAndStoreView({
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1.5">
-                                <MaterialFeatureIcon iconKey={offer.iconKey} className="w-4 h-4 shrink-0" />
-                                <span>{offer.name}</span>
-                              </span>
-                              <span className="font-mono text-xs font-bold text-[#111318] dark:text-[#F0F2F8] tabular-nums">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span className="text-xs font-bold text-[#111318] dark:text-[#F0F2F8] inline-flex items-center gap-1.5">
+                                  <MaterialFeatureIcon iconKey={offer.iconKey} className="w-4 h-4 shrink-0" />
+                                  <span>{offer.name}</span>
+                                </span>
+                                <RarityBadge rarity={rarityId} compact />
+                              </div>
+                              <span className="font-mono text-xs font-bold text-[#111318] dark:text-[#F0F2F8] tabular-nums shrink-0">
                                 {owned ? 'Куплено' : `${offer.tokenPrice} ж.`}
                               </span>
                             </div>
@@ -3053,11 +3241,13 @@ export function PlansAndStoreView({
                       {sortedChatBgs.map((bg) => {
                         const owned = ownedSet.has(bg.itemId);
                         const active = settings?.chatBackgroundId === bg.id;
+                        const rarityId = getChatBgRarity(bg.id, bg.tokenPrice);
+                        const rarityMeta = COSMETIC_RARITY_META[rarityId];
                         return (
                           <div
                             key={bg.id}
                             style={active ? { borderColor: 'var(--m3-accent)' } : undefined}
-                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${
+                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] overflow-hidden flex flex-col justify-between ${rarityMeta.cardGlowClass} ${
                               active
                                 ? 'border-2 shadow-xs'
                                 : 'border border-black/[0.07] dark:border-white/[0.08]'
@@ -3066,14 +3256,17 @@ export function PlansAndStoreView({
                             <div>
                               <div
                                 style={{ background: bg.previewGradient }}
-                                className="h-18 p-3 flex items-end justify-between text-white"
+                                className="h-18 p-3 flex flex-col justify-between text-white"
                               >
-                                <span className="px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm text-[11px] font-bold inline-flex items-center gap-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <RarityBadge rarity={rarityId} compact />
+                                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10.5px] font-mono font-bold tabular-nums">
+                                    {owned ? 'В коллекции' : `${bg.tokenPrice} ж.`}
+                                  </span>
+                                </div>
+                                <span className="self-start px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm text-[11px] font-bold inline-flex items-center gap-1.5">
                                   <MaterialFeatureIcon iconKey={bg.iconKey} className="w-3.5 h-3.5 shrink-0" />
                                   <span>{bg.name}</span>
-                                </span>
-                                <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10.5px] font-mono font-bold tabular-nums">
-                                  {owned ? 'В коллекции' : `${bg.tokenPrice} ж.`}
                                 </span>
                               </div>
                               <p className="p-4 pb-2 text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
@@ -3147,11 +3340,13 @@ export function PlansAndStoreView({
                       const equipped = orn.isCrown
                         ? Boolean(owned && (extendedProfile?.crownEquipped ?? isVipActive))
                         : extendedProfile?.activeOrnamentId === orn.id;
+                      const rarityId = getOrnamentRarity(orn.id, orn.tokenPrice);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
 
                       return (
                         <div
                           key={orn.id}
-                          className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0"
+                          className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0 ${rarityMeta.cardGlowClass}`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span
@@ -3165,6 +3360,9 @@ export function PlansAndStoreView({
                               )}
                             </span>
                             <div className="min-w-0 flex-1">
+                              <div className="mb-1">
+                                <RarityBadge rarity={rarityId} compact />
+                              </div>
                               <div className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8] break-words">
                                 {orn.name}
                               </div>
@@ -3250,11 +3448,13 @@ export function PlansAndStoreView({
                           Boolean(winterEventState?.unlockedFrames.includes(frame.id)) ||
                           isVipActive;
                         const equipped = activeAvatarFrameId === frame.id;
+                        const rarityId = getFrameRarity(frame.id, frame.rarity);
+                        const rarityMeta = COSMETIC_RARITY_META[rarityId];
 
                         return (
                           <div
                             key={frame.id}
-                            className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0"
+                            className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0 ${rarityMeta.cardGlowClass}`}
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <span
@@ -3269,8 +3469,8 @@ export function PlansAndStoreView({
                                 </span>
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="text-[10.5px] font-bold text-[#5A5F72] dark:text-[#9FA4B5]">
-                                  {frame.rarity}
+                                <div className="mb-1">
+                                  <RarityBadge rarity={rarityId} compact />
                                 </div>
                                 <div className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8] break-words inline-flex items-center gap-1.5">
                                   <MaterialFeatureIcon iconKey={frame.iconKey} className="w-4 h-4 shrink-0" />
@@ -3397,6 +3597,8 @@ export function PlansAndStoreView({
                     {sortedGradientNicks.map((col) => {
                       const owned = ownedSet.has(col.itemId);
                       const equipped = extendedProfile?.nicknameColorId === col.id;
+                      const rarityId = getNicknameColorRarity(col.id, col.tokenPrice);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
                       const sampleProps = getNicknameRenderProps(
                         col.id,
                         'font-display text-base font-extrabold break-words'
@@ -3404,7 +3606,7 @@ export function PlansAndStoreView({
                       return (
                         <div
                           key={col.id}
-                          className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0"
+                          className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0 ${rarityMeta.cardGlowClass}`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span
@@ -3414,6 +3616,9 @@ export function PlansAndStoreView({
                               <MaterialFeatureIcon iconKey={col.iconKey} className="w-6 h-6" />
                             </span>
                             <div className="min-w-0 flex-1">
+                              <div className="mb-1">
+                                <RarityBadge rarity={rarityId} compact />
+                              </div>
                               <div className={sampleProps.className} style={sampleProps.style}>
                                 {previewUserName}
                               </div>
@@ -3502,17 +3707,22 @@ export function PlansAndStoreView({
                         ownedSet.has(item.itemId) ||
                         Boolean(fortuneWheelState?.unlockedTitles.includes(item.titleValue));
                       const equipped = fortuneWheelState?.activeTitle === item.titleValue;
+                      const rarityId = getTitleRarity(item.titleValue, item.tokenPrice);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
 
                       return (
                         <div
                           key={item.id}
-                          className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0"
+                          className={`rounded-[24px] m3-glass-surface bg-white dark:bg-[#1A1C24] border border-black/[0.07] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3 min-w-0 ${rarityMeta.cardGlowClass}`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-white/10 p-2 flex items-center justify-center shrink-0">
                               <TitleBrandIcon className="w-full h-full object-contain rounded-lg" />
                             </span>
                             <div className="min-w-0 flex-1">
+                              <div className="mb-1">
+                                <RarityBadge rarity={rarityId} compact />
+                              </div>
                               <div className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8] break-words">
                                 {item.titleValue}
                               </div>
@@ -3575,8 +3785,37 @@ export function PlansAndStoreView({
                       );
                     })}
                   </div>
+                  {sortedTitles.length === 0 && (
+                    <div className="rounded-[22px] bg-white dark:bg-[#1A1C24] border border-black/[0.06] dark:border-white/[0.08] p-6 text-center text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
+                      В этой категории нет предметов выбранной редкости.
+                    </div>
+                  )}
                 </section>
               )}
+
+              {rarityFilter !== 'all' &&
+                ((styleFilter === 'themes' && sortedThemes.length === 0) ||
+                  (styleFilter === 'live-bg' && sortedAnimatedBgs.length === 0) ||
+                  (styleFilter === 'chats' &&
+                    sortedBubbles.length === 0 &&
+                    sortedChatBgs.length === 0) ||
+                  (styleFilter === 'decor' &&
+                    sortedOrnaments.length === 0 &&
+                    sortedFrames.length === 0) ||
+                  (styleFilter === 'nicknames' && sortedGradientNicks.length === 0)) && (
+                  <div className="rounded-[22px] bg-white dark:bg-[#1A1C24] border border-black/[0.06] dark:border-white/[0.08] p-6 text-center space-y-2">
+                    <div className="text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5]">
+                      В этой вкладке нет предметов редкости «{COSMETIC_RARITY_META[rarityFilter].label}».
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRarityFilter('all')}
+                      className="min-h-[34px] px-4 rounded-full bg-[#EEF2FA] dark:bg-[#232632] text-xs font-semibold text-[#111318] dark:text-[#F0F2F8]"
+                    >
+                      Показать все редкости
+                    </button>
+                  </div>
+                )}
             </div>
           )}
 
@@ -3780,7 +4019,7 @@ export function PlansAndStoreView({
 
               {walletSubTab === 'history' && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="rounded-[22px] bg-white dark:bg-[#1A1C24] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-1">
                       <div className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5]">Жетоны</div>
                       <div className="font-mono text-xl font-bold text-[#111318] dark:text-[#F0F2F8] tabular-nums flex items-center gap-1.5">
@@ -3799,12 +4038,6 @@ export function PlansAndStoreView({
                       <div className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5]">Кредит</div>
                       <div className="font-mono text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         {socialCredit?.score ?? 100}
-                      </div>
-                    </div>
-                    <div className="rounded-[22px] bg-white dark:bg-[#1A1C24] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-1">
-                      <div className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5]">Антропики</div>
-                      <div className="font-mono text-xl font-bold text-orange-500 tabular-nums">
-                        {winterEventState?.anthropics ?? 0}
                       </div>
                     </div>
                     <div className="rounded-[22px] bg-white dark:bg-[#1A1C24] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-1">

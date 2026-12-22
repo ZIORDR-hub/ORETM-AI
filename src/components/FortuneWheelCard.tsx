@@ -10,9 +10,7 @@ import {
   type FortuneSegment,
   type FortuneWheelState,
 } from '../utils/fortuneWheel';
-import { ANTHROPIC_ICON_SRC } from '../utils/winterEventPass';
 import {
-  AnthropicBrandIcon,
   BRAND_ICON_PATHS,
   FrameBrandIcon,
   OretmikBrandIcon,
@@ -36,8 +34,6 @@ function getWheelSegmentIconHref(kind: FortuneSegment['kind']): string {
       return BRAND_ICON_PATHS.frame;
     case 'title':
       return BRAND_ICON_PATHS.title;
-    case 'anthropic':
-      return ANTHROPIC_ICON_SRC;
   }
 }
 
@@ -55,8 +51,6 @@ function WheelPrizeBrandIcon({ kind }: { kind: FortuneSegment['kind'] }) {
       return <FrameBrandIcon className="w-5 h-5" />;
     case 'title':
       return <TitleBrandIcon className="w-5 h-5" />;
-    case 'anthropic':
-      return <AnthropicBrandIcon className="w-5 h-5" />;
   }
 }
 
@@ -176,10 +170,10 @@ export function FortuneWheelCard({
           <div className="min-w-0">
             <h3 className="font-display text-base font-semibold text-[#111318] dark:text-[#F0F2F8] flex items-center gap-1.5">
               <span>Колесо Фортуны ZIORDR</span>
-              <AnthropicBrandIcon className="w-4 h-4 shrink-0" />
+              <VipBrandIcon className="w-4 h-4 shrink-0" />
             </h3>
             <p className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
-              1 бесплатный запуск раз в 3 дня (72 ч) · VIP 10 мин, Антропики, жетоны, рамки и титулы
+              1 бесплатный запуск раз в 3 дня (72 ч) · VIP 10 мин, Оретмики, жетоны, рамки и титулы
             </p>
           </div>
         </div>

@@ -220,8 +220,7 @@ export function BananaChestSvg({
 }
 
 /**
- * Minimalist Google Material You Oretmik currency icon:
- * Dark blue pentagon with bright cyan geometric facet core
+ * Material 3 Expressive / iOS multi-facet Oretmik crystal emblem
  */
 export function OretmikBrandIcon({
   size,
@@ -243,33 +242,47 @@ export function OretmikBrandIcon({
       style={dimensionStyle}
       className={`inline-block shrink-0 align-middle select-none ${className}`}
     >
-      {/* Outer dark-blue pentagon */}
+      <defs>
+        <linearGradient id="oretmikFacetOuter" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="50%" stopColor="#2563EB" />
+          <stop offset="100%" stopColor="#1E3A8A" />
+        </linearGradient>
+        <linearGradient id="oretmikFacetInner" x1="8" y1="7" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E0F2FE" />
+          <stop offset="55%" stopColor="#67E8F9" />
+          <stop offset="100%" stopColor="#0284C7" />
+        </linearGradient>
+      </defs>
       <polygon
-        points="16,2.2 29.2,11.8 24.2,27.5 7.8,27.5 2.8,11.8"
-        fill="#1E3A8A"
-        stroke="#2563EB"
-        strokeWidth="1.6"
+        points="16,2 29.4,11.6 24.4,27.8 7.6,27.8 2.6,11.6"
+        fill="url(#oretmikFacetOuter)"
+        stroke="#60A5FA"
+        strokeWidth="1.4"
         strokeLinejoin="round"
       />
-      {/* Inner faceted blue bevel */}
       <polygon
-        points="16,5.2 26,12.5 22.2,24.6 9.8,24.6 6,12.5"
+        points="16,5.2 26.2,12.5 22.3,24.8 9.7,24.8 5.8,12.5"
         fill="#1D4ED8"
-        fillOpacity="0.85"
+        fillOpacity="0.65"
       />
-      {/* Cyan geometric inner pentagon/prism */}
       <polygon
-        points="16,8.2 22.8,13.2 20.2,21.5 11.8,21.5 9.2,13.2"
-        fill="#22D3EE"
-        fillOpacity="0.28"
-        stroke="#67E8F9"
-        strokeWidth="1.5"
+        points="16,7.6 23,13 20.4,21.8 11.6,21.8 9,13"
+        fill="url(#oretmikFacetInner)"
+        fillOpacity="0.34"
+        stroke="#A5F3FC"
+        strokeWidth="1.4"
         strokeLinejoin="round"
       />
-      {/* Bright geometric star-core */}
-      <polygon
-        points="16,10.8 18,14.5 21.5,15.6 18.2,17.8 18.8,21 16,19 13.2,21 13.8,17.8 10.5,15.6 14,14.5"
-        fill="#A5F3FC"
+      <path
+        d="M16 7.6L16 21.8M9 13L23 13"
+        stroke="#E0F2FE"
+        strokeOpacity="0.45"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M16 10.2L17.9 14.3L22 16L17.9 17.7L16 21.8L14.1 17.7L10 16L14.1 14.3Z"
+        fill="#ECFEFF"
       />
     </svg>
   );
@@ -830,33 +843,34 @@ export function StoreBrandIcon({
       className={`inline-block shrink-0 align-middle select-none ${className}`}
     >
       <path
-        d="M5.2 8.5C5.35 7.1 6.53 6 7.95 6H16.05C17.47 6 18.65 7.1 18.8 8.5L19.65 16.95C19.86 19.04 18.22 20.85 16.12 20.85H7.88C5.78 20.85 4.14 19.04 4.35 16.95L5.2 8.5Z"
+        d="M5 8.6C5.2 7.15 6.42 6 7.9 6H16.1C17.58 6 18.8 7.15 19 8.6L19.8 17C20.02 19.15 18.35 21 16.2 21H7.8C5.65 21 3.98 19.15 4.2 17L5 8.6Z"
         fill="currentColor"
-        fillOpacity="0.16"
+        fillOpacity="0.18"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="1.75"
         strokeLinejoin="round"
       />
       <path
-        d="M8.75 7.25V5.75C8.75 3.95 10.2 2.5 12 2.5C13.8 2.5 15.25 3.95 15.25 5.75V7.25"
+        d="M6.2 10.5H17.8L18.4 16.8C18.55 18.3 17.35 19.6 15.85 19.6H8.15C6.65 19.6 5.45 18.3 5.6 16.8L6.2 10.5Z"
+        fill="currentColor"
+        fillOpacity="0.1"
+      />
+      <path
+        d="M8.8 7.4V5.7C8.8 3.93 10.23 2.5 12 2.5C13.77 2.5 15.2 3.93 15.2 5.7V7.4"
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
       <path
-        d="M5.4 10.75C6.55 11.75 8.1 11.75 9.25 10.75C10.4 11.75 11.95 11.75 13.1 10.75C14.25 11.75 15.8 11.75 16.95 10.75C17.65 11.35 18.2 11.45 18.75 11.3"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M12 12.2L13.15 14.3L15.4 14.65L13.78 16.2L14.15 18.4L12 17.28L9.85 18.4L10.22 16.2L8.6 14.65L10.85 14.3L12 12.2Z"
+        fill="currentColor"
       />
-      <circle cx="12" cy="15.7" r="1.45" fill="currentColor" />
     </svg>
   );
 }
 
 /**
- * Minimalist Google Material You 3-leaf clover / shamrock vector icon for Luck Level
+ * Material 3 / iOS layered 4-petal clover emblem for Luck Level
  */
 export function CloverLuckIcon({
   size,
@@ -878,46 +892,43 @@ export function CloverLuckIcon({
       style={dimensionStyle}
       className={`inline-block shrink-0 align-middle select-none ${className}`}
     >
-      {/* Top Leaf */}
       <path
-        d="M12 10.8C9.8 10.8 8.4 8.9 8.4 6.7C8.4 4.7 10 3.2 12 3.2C14 3.2 15.6 4.7 15.6 6.7C15.6 8.9 14.2 10.8 12 10.8Z"
+        d="M12 10.6C9.5 10.6 7.8 8.7 7.8 6.4C7.8 4.4 9.5 2.8 12 2.8C14.5 2.8 16.2 4.4 16.2 6.4C16.2 8.7 14.5 10.6 12 10.6Z"
         fill="currentColor"
-        fillOpacity="0.22"
+        fillOpacity="0.28"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.65"
         strokeLinejoin="round"
       />
-      {/* Left Leaf */}
       <path
-        d="M10.9 12.1C10.9 14.3 9 15.8 6.8 15.8C4.8 15.8 3.2 14.2 3.2 12.1C3.2 10.1 4.8 8.5 6.8 8.5C9 8.5 10.9 10 10.9 12.1Z"
+        d="M10.7 11.9C10.7 14.3 8.8 16 6.5 16C4.4 16 2.8 14.4 2.8 11.9C2.8 9.4 4.4 7.8 6.5 7.8C8.8 7.8 10.7 9.5 10.7 11.9Z"
         fill="currentColor"
-        fillOpacity="0.22"
+        fillOpacity="0.28"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.65"
         strokeLinejoin="round"
       />
-      {/* Right Leaf */}
       <path
-        d="M13.1 12.1C13.1 10 15 8.5 17.2 8.5C19.2 8.5 20.8 10.1 20.8 12.1C20.8 14.2 19.2 15.8 17.2 15.8C15 15.8 13.1 14.3 13.1 12.1Z"
+        d="M13.3 11.9C13.3 9.5 15.2 7.8 17.5 7.8C19.6 7.8 21.2 9.4 21.2 11.9C21.2 14.4 19.6 16 17.5 16C15.2 16 13.3 14.3 13.3 11.9Z"
         fill="currentColor"
-        fillOpacity="0.22"
+        fillOpacity="0.28"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.65"
         strokeLinejoin="round"
       />
-      {/* Curved Stem */}
       <path
-        d="M12 12.2C12 15.5 12.7 18.6 15.2 20.8"
+        d="M12 12.6C12 15.8 12.8 18.8 15.5 21.1"
         stroke="currentColor"
-        strokeWidth="1.85"
+        strokeWidth="1.95"
         strokeLinecap="round"
       />
+      <circle cx="12" cy="11.6" r="1.4" fill="currentColor" />
     </svg>
   );
 }
 
 /**
- * Minimalist Google Material You Glass Jar vector icon with 4 tiers (including Titanium) & progressive SVG cracks
+ * Crisp Material 3 / iOS Glass Jar icon with volumetric shading, liquid gloss & progressive SVG cracks
  */
 export function GlassJarBrandIcon({
   tier = 'plain',
@@ -939,10 +950,10 @@ export function GlassJarBrandIcon({
     tier === 'titanium'
       ? {
           glass: '#1E1B4B',
-          glassOpacity: 0.86,
+          glassOpacity: 0.88,
           stroke: '#6366F1',
           lid: '#312E81',
-          highlight: '#22D3EE',
+          highlight: '#67E8F9',
           core: '#818CF8',
           crackStroke: '#22D3EE',
           label: 'Титановая банка',
@@ -950,31 +961,31 @@ export function GlassJarBrandIcon({
       : tier === 'tinted'
       ? {
           glass: '#1E293B',
-          glassOpacity: 0.72,
+          glassOpacity: 0.76,
           stroke: '#F59E0B',
           lid: '#D97706',
-          highlight: '#FDE047',
+          highlight: '#FEF08A',
           core: '#F59E0B',
           crackStroke: '#FFFFFF',
           label: 'Тонированная банка',
         }
       : tier === 'dense'
       ? {
-          glass: '#0D9488',
-          glassOpacity: 0.28,
+          glass: '#0F766E',
+          glassOpacity: 0.34,
           stroke: '#14B8A6',
-          lid: '#0F766E',
-          highlight: '#99F6E4',
+          lid: '#115E59',
+          highlight: '#CCFBF1',
           core: '#2DD4BF',
           crackStroke: '#FFFFFF',
           label: 'Плотная банка',
         }
       : {
-          glass: '#38BDF8',
-          glassOpacity: 0.16,
+          glass: '#0284C7',
+          glassOpacity: 0.2,
           stroke: '#38BDF8',
-          lid: '#64748B',
-          highlight: '#E0F2FE',
+          lid: '#475569',
+          highlight: '#F0F9FF',
           core: '#7DD3FC',
           crackStroke: '#FFFFFF',
           label: 'Обычная банка',
@@ -991,69 +1002,63 @@ export function GlassJarBrandIcon({
       style={dimensionStyle}
       className={`inline-block shrink-0 align-middle select-none ${className}`}
     >
-      {/* Jar Lid */}
       <rect
-        x="9.5"
-        y="3.5"
-        width="13"
-        height="3.4"
-        rx="1.4"
+        x="9.2"
+        y="3.2"
+        width="13.6"
+        height="3.8"
+        rx="1.6"
         fill={palette.lid}
         stroke={palette.stroke}
-        strokeWidth="1.2"
+        strokeWidth="1.25"
       />
-      {/* Jar Neck & Armored Body */}
+      <path d="M11 4.8H21" stroke={palette.highlight} strokeOpacity="0.55" strokeWidth="1" strokeLinecap="round" />
       <path
-        d="M10.5 7H21.5V9.1C21.5 9.5 22 9.9 22.8 10.4C24.2 11.2 25 12.6 25 14.3V24.6C25 26.8 23.2 28.5 21 28.5H11C8.8 28.5 7 26.8 7 24.6V14.3C7 12.6 7.8 11.2 9.2 10.4C10 9.9 10.5 9.5 10.5 9.1V7Z"
+        d="M10.4 7H21.6V9.1C21.6 9.5 22.1 9.9 22.9 10.4C24.3 11.2 25.1 12.6 25.1 14.3V24.7C25.1 26.9 23.3 28.6 21.1 28.6H10.9C8.7 28.6 6.9 26.9 6.9 24.7V14.3C6.9 12.6 7.7 11.2 9.1 10.4C9.9 9.9 10.4 9.5 10.4 9.1V7Z"
         fill={palette.glass}
         fillOpacity={palette.glassOpacity}
         stroke={palette.stroke}
-        strokeWidth={tier === 'titanium' ? '2.35' : tier === 'dense' ? '2.1' : '1.7'}
+        strokeWidth={tier === 'titanium' ? '2.3' : tier === 'dense' ? '2.05' : '1.7'}
         strokeLinejoin="round"
       />
-      {/* Titanium Ribbing & Cyan Armor Rivets */}
       {tier === 'titanium' && (
         <>
           <path
-            d="M7.8 15.2H24.2M7.8 21.8H24.2"
+            d="M7.6 15H24.4M7.6 22H24.4"
             stroke="#22D3EE"
-            strokeOpacity="0.48"
-            strokeWidth="1.1"
+            strokeOpacity="0.52"
+            strokeWidth="1.15"
           />
-          <circle cx="9.6" cy="12.2" r="0.9" fill="#22D3EE" />
-          <circle cx="22.4" cy="12.2" r="0.9" fill="#22D3EE" />
+          <circle cx="9.6" cy="12.2" r="0.95" fill="#22D3EE" />
+          <circle cx="22.4" cy="12.2" r="0.95" fill="#22D3EE" />
           <path
-            d="M16 11.8L18.4 15.2L16 18.8L13.6 15.2Z"
+            d="M16 11.8L18.5 15.2L16 18.8L13.5 15.2Z"
             fill="#22D3EE"
-            fillOpacity="0.34"
+            fillOpacity="0.38"
             stroke="#67E8F9"
-            strokeWidth="0.9"
+            strokeWidth="0.95"
           />
         </>
       )}
-      {/* Inner Shimmer Core */}
       <path
-        d="M9.4 17.5C11.8 16.5 14.4 18.2 16.8 17.4C19 16.7 20.8 17.2 22.6 18V24.3C22.6 25.4 21.7 26.3 20.6 26.3H11.4C10.3 26.3 9.4 25.4 9.4 24.3V17.5Z"
+        d="M9.2 17.5C11.6 16.4 14.3 18.2 16.8 17.4C19 16.6 20.8 17.2 22.8 18V24.4C22.8 25.5 21.8 26.4 20.7 26.4H11.3C10.2 26.4 9.2 25.5 9.2 24.4V17.5Z"
         fill={palette.core}
-        fillOpacity={tier === 'titanium' ? 0.32 : tier === 'tinted' ? 0.35 : 0.28}
+        fillOpacity={tier === 'titanium' ? 0.36 : tier === 'tinted' ? 0.38 : 0.3}
       />
-      {/* Glass Highlight Specular */}
       <path
-        d="M10.3 13.4V22.4"
+        d="M10.1 13V22.8"
         stroke={palette.highlight}
-        strokeWidth="1.5"
+        strokeWidth="1.65"
         strokeLinecap="round"
-        strokeOpacity="0.82"
+        strokeOpacity="0.88"
       />
-      <circle cx="19.5" cy="14" r="1.1" fill={palette.highlight} fillOpacity="0.85" />
-
-      {/* Progressive SVG Cracks */}
+      <circle cx="19.6" cy="13.8" r="1.2" fill={palette.highlight} fillOpacity="0.9" />
       {c > 0.08 && (
         <path
           d="M16 11.2L14.4 15.1L16.9 17.8L15.1 21"
           stroke={palette.crackStroke}
           strokeOpacity="0.94"
-          strokeWidth="1.35"
+          strokeWidth="1.4"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -1072,7 +1077,7 @@ export function GlassJarBrandIcon({
           d="M15.1 21L18.8 24.8M15.1 21L11.2 24.2M18.6 11.8L21.5 14.3"
           stroke={palette.crackStroke}
           strokeOpacity="0.98"
-          strokeWidth="1.35"
+          strokeWidth="1.4"
           strokeLinecap="round"
         />
       )}
@@ -1185,7 +1190,7 @@ export function AdventBrandIcon({
 }
 
 /**
- * Minimalist Google Material You Banana vector icon
+ * Material 3 / iOS Banana vector icon with sculpted curve & highlight
  */
 export function BananaBrandIcon({
   size,
@@ -1208,19 +1213,114 @@ export function BananaBrandIcon({
       className={`inline-block shrink-0 align-middle select-none ${className}`}
     >
       <path
-        d="M17.8 4.4C19 7.8 18.2 13.6 14 17.1C10.5 20 5.9 19.6 4 17.6C7.6 17.6 11.2 15.5 13.5 12.2C15.3 9.7 15.9 6.8 15.8 4.5L17.8 4.4Z"
+        d="M18 4.4C19.2 8 18.2 14.1 13.8 17.5C10.2 20.3 5.5 19.7 3.8 17.5C7.6 17.5 11.3 15.3 13.6 12C15.4 9.5 16 6.7 15.9 4.5L18 4.4Z"
         fill="#FACC15"
-        fillOpacity="0.4"
+        fillOpacity="0.48"
         stroke="#CA8A04"
         strokeWidth="1.7"
         strokeLinejoin="round"
       />
       <path
-        d="M16.2 4.2L17.6 3.1"
-        stroke="#854D0E"
-        strokeWidth="1.7"
+        d="M16.2 6.8C15.7 10.1 13.5 13.7 9.6 16.4"
+        stroke="#FEF9C3"
+        strokeWidth="1.35"
         strokeLinecap="round"
       />
+      <path
+        d="M16.2 4.2L17.8 2.9"
+        stroke="#854D0E"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Season 1 Battle Pass Shield & Gold Star Emblem (Brawl Stars / Fortnite inspired)
+ */
+export function Season1PassIcon({
+  size,
+  className = 'w-5 h-5',
+  alt = 'Боевой пропуск Сезон 1',
+  style,
+}: BrandIconProps) {
+  const dimensionStyle: CSSProperties | undefined =
+    typeof size === 'number'
+      ? { width: size, height: size, ...style }
+      : style;
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      role="img"
+      aria-label={alt}
+      style={dimensionStyle}
+      className={`inline-block shrink-0 align-middle select-none ${className}`}
+    >
+      <path
+        d="M12 2.4L19.6 5.4V11.3C19.6 16.1 16.4 19.9 12 21.6C7.6 19.9 4.4 16.1 4.4 11.3V5.4L12 2.4Z"
+        fill="#F59E0B"
+        fillOpacity="0.22"
+        stroke="#F59E0B"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 4.8L17.4 7V11.4C17.4 15 15.1 17.9 12 19.3C8.9 17.9 6.6 15 6.6 11.4V7L12 4.8Z"
+        fill="#EA580C"
+        fillOpacity="0.24"
+      />
+      <path
+        d="M12 7.5L13.3 10.2L16.2 10.6L14.1 12.6L14.6 15.5L12 14.1L9.4 15.5L9.9 12.6L7.8 10.6L10.7 10.2L12 7.5Z"
+        fill="#FDE047"
+        stroke="#B45309"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Secret /depnut Casino 777 Slot Emblem
+ */
+export function Casino777Icon({
+  size,
+  className = 'w-5 h-5',
+  alt = 'Казино ORETM 777',
+  style,
+}: BrandIconProps) {
+  const dimensionStyle: CSSProperties | undefined =
+    typeof size === 'number'
+      ? { width: size, height: size, ...style }
+      : style;
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      role="img"
+      aria-label={alt}
+      style={dimensionStyle}
+      className={`inline-block shrink-0 align-middle select-none ${className}`}
+    >
+      <rect
+        x="2.8"
+        y="4.5"
+        width="18.4"
+        height="15"
+        rx="4"
+        fill="#7F1D1D"
+        fillOpacity="0.26"
+        stroke="#F59E0B"
+        strokeWidth="1.75"
+      />
+      <rect x="5.4" y="8" width="3.8" height="8" rx="1.2" fill="#FEF08A" fillOpacity="0.25" stroke="#FDE047" strokeWidth="1" />
+      <rect x="10.1" y="8" width="3.8" height="8" rx="1.2" fill="#FEF08A" fillOpacity="0.25" stroke="#FDE047" strokeWidth="1" />
+      <rect x="14.8" y="8" width="3.8" height="8" rx="1.2" fill="#FEF08A" fillOpacity="0.25" stroke="#FDE047" strokeWidth="1" />
+      <path d="M6.4 10.2H8.3L7 13.8M11.1 10.2H13L11.7 13.8M15.8 10.2H17.7L16.4 13.8" stroke="#FDE047" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

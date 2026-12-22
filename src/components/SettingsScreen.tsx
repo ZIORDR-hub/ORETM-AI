@@ -6,11 +6,13 @@ import {
   Bell,
   BookOpen,
   Brain,
+  Briefcase,
   Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   Clapperboard,
   Clock,
   Copy,
@@ -24,6 +26,7 @@ import {
   EyeOff,
   FileJson,
   FileText,
+  Folder,
   Gauge,
   Globe,
   HardDrive,
@@ -41,9 +44,11 @@ import {
   LogOut,
   Mail,
   MessageSquare,
+  MessageSquarePlus,
   Mic,
   Monitor,
   Moon,
+  MoreHorizontal,
   Newspaper,
   Palette,
   Play,
@@ -59,6 +64,7 @@ import {
   Smile,
   Sparkles,
   Square,
+  SquarePen,
   Star,
   Sun,
   Tag,
@@ -149,6 +155,7 @@ import {
   playAppSound,
   playJarShatterSound,
   playJarTapSound,
+  playRewardStingerSfx,
   playSocialCreditEventSound,
   readAudioFileAsDataUrl,
 } from '../utils/soundEngine';
@@ -288,6 +295,9 @@ interface SettingsScreenProps {
   activeAvatarFrameId?: import('../utils/winterEventPass').AvatarFrameId | null;
   showCrown?: boolean;
   onImportFullBackup?: (payload: unknown) => { ok: boolean; message: string };
+  onStartNewChat?: () => void;
+  onOpenChatSearch?: () => void;
+  onSelectChatSession?: (sessionId: string) => void;
 }
 
 const OPENROUTER_FREE_MODEL_IDS: OpenRouterModelId[] = [
@@ -527,6 +537,9 @@ export function SettingsScreen({
   activeAvatarFrameId = null,
   showCrown = false,
   onImportFullBackup,
+  onStartNewChat,
+  onOpenChatSearch,
+  onSelectChatSession,
 }: SettingsScreenProps) {
   const { language, t, isRtl, languageMeta } = useI18n();
   const s = getSettingsI18n(language);
@@ -541,6 +554,12 @@ export function SettingsScreen({
   const subscreen: SettingsSubscreen =
     subscreenStack[subscreenStack.length - 1] ?? 'root';
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSettingsSearchBar, setShowSettingsSearchBar] = useState(false);
+  const [showQuickMenu, setShowQuickMenu] = useState(false);
+  const [showChatHistorySearchModal, setShowChatHistorySearchModal] = useState(false);
+  const [chatHistoryQuery, setChatHistoryQuery] = useState('');
+  const [showNewChatModePicker, setShowNewChatModePicker] = useState(false);
+  const [showMoreSettingsSections, setShowMoreSettingsSections] = useState(false);
   const [voiceLangSearch, setVoiceLangSearch] = useState('');
   const [activePickerModal, setActivePickerModal] = useState<PickerModalKind | null>(null);
   const [openCustSections, setOpenCustSections] = useState<{
@@ -746,7 +765,13 @@ export function SettingsScreen({
         id: 'theme',
         label: 'Оболочка и CSS-тема',
         status: accent ? 'ok' : 'warn',
-        detail: `${shell === 'liquid-glass' ? 'Liquid Glass (iOS 26 / HyperOS 4)' : 'Material You (Android 15)'} · Акцент ${accent || 'стандарт'}`,
+        detail: `${
+          shell === 'dola-dark'
+            ? 'Dola / iOS Dark (OLED)'
+            : shell === 'liquid-glass'
+            ? 'Liquid Glass (iOS 26 / HyperOS 4)'
+            : 'Material You (Android 15)'
+        } · Акцент ${accent || 'стандарт'}`,
       });
     } catch {
       items.push({
@@ -883,6 +908,11 @@ export function SettingsScreen({
         initialSubscreen === 'root' ? ['root'] : ['root', initialSubscreen]
       );
       setSearchQuery('');
+      setShowSettingsSearchBar(false);
+      setShowQuickMenu(false);
+      setShowChatHistorySearchModal(false);
+      setChatHistoryQuery('');
+      setShowNewChatModePicker(false);
       setVoiceLangSearch('');
       setActivePickerModal(null);
       setConfirmClearChats(false);
@@ -1156,7 +1186,9 @@ export function SettingsScreen({
         id: 'customization',
         title: t.customizationTitle,
         subtitle: `${
-          settings.shellStyle === 'liquid-glass'
+          settings.shellStyle === 'dola-dark'
+            ? 'Dola / iOS Dark'
+            : settings.shellStyle === 'liquid-glass'
             ? 'Жидкое стекло (iOS 26 / HyperOS 4)'
             : f.designSystems[settings.designSystem].title
         } · ${f.fontFamilies[settings.fontFamily].title} · ${
@@ -1613,6 +1645,41 @@ export function SettingsScreen({
       ? { type: 'spring' as const, stiffness: 420, damping: 26 }
       : { duration: winDuration, ease: winEase };
 
+  const isDolaDark = settings.shellStyle === 'dola-dark';
+  const activeNewChatMode = settings.newChatDefaultMode ?? 'chat';
+  const newChatModeLabel =
+    activeNewChatMode === 'map'
+      ? 'Карта'
+      : activeNewChatMode === 'music'
+      ? 'Музыка'
+      : activeNewChatMode === 'shopping'
+      ? 'Товары'
+      : activeNewChatMode === 'image'
+      ? 'Фото'
+      : 'Чат';
+  const activeWorkDepthLabel =
+    settings.aiDepth === 'deep'
+      ? 'Глубокий'
+      : settings.aiDepth === 'fast'
+      ? 'Быстрый'
+      : 'Сбалансированный';
+  const usedStorageLabel =
+    storageSizes.totalBytes < 1024 * 1024
+      ? `${(storageSizes.totalBytes / 1024).toFixed(0)} KB`
+      : `${(storageSizes.totalBytes / (1024 * 1024)).toFixed(1)} MB`;
+
+  const chatSearchMatches = useMemo(() => {
+    const q = chatHistoryQuery.trim().toLowerCase();
+    const sorted = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
+    if (!q) return sorted.slice(0, 20);
+    return sorted
+      .filter((sess) => {
+        if (sess.title.toLowerCase().includes(q)) return true;
+        return sess.messages.some((m) => (m.text || '').toLowerCase().includes(q));
+      })
+      .slice(0, 30);
+  }, [sessions, chatHistoryQuery]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -1621,33 +1688,203 @@ export function SettingsScreen({
           animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
           exit={winInitial}
           transition={winTransition}
-          className="m3-gpu fixed inset-0 z-50 flex flex-col bg-[#EFF3FA] dark:bg-[#111318] text-[#1A1C22] dark:text-[#E6E1E5]"
+          className={`m3-gpu fixed inset-0 z-50 flex flex-col ${
+            isDolaDark
+              ? 'bg-black text-[#F4F5F8]'
+              : 'bg-[#EFF3FA] dark:bg-[#0B0D12] text-[#1A1C22] dark:text-[#E6E1E5]'
+          }`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-screen-title"
         >
-          {/* Android 15 Top App Bar */}
-          <header className="shrink-0 min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-3 sm:px-5 pb-1.5 m3-glass-bar bg-[#EFF3FA]/90 dark:bg-[#111318]/90 backdrop-blur-xl flex items-center">
-            <div className="mx-auto w-full max-w-2xl flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleBack}
-                aria-label={t.back}
-                className="w-11 h-11 rounded-full flex items-center justify-center text-[#1A1C22] dark:text-[#F0F2F8] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] active:scale-[0.94] transition-all shrink-0"
-              >
-                <ArrowLeft className={`w-5 h-5 ${isRtl ? 'rotate-180' : ''}`} />
-              </button>
-              <h1
-                id="settings-screen-title"
-                className="font-display text-[20px] font-semibold tracking-tight text-[#111318] dark:text-[#F0F2F8] truncate"
-              >
-                {subscreenTitleMap[subscreen]}
-              </h1>
+          {/* Minimal Dola / iOS Dark & Material 3 Top App Bar */}
+          <header
+            className={`shrink-0 min-h-[calc(3.75rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-3 sm:px-5 pb-1 flex items-center relative z-20 ${
+              isDolaDark
+                ? 'bg-black/90 backdrop-blur-xl'
+                : 'm3-glass-bar bg-[#EFF3FA]/90 dark:bg-[#0B0D12]/90 backdrop-blur-xl'
+            }`}
+          >
+            <div className="mx-auto w-full max-w-2xl flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  aria-label={subscreen === 'root' ? 'Закрыть настройки' : t.back}
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-[#1A1C22] dark:text-[#F4F5F8] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] active:scale-[0.94] transition-all shrink-0"
+                >
+                  {subscreen === 'root' ? (
+                    <span className="flex flex-col gap-[5px] w-4.5" aria-hidden="true">
+                      <span className="h-[1.8px] w-full rounded-full bg-current" />
+                      <span className="h-[1.8px] w-full rounded-full bg-current" />
+                    </span>
+                  ) : (
+                    <ArrowLeft className={`w-5 h-5 ${isRtl ? 'rotate-180' : ''}`} />
+                  )}
+                </button>
+                <h1
+                  id="settings-screen-title"
+                  className={`font-display font-semibold tracking-tight text-[#111318] dark:text-[#F4F5F8] truncate ${
+                    subscreen === 'root'
+                      ? 'text-[17px] opacity-90'
+                      : 'text-[19px]'
+                  }`}
+                >
+                  {subscreen === 'root' ? t.settingsTitle : subscreenTitleMap[subscreen]}
+                </h1>
+              </div>
+
+              {subscreen === 'root' && (
+                <div className="relative flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playAppSound('tap');
+                      setShowSettingsSearchBar((v) => !v);
+                      setShowQuickMenu(false);
+                    }}
+                    aria-label={t.searchSettings}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                      showSettingsSearchBar
+                        ? 'bg-[var(--m3-accent)] text-[var(--m3-on-accent)]'
+                        : 'text-[#5A5F72] dark:text-[#C4C7D4] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playAppSound('tap');
+                      setShowQuickMenu((v) => !v);
+                    }}
+                    aria-label="Дополнительное меню настроек"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-[#1A1C22] dark:text-[#F4F5F8] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors"
+                  >
+                    <MoreHorizontal className="w-5 h-5" />
+                  </button>
+
+                  {showQuickMenu && (
+                    <div
+                      onMouseLeave={() => setShowQuickMenu(false)}
+                      className="absolute top-11 right-0 z-40 w-60 rounded-[20px] bg-white dark:bg-[#1C1E28] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_18px_45px_rgba(0,0,0,0.45)] py-1.5 overflow-hidden"
+                    >
+                      {[
+                        {
+                          label: 'Профиль и гардероб',
+                          icon: User,
+                          action: () => {
+                            setShowQuickMenu(false);
+                            if (onOpenProfile) {
+                              onClose();
+                              onOpenProfile();
+                            } else {
+                              navigateSubscreen('account');
+                            }
+                          },
+                        },
+                        {
+                          label: 'Модель и API (OpenRouter)',
+                          icon: Cpu,
+                          action: () => {
+                            setShowQuickMenu(false);
+                            navigateSubscreen('model');
+                          },
+                        },
+                        {
+                          label: 'Промокоды и Соц. Кредит',
+                          icon: Tag,
+                          action: () => {
+                            setShowQuickMenu(false);
+                            navigateSubscreen('promocodes');
+                          },
+                        },
+                        {
+                          label: 'Оптимизация и диагностика',
+                          icon: Gauge,
+                          action: () => {
+                            setShowQuickMenu(false);
+                            navigateSubscreen('optimization');
+                          },
+                        },
+                        {
+                          label: 'Экспорт JSON-бэкапа',
+                          icon: Download,
+                          action: () => {
+                            setShowQuickMenu(false);
+                            handleExportJson();
+                          },
+                        },
+                      ].map((qItem) => {
+                        const QIcon = qItem.icon;
+                        return (
+                          <button
+                            key={qItem.label}
+                            type="button"
+                            onClick={qItem.action}
+                            className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-start text-[13px] font-medium text-[#111318] dark:text-[#F0F2F8] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          >
+                            <QIcon className="w-4 h-4 text-[#7B8194] shrink-0" />
+                            <span className="truncate">{qItem.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </header>
 
+          {/* Optional expandable Settings Search Bar */}
+          {subscreen === 'root' && (showSettingsSearchBar || searchQuery.trim().length > 0) && (
+            <div className="shrink-0 px-3.5 sm:px-5 pb-2">
+              <div className="mx-auto w-full max-w-2xl relative flex items-center">
+                <Search
+                  className={`w-4 h-4 text-[#5A5F72] dark:text-[#8E93A6] absolute pointer-events-none ${
+                    isRtl ? 'right-4' : 'left-4'
+                  }`}
+                />
+                <input
+                  type="search"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.searchSettings}
+                  aria-label={t.searchSettings}
+                  className={`w-full h-11 rounded-[16px] bg-white dark:bg-[#161822] border border-black/[0.08] dark:border-white/[0.09] text-[14.5px] text-[#1A1C22] dark:text-[#F4F5F8] placeholder:text-[#6B7185] dark:placeholder:text-[#7E8496] focus:outline-none focus:border-[var(--m3-accent)] ${
+                    isRtl ? 'pr-10 pl-10' : 'pl-10 pr-10'
+                  }`}
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label={t.clear}
+                    className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-[#5A5F72] hover:bg-black/5 dark:hover:bg-white/10 ${
+                      isRtl ? 'left-2' : 'right-2'
+                    }`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowSettingsSearchBar(false)}
+                    aria-label="Скрыть поиск"
+                    className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-[#5A5F72] hover:bg-black/5 dark:hover:bg-white/10 ${
+                      isRtl ? 'left-2' : 'right-2'
+                    }`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Scrollable Settings Body */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] chat-scroll">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 pt-2 pb-[max(1.75rem,env(safe-area-inset-bottom))] chat-scroll">
             <div className="mx-auto w-full max-w-2xl min-w-0">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -1656,259 +1893,610 @@ export function SettingsScreen({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
-                  className="space-y-5"
+                  className="space-y-4"
                 >
-              {/* ROOT SETTINGS VIEW */}
+              {/* ROOT SETTINGS VIEW (Dola / iOS Dark Clean Grouped Islands) */}
               {subscreen === 'root' && (
                 <>
-                  {filteredGroups.length === 0 ? (
-                    <div className="rounded-[24px] m3-glass-surface m3-pretty-card bg-white dark:bg-[#1B1D26] p-8 text-center text-sm text-[#5A5F72] dark:text-[#9FA4B5]">
-                      {t.nothingFound}
-                    </div>
-                  ) : (
-                    filteredGroups.map((group) => {
-                      const defaultOpen = group.name === t.groupAccount;
-                      const isGroupOpen = searchQuery.trim()
-                        ? true
-                        : rootGroupOpenOverrides[group.name] ?? defaultOpen;
-                      return (
-                      <section key={group.name} className="space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRootGroupOpenOverrides((prev) => ({
-                              ...prev,
-                              [group.name]: !isGroupOpen,
-                            }))
-                          }
-                          aria-expanded={isGroupOpen}
-                          className="w-full px-3 py-1 flex items-center justify-between gap-2 text-start group"
-                        >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span className="text-xs font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5] group-hover:text-[#111318] dark:group-hover:text-[#F0F2F8] transition-colors">
-                              {group.name}
-                            </span>
-                            {!isGroupOpen && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-[10px] font-mono text-[#5A5F72] dark:text-[#9FA4B5] tabular-nums">
-                                {group.items.length}
-                              </span>
-                            )}
-                          </span>
-                          {!searchQuery.trim() && (
-                            <ChevronDown
-                              className={`w-3.5 h-3.5 text-[#7B8194] transition-transform duration-200 ${
-                                isGroupOpen ? 'rotate-180' : ''
-                              }`}
-                            />
-                          )}
-                        </button>
-                        {isGroupOpen && (
-                        <div className="rounded-[24px] m3-glass-surface m3-pretty-card bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] shadow-[0_4px_18px_rgba(15,23,42,0.035)] dark:shadow-none overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                          {group.items.map((item) => {
-                            const Icon = item.icon;
-                            const isAccount = item.id === 'account-main';
-                            const isPremium = item.id === 'plans' || item.id === 'tokens';
-                            const isAbout = item.id === 'about';
-                            return (
-                              <div key={item.id}>
+                  {searchQuery.trim() ? (
+                    filteredGroups.length === 0 ? (
+                      <div className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.06] dark:border-white/[0.06] p-8 text-center text-sm text-[#5A5F72] dark:text-[#9FA4B5]">
+                        {t.nothingFound}
+                      </div>
+                    ) : (
+                      filteredGroups.map((group) => (
+                        <section key={group.name} className="space-y-1.5">
+                          <div className="px-2 text-xs font-semibold text-[#5A5F72] dark:text-[#8A90A2]">
+                            {group.name}
+                          </div>
+                          <div className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.06] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                            {group.items.map((item) => {
+                              const Icon = item.icon;
+                              return (
                                 <button
+                                  key={item.id}
                                   type="button"
                                   onClick={item.action}
-                                  className="w-full px-4 py-3.5 min-h-[64px] flex items-center justify-between gap-3 text-start hover:bg-[#F6F8FD] dark:hover:bg-[#222531] active:bg-[#EDF1FA] dark:active:bg-[#292D3B] transition-colors"
+                                  className="w-full px-4 py-3.5 min-h-[58px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors"
                                 >
                                   <div className="flex items-center gap-3.5 min-w-0">
-                                    {isAccount ? (
-                                      extendedProfile?.avatarUrl ||
-                                      extendedProfile?.presetAvatarId ||
-                                      activeProfile ? (
-                                        <UserAvatarDisplay
-                                          name={
-                                            extendedProfile?.profilePrivate
-                                              ? 'П'
-                                              : extendedProfile?.displayName ||
-                                                activeProfile?.name ||
-                                                'П'
-                                          }
-                                          avatarUrl={
-                                            extendedProfile?.avatarUrl ||
-                                            activeProfile?.avatarUrl
-                                          }
-                                          presetAvatarId={extendedProfile?.presetAvatarId}
-                                          frameId={activeAvatarFrameId}
-                                          showCrown={showCrown}
-                                          crownSizeClass="w-4 h-4 -top-2.5"
-                                          sizeClass="w-10 h-10 text-sm"
-                                          iconSizeClass="w-5 h-5"
-                                        />
-                                      ) : (
-                                        <span className="w-10 h-10 m3-icon-badge flex items-center justify-center shrink-0">
-                                          <GoogleLogo className="w-5 h-5" />
-                                        </span>
-                                      )
-                                    ) : isAbout ? (
-                                      <OretmLogo
-                                        size={40}
-                                        shape={settings.logoShape}
-                                        withBadgeBackground
-                                      />
-                                    ) : item.id === 'plans' ? (
-                                      <span className="w-10 h-10 rounded-[14px] bg-[#E8F1FF] dark:bg-[#1E2A40] border border-sky-400/25 flex items-center justify-center shrink-0">
-                                        <PlansBrandIcon className="w-6 h-6" />
-                                      </span>
-                                    ) : item.id === 'tokens' ? (
-                                      <span
-                                        style={{
-                                          backgroundColor: 'var(--m3-accent)',
-                                          color: 'var(--m3-on-accent)',
-                                        }}
-                                        className="w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0"
-                                      >
-                                        <StoreBrandIcon className="w-6 h-6" />
-                                      </span>
-                                    ) : (
-                                      <span
-                                        style={
-                                          isPremium
-                                            ? {
-                                                backgroundColor: 'var(--m3-accent)',
-                                                color: 'var(--m3-on-accent)',
-                                              }
-                                            : undefined
-                                        }
-                                        className={`w-10 h-10 flex items-center justify-center shrink-0 ${
-                                          isPremium ? 'rounded-[14px]' : 'm3-icon-badge'
-                                        }`}
-                                      >
-                                        <Icon className="w-[18px] h-[18px]" />
-                                      </span>
-                                    )}
+                                    <span className="w-8 h-8 rounded-[10px] bg-sky-500/15 text-sky-500 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                      <Icon className="w-4 h-4" />
+                                    </span>
                                     <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[14.5px] font-medium text-[#111318] dark:text-[#F0F2F8] truncate">
-                                          {item.title}
-                                        </span>
-                                        {isAccount && (
-                                          <span
-                                            style={{
-                                              backgroundColor: 'var(--m3-accent-container)',
-                                              color: 'var(--m3-on-accent-container)',
-                                            }}
-                                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0"
-                                          >
-                                            {activePlan.vipBadge && <VipBrandIcon className="w-3.5 h-3.5" />}
-                                            <span>{activePlan.name}</span>
-                                          </span>
-                                        )}
-                                        {isAccount && tokenEconomy && (
-                                          <span className="px-2 py-0.5 rounded-full bg-[#EEF2FA] dark:bg-[#252836] text-[10.5px] font-mono font-semibold text-[#111318] dark:text-[#F0F2F8] shrink-0 tabular-nums">
-                                            {tokenEconomy.balance} ж.
-                                          </span>
-                                        )}
+                                      <div className="text-[14.5px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                                        {item.title}
                                       </div>
-                                      <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5] truncate mt-0.5">
+                                      <div className="text-xs text-[#5A5F72] dark:text-[#8A90A2] truncate">
                                         {item.subtitle}
                                       </div>
                                     </div>
                                   </div>
-                                  <ChevronRight className={`w-4 h-4 text-[#8A90A2] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                                  <ChevronRight className={`w-4 h-4 text-[#787E90] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
                                 </button>
-                                {isAccount && giftStatus?.available && onClaimDailyGift && (
-                                  <div className="px-4 pb-3 -mt-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        onClaimDailyGift();
-                                        setGiftNowTs(Date.now());
-                                      }}
-                                      style={{
-                                        backgroundColor: 'var(--m3-accent)',
-                                        color: 'var(--m3-on-accent)',
-                                      }}
-                                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-[11.5px] font-semibold active:scale-[0.97] transition-transform"
-                                    >
-                                      <TokenBrandIcon className="w-4 h-4 shrink-0" />
-                                      <span>Забрать подарок дня +{giftStatus.rewardAmount} ж.</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                          {group.name === t.groupAccount && !searchQuery.trim() && (
-                            <div className="px-3.5 py-3 flex flex-wrap items-center gap-2 bg-[#FAFBFD]/70 dark:bg-[#171922]/70">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onClose();
-                                  if (onSignOutToAuth) {
-                                    onSignOutToAuth();
-                                  } else {
-                                    onSignOut();
-                                    onOpenGoogleAuth();
-                                  }
-                                }}
-                                className="flex-1 min-w-[155px] min-h-[42px] px-3.5 rounded-full bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#252836] dark:hover:bg-[#2E3344] text-xs font-semibold text-[#1A1C22] dark:text-[#F0F2F8] inline-flex items-center justify-center gap-2 active:scale-[0.98] m3-transition"
-                              >
-                                <LogOut className="w-3.5 h-3.5 shrink-0" />
-                                <span>Выйти из аккаунта</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteAccount(true)}
-                                className="flex-1 min-w-[155px] min-h-[42px] px-3.5 rounded-full bg-[#FDECEA] hover:bg-[#FADBD8] dark:bg-[#49181C]/80 dark:hover:bg-[#5E1F24] border border-[#D93025]/25 text-xs font-semibold text-[#B3261E] dark:text-[#FFDAD6] inline-flex items-center justify-center gap-2 active:scale-[0.98] m3-transition"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Удалить аккаунт</span>
-                              </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ))
+                    )
+                  ) : (
+                    <div className="space-y-3.5">
+                      {/* GROUP 1: Подписка + Управление планами и кредитами */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('plans')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] active:bg-black/[0.04] dark:active:bg-white/[0.06] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-gradient-to-br from-[#646B7A] to-[#4A505D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Sparkles className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Подписка
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[13.5px] text-[#7D8394] dark:text-[#8E94A4]">
+                              {activePlan.id === 'basic' ? 'Повысить уровень' : activePlan.name}
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('tokens')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] active:bg-black/[0.04] dark:active:bg-white/[0.06] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#1677FF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Gauge className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Управление планами и кредитами
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[12.5px] font-mono text-[#7D8394] dark:text-[#8E94A4] tabular-nums">
+                              {tokenEconomy?.balance ?? 0} ж.
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+                      </section>
+
+                      {/* GROUP 2: Голос, Размер текста и тема, Память, Notifications */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('voice')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#7B61FF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Volume2 className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Голос
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('customization')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#7A8190] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <span className="text-[11px] font-bold tracking-tighter">AA</span>
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Размер текста и тема
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[12.5px] text-[#7D8394] dark:text-[#8E94A4]">
+                              {settings.shellStyle === 'dola-dark'
+                                ? 'Dola Dark'
+                                : settings.shellStyle === 'liquid-glass'
+                                ? 'Liquid Glass'
+                                : 'Material 3'}
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('customize')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#1D84FF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Brain className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Память
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[13.5px] text-[#7D8394] dark:text-[#8E94A4]">
+                              {settings.memoryEnabled ? 'Вкл.' : 'Выкл.'}
+                              {settings.memoryFacts.length > 0
+                                ? ` · ${settings.memoryFacts.length}`
+                                : ''}
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('notifications')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#7B61FF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Bell className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Уведомления и звук
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+                      </section>
+
+                      {/* GROUP 3: Начать новый чат + Поиск по истории чата */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playAppSound('tap');
+                            onStartNewChat?.();
+                            onClose();
+                          }}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <MessageSquarePlus className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Начать новый чат
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playAppSound('tap');
+                            setChatHistoryQuery('');
+                            setShowChatHistorySearchModal(true);
+                          }}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Search className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Поиск по истории чата
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[12.5px] text-[#7D8394] dark:text-[#8E94A4]">
+                              {sessions.length}
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+                      </section>
+
+                      {/* GROUP 4: Начинать новый чат при запуске, Начать новый чат в, Режим «Работа» */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <div className="w-full px-4 py-2.5 min-h-[56px] flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <SquarePen className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] leading-snug">
+                              Начинать новый чат при запуске
+                            </span>
+                          </div>
+                          <ToggleSwitch
+                            checked={Boolean(settings.startWithNewChat)}
+                            label="Начинать новый чат при запуске"
+                            onToggle={() => {
+                              playAppSound('tap');
+                              onUpdateSettings({
+                                startWithNewChat: !settings.startWithNewChat,
+                              });
+                            }}
+                          />
+                        </div>
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playAppSound('tap');
+                              setShowNewChatModePicker((v) => !v);
+                            }}
+                            className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                                <Zap className="w-4 h-4" />
+                              </span>
+                              <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                                Начать новый чат в
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0 text-[13.5px] text-[#7D8394] dark:text-[#8E94A4]">
+                              <span>{newChatModeLabel}</span>
+                              <ChevronsUpDown className="w-3.5 h-3.5" />
+                            </div>
+                          </button>
+
+                          {showNewChatModePicker && (
+                            <div className="px-4 pb-3 pt-1 flex flex-wrap gap-1.5 border-t border-black/[0.04] dark:border-white/[0.05] bg-black/[0.02] dark:bg-white/[0.02]">
+                              {(
+                                [
+                                  { id: 'chat', label: 'Чат' },
+                                  { id: 'map', label: 'Карта' },
+                                  { id: 'music', label: 'Музыка' },
+                                  { id: 'shopping', label: 'Товары' },
+                                  { id: 'image', label: 'Фото' },
+                                ] as const
+                              ).map((m) => {
+                                const selected = activeNewChatMode === m.id;
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => {
+                                      playAppSound('tab');
+                                      onUpdateSettings({ newChatDefaultMode: m.id });
+                                      setShowNewChatModePicker(false);
+                                    }}
+                                    style={
+                                      selected
+                                        ? {
+                                            backgroundColor: 'var(--m3-accent)',
+                                            color: 'var(--m3-on-accent)',
+                                          }
+                                        : undefined
+                                    }
+                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                                      selected
+                                        ? ''
+                                        : 'bg-[#EEF1F7] dark:bg-[#232635] text-[#1A1C22] dark:text-[#DCE0EC]'
+                                    }`}
+                                  >
+                                    {m.label}
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
-                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('model')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#1677FF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Briefcase className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Режим «Работа»
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[13px] text-[#7D8394] dark:text-[#8E94A4]">
+                              {activeWorkDepthLabel}
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
                       </section>
-                      );
-                    })
-                  )}
-                  {(!searchQuery.trim() ||
-                    'поддержка telegram ziordr studio канал поддержка @ziordr_studio'.includes(
-                      searchQuery.trim().toLowerCase()
-                    ) ||
-                    'telegram-канал ziordr studio (@ziordr_studio)'.includes(
-                      searchQuery.trim().toLowerCase()
-                    )) && (
-                    <section className="space-y-1.5">
-                      <h2 className="px-3 text-xs font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5]">
-                        Поддержка
-                      </h2>
-                      <div className="rounded-[24px] m3-glass-surface m3-pretty-card bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] shadow-[0_4px_18px_rgba(15,23,42,0.035)] dark:shadow-none overflow-hidden">
+
+                      {/* GROUP 5: Стиль интерфейса (быстрое переключение) */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-[#6E7485] dark:text-[#8A90A2]">
+                            Стиль интерфейса
+                          </span>
+                          <span className="text-[11px] text-[#7D8394] dark:text-[#8E94A4]">
+                            3 оболочки
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: 'dola-dark' as ShellStyleOption, label: 'Dola Dark' },
+                              { id: 'material-you' as ShellStyleOption, label: 'Material 3' },
+                              { id: 'liquid-glass' as ShellStyleOption, label: 'Liquid Glass' },
+                            ] as const
+                          ).map((st) => {
+                            const active = (settings.shellStyle ?? 'material-you') === st.id;
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => {
+                                  playAppSound('tab');
+                                  if (st.id === 'dola-dark') {
+                                    onUpdateSettings({
+                                      shellStyle: 'dola-dark',
+                                      designSystem: 'material-you',
+                                      theme: 'dark',
+                                      glassBlur: true,
+                                    });
+                                  } else if (st.id === 'liquid-glass') {
+                                    onUpdateSettings({
+                                      shellStyle: 'liquid-glass',
+                                      designSystem: 'ios-liquid-glass',
+                                      glassBlur: true,
+                                      blurAmount: Math.max(24, settings.blurAmount ?? 24),
+                                      glowEffect: true,
+                                    });
+                                  } else {
+                                    onUpdateSettings({
+                                      shellStyle: 'material-you',
+                                      designSystem: 'material-you',
+                                    });
+                                  }
+                                }}
+                                style={
+                                  active
+                                    ? {
+                                        backgroundColor: 'var(--m3-accent)',
+                                        color: 'var(--m3-on-accent)',
+                                      }
+                                    : undefined
+                                }
+                                className={`min-h-[38px] px-2 rounded-[14px] text-[12px] font-semibold transition-all active:scale-[0.97] ${
+                                  active
+                                    ? 'shadow-xs'
+                                    : 'bg-[#F0F3FA] dark:bg-[#222533] text-[#1A1C22] dark:text-[#D5D9E6] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                                }`}
+                              >
+                                {st.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      {/* GROUP 6: Хранилище библиотеки */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('storage')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <Folder className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8]">
+                              Хранилище библиотеки
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[13px] font-mono text-[#7D8394] dark:text-[#8E94A4] tabular-nums">
+                              {usedStorageLabel} / 10 GB
+                            </span>
+                            <ChevronRight className={`w-4 h-4 text-[#6E7485] ${isRtl ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+                      </section>
+
+                      {/* GROUP 7: Приватность, Помощь, О приложении, Telegram ZIORDR Studio */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('privacy')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#10B981] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <ShieldCheck className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Разрешения и приватность
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('support')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#0EA5E9] text-white flex items-center justify-center shrink-0 shadow-xs">
+                              <HelpCircle className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Помощь и обратная связь
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateSubscreen('about')}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <OretmLogo size={32} shape={settings.logoShape} withBadgeBackground />
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              О приложении ORETM AI
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
                         <a
                           href="https://t.me/ziordr_studio"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full px-4 py-3.5 min-h-[64px] flex items-center justify-between gap-3 text-start hover:bg-[#F6F8FD] dark:hover:bg-[#222531] active:bg-[#EDF1FA] dark:active:bg-[#292D3B] transition-colors"
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <ZiordrLogo size={40} />
+                            <ZiordrLogo size={32} />
+                            <span className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                              Telegram ZIORDR Studio
+                            </span>
+                          </div>
+                          <span className="w-7 h-7 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+                            <TelegramIcon className="w-3.5 h-3.5" />
+                          </span>
+                        </a>
+                      </section>
+
+                      {/* GROUP 8: Все остальные разделы (API, Промокоды, Интеграции, Анимации, Общие, Бэкап) */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playAppSound('tap');
+                            setShowMoreSettingsSections((v) => !v);
+                          }}
+                          className="w-full px-4 py-3 min-h-[52px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#64748B]/20 text-[#94A3B8] flex items-center justify-center shrink-0">
+                              <Sliders className="w-4 h-4" />
+                            </span>
+                            <span className="text-[14.5px] font-medium text-[#111318] dark:text-[#E2E6F0]">
+                              Модели, Промокоды, Анимации и Инструменты
+                            </span>
+                          </div>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#6E7485] transition-transform duration-200 ${
+                              showMoreSettingsSections ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        {showMoreSettingsSections && (
+                          <div className="border-t border-black/[0.05] dark:border-white/[0.06] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                            {[
+                              { id: 'model' as SettingsSubscreen, title: t.modelAndApiTitle, icon: Cpu },
+                              { id: 'promocodes' as SettingsSubscreen, title: 'Промокоды и Соц. Кредит', icon: Tag },
+                              { id: 'general' as SettingsSubscreen, title: t.generalTitle, icon: Globe },
+                              { id: 'integrations' as SettingsSubscreen, title: f.integrationsTitle, icon: Plug },
+                              { id: 'animations' as SettingsSubscreen, title: f.animationsNavTitle, icon: Wand2 },
+                              { id: 'image-styles' as SettingsSubscreen, title: f.imageStylesNavTitle, icon: Sparkles },
+                              { id: 'memory-import' as SettingsSubscreen, title: f.memoryImportTitle, icon: Upload },
+                              { id: 'security' as SettingsSubscreen, title: t.securityTitle, icon: Lock },
+                              { id: 'optimization' as SettingsSubscreen, title: 'Оптимизация и диагностика', icon: Gauge },
+                              { id: 'history' as SettingsSubscreen, title: t.historyDataTitle, icon: History },
+                            ].map((extra) => {
+                              const EIcon = extra.icon;
+                              return (
+                                <button
+                                  key={extra.id}
+                                  type="button"
+                                  onClick={() => navigateSubscreen(extra.id)}
+                                  className="w-full px-4 py-3 min-h-[48px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                                >
+                                  <span className="flex items-center gap-3 min-w-0">
+                                    <EIcon className="w-4 h-4 text-[#7D8394] dark:text-[#8E94A4] shrink-0" />
+                                    <span className="text-[14px] text-[#111318] dark:text-[#E8EAF2] truncate">
+                                      {extra.title}
+                                    </span>
+                                  </span>
+                                  <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+
+                      {/* GROUP 9: Переключить аккаунты + Выйти */}
+                      <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={onOpenGoogleAuth}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-black/[0.025] dark:hover:bg-white/[0.035] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#646B7A] text-white flex items-center justify-center shrink-0">
+                              <Users className="w-4 h-4" />
+                            </span>
                             <div className="min-w-0">
-                              <div className="text-[14.5px] font-medium text-[#111318] dark:text-[#F0F2F8] truncate">
-                                Telegram-канал ZIORDR Studio (@ziordr_studio)
+                              <div className="text-[15px] font-medium text-[#111318] dark:text-[#F4F5F8] truncate">
+                                Переключить аккаунты
                               </div>
-                              <div className="text-xs text-[#5A5F72] dark:text-[#9FA4B5] truncate mt-0.5">
-                                Официальный канал, обратная связь и релизы
+                              <div className="text-[11.5px] text-[#7D8394] dark:text-[#8E94A4] truncate">
+                                {activeProfile ? activeProfile.email : t.guestProfile}
                               </div>
                             </div>
                           </div>
-                          <span
-                            style={{
-                              backgroundColor: 'var(--m3-accent-container)',
-                              color: 'var(--m3-on-accent-container)',
-                            }}
-                            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-                          >
-                            <TelegramIcon className="w-4 h-4" />
-                          </span>
-                        </a>
-                      </div>
-                    </section>
+                          <ChevronRight className={`w-4 h-4 text-[#6E7485] shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            if (onSignOutToAuth) {
+                              onSignOutToAuth();
+                            } else {
+                              onSignOut();
+                              onOpenGoogleAuth();
+                            }
+                          }}
+                          className="w-full px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 text-start hover:bg-rose-500/[0.06] transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-[10px] bg-rose-500/18 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0">
+                              <LogOut className="w-4 h-4" />
+                            </span>
+                            <span className="text-[15px] font-semibold text-rose-600 dark:text-rose-400">
+                              Выйти
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 text-rose-400/70 shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                        </button>
+                      </section>
+                    </div>
                   )}
                 </>
               )}
@@ -2602,7 +3190,7 @@ export function SettingsScreen({
                     )}
                   </div>
 
-                  {/* Shell Switcher: Material You vs Liquid Glass (iOS 26 / HyperOS 4) */}
+                  {/* Shell Switcher: 3 Interface Styles */}
                   <div className="m3-shell-card m3-glass-surface rounded-[24px] bg-white dark:bg-[#1B1D26] border border-black/[0.06] dark:border-white/[0.07] p-4 space-y-3 shadow-[0_4px_18px_rgba(15,23,42,0.035)] dark:shadow-none">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -2611,27 +3199,32 @@ export function SettingsScreen({
                         </span>
                         <div className="min-w-0">
                           <div className="text-[14px] font-semibold text-[#111318] dark:text-[#F0F2F8]">
-                            Оболочка интерфейса (Shell)
+                            Стиль интерфейса
                           </div>
                           <div className="text-[11.5px] text-[#5A5F72] dark:text-[#9FA4B5]">
-                            Мгновенное переключение между Material You и Жидким стеклом
+                            Выберите оболочку: Dola / iOS Dark, Google Material 3 или Liquid Glass
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {(
                         [
                           {
+                            id: 'dola-dark' as ShellStyleOption,
+                            title: 'Dola / iOS Dark',
+                            subtitle: 'Глубокий тёмный OLED и скруглённые острова',
+                          },
+                          {
                             id: 'material-you' as ShellStyleOption,
-                            title: 'Material You',
-                            subtitle: 'Android 15 · Строгий минимализм',
+                            title: 'Google Material 3',
+                            subtitle: 'Фирменный стиль Gemini и Android 15',
                           },
                           {
                             id: 'liquid-glass' as ShellStyleOption,
-                            title: 'Жидкое стекло',
-                            subtitle: 'iOS 26 / HyperOS 4 · Световые блики',
+                            title: 'Liquid Glass',
+                            subtitle: 'iOS 26 / HyperOS 4 · Стекло и блики',
                           },
                         ] as const
                       ).map((sh) => {
@@ -2643,7 +3236,14 @@ export function SettingsScreen({
                             type="button"
                             onClick={() => {
                               playAppSound('tab');
-                              if (sh.id === 'liquid-glass') {
+                              if (sh.id === 'dola-dark') {
+                                onUpdateSettings({
+                                  shellStyle: 'dola-dark',
+                                  designSystem: 'material-you',
+                                  theme: 'dark',
+                                  glassBlur: true,
+                                });
+                              } else if (sh.id === 'liquid-glass') {
                                 onUpdateSettings({
                                   shellStyle: 'liquid-glass',
                                   designSystem: 'ios-liquid-glass',
@@ -5510,6 +6110,7 @@ export function SettingsScreen({
                       { id: 'luck-down', label: 'Удача -', play: () => playAppSound('luck-down', true) },
                       { id: 'banana', label: 'Банан', play: () => playAppSound('banana', true) },
                       { id: 'advent', label: 'Адвент', play: () => playAppSound('advent', true) },
+                      { id: 'reward', label: 'Награда / Квест', play: () => playRewardStingerSfx(true) },
                     ];
 
                     return (
@@ -5560,7 +6161,7 @@ export function SettingsScreen({
                         <div className="space-y-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
                           <div className="flex items-center justify-between gap-2 pt-2">
                             <span className="text-sm font-medium text-[#111318] dark:text-[#F0F2F8]">
-                              Громкость музыки (RPG и Плеер)
+                              Громкость музыки и эмбиента (RPG, Плеер, Меню)
                             </span>
                             <span
                               style={{
@@ -7797,40 +8398,130 @@ export function SettingsScreen({
             </div>
           </div>
 
-          {/* Bottom Pinned "Поиск в настройках" Bar */}
-          {subscreen === 'root' && (
-            <div className="shrink-0 px-3.5 sm:px-5 pt-2 pb-[max(0.9rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-[#EFF3FA] via-[#EFF3FA] dark:from-[#111318] dark:via-[#111318] to-transparent">
-              <div className="mx-auto w-full max-w-2xl relative flex items-center">
-                <Search
-                  className={`w-4 h-4 text-[#5A5F72] dark:text-[#9FA4B5] absolute pointer-events-none ${
-                    isRtl ? 'right-4' : 'left-4'
-                  }`}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchSettings}
-                  aria-label={t.searchSettings}
-                  className={`w-full h-12 rounded-full bg-white dark:bg-[#1E212B] border border-black/[0.08] dark:border-white/[0.09] text-[15px] text-[#1A1C22] dark:text-[#E6E1E5] placeholder:text-[#6B7185] dark:placeholder:text-[#8E93A6] shadow-[0_6px_24px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] focus:outline-none focus:border-[var(--m3-accent)] ${
-                    isRtl ? 'pr-11 pl-10' : 'pl-11 pr-10'
-                  }`}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t.clear}
-                    className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-[#5A5F72] hover:bg-black/5 dark:hover:bg-white/10 ${
-                      isRtl ? 'left-2.5' : 'right-2.5'
-                    }`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          {/* Interactive Chat History Search Overlay inside Settings */}
+          <AnimatePresence>
+            {showChatHistorySearchModal && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                onClick={() => setShowChatHistorySearchModal(false)}
+                className="fixed inset-0 z-[72] bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Поиск по истории чата"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#161822] border border-black/[0.08] dark:border-white/[0.1] p-4 sm:p-5 space-y-3.5 shadow-[0_24px_64px_rgba(0,0,0,0.55)] max-h-[82dvh] flex flex-col"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-[10px] bg-[#218BFF] text-white flex items-center justify-center shrink-0">
+                        <Search className="w-4 h-4" />
+                      </span>
+                      <h2 className="text-[16px] font-semibold text-[#111318] dark:text-[#F4F5F8] truncate">
+                        Поиск по истории чата
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowChatHistorySearchModal(false)}
+                      aria-label="Закрыть поиск"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[#7D8394] hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="relative flex items-center">
+                    <Search className="w-4 h-4 text-[#7D8394] absolute left-3.5 pointer-events-none" />
+                    <input
+                      type="search"
+                      autoFocus
+                      value={chatHistoryQuery}
+                      onChange={(e) => setChatHistoryQuery(e.target.value)}
+                      placeholder="Поиск по названиям и сообщениям..."
+                      className="w-full h-11 pl-10 pr-10 rounded-[14px] bg-[#F2F4FA] dark:bg-[#222532] border border-black/[0.06] dark:border-white/[0.08] text-sm text-[#111318] dark:text-[#F4F5F8] focus:outline-none focus:border-[var(--m3-accent)]"
+                    />
+                    {chatHistoryQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setChatHistoryQuery('')}
+                        className="absolute right-2.5 w-7 h-7 rounded-full flex items-center justify-center text-[#7D8394] hover:bg-black/5 dark:hover:bg-white/10"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto space-y-1.5 chat-scroll min-h-[160px]">
+                    {chatSearchMatches.length === 0 ? (
+                      <div className="py-10 text-center text-sm text-[#7D8394]">
+                        Ничего не найдено по запросу «{chatHistoryQuery}»
+                      </div>
+                    ) : (
+                      chatSearchMatches.map((sess) => {
+                        const q = chatHistoryQuery.trim().toLowerCase();
+                        const matchedMsg = q
+                          ? sess.messages.find((m) =>
+                              (m.text || '').toLowerCase().includes(q)
+                            )
+                          : sess.messages[sess.messages.length - 1];
+                        const preview = (matchedMsg?.text || 'Пустой диалог')
+                          .replace(/\s+/g, ' ')
+                          .slice(0, 96);
+                        return (
+                          <button
+                            key={sess.id}
+                            type="button"
+                            onClick={() => {
+                              playAppSound('tap');
+                              onSelectChatSession?.(sess.id);
+                              setShowChatHistorySearchModal(false);
+                              onClose();
+                            }}
+                            className="w-full px-3.5 py-2.5 rounded-[16px] bg-[#F6F8FC] dark:bg-[#1E212E] hover:bg-[#ECF0FA] dark:hover:bg-[#262A3A] text-start transition-colors flex items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[13.5px] font-semibold text-[#111318] dark:text-[#F4F5F8] truncate">
+                                {sess.title || 'Новый чат'}
+                              </div>
+                              <div className="text-[11.5px] text-[#6E7485] dark:text-[#8E94A4] truncate mt-0.5">
+                                {preview}
+                              </div>
+                            </div>
+                            <span className="text-[10.5px] font-mono text-[#7D8394] shrink-0">
+                              {sess.messages.length}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {onOpenChatSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowChatHistorySearchModal(false);
+                        onClose();
+                        onOpenChatSearch();
+                      }}
+                      className="w-full min-h-[40px] rounded-[14px] bg-[#EEF2FA] dark:bg-[#232635] hover:bg-[#E2E8F5] dark:hover:bg-[#2B2F42] text-xs font-semibold text-[#111318] dark:text-[#F0F2F8] transition-colors"
+                    >
+                      Открыть полный список чатов в боковой панели
+                    </button>
+                  )}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Smooth Material You Modal for Service Integrations & Passwords Vault */}
           <AnimatePresence>

@@ -14,6 +14,17 @@ export const DEFAULT_SOCIAL_CREDIT_HIGH_URL =
 export const DEFAULT_SOCIAL_CREDIT_DOWN_URL =
   '/assets/aistudio/999-social-credit-siren_28a53cb4.mp3';
 
+export const APP_MENU_AMBIENT_URL =
+  '/assets/aistudio/Level_Music_speed_6db282b5.mp3';
+
+export const APP_NORMAL_REWARD_SFX_URL =
+  '/assets/aistudio/item_get_051379b2.mp3';
+
+export const APP_LEGENDARY_REWARD_SFX_URL =
+  '/assets/aistudio/instruction1_30df79b6.mp3';
+
+export const APP_REWARD_SFX_URL = APP_NORMAL_REWARD_SFX_URL;
+
 // Backward-compatible alias
 export const DEFAULT_SOCIAL_CREDIT_SOUND_URL = DEFAULT_SOCIAL_CREDIT_UP_URL;
 
@@ -70,7 +81,10 @@ export type SoundEffectKind =
   | 'oretmik'
   | 'promo'
   | 'social-credit'
-  | 'advent';
+  | 'advent'
+  | 'casino-spin'
+  | 'casino-win'
+  | 'casino-lose';
 
 export type SocialCreditSoundKind = 'up' | 'high' | 'down';
 
@@ -127,6 +141,169 @@ let sharedAudioCtx: AudioContext | null = null;
 let lastTypeSoundAt = 0;
 let activeSocialCreditAudio: HTMLAudioElement | null = null;
 let unlockListenersInstalled = false;
+
+// App Menu / Loading / Waiting Ambient (Track 6 - 18s looped ambient)
+const ambientReasons = new Set<string>();
+let ambientSuppressed = false;
+let ambientAudioEl: HTMLAudioElement | null = null;
+let ambientFadeTimer: number | null = null;
+let ambientPendingGesture = false;
+
+// Bounded short non-looping Reward / Purchase / Quest SFX (Track 4)
+let activeRewardStingerEl: HTMLAudioElement | null = null;
+let activeRewardStingerTimer: number | null = null;
+let activeRewardStingerFadeTimer: number | null = null;
+
+function clearAmbientFade() {
+  if (ambientFadeTimer !== null && typeof window !== 'undefined') {
+    window.clearInterval(ambientFadeTimer);
+    ambientFadeTimer = null;
+  }
+}
+
+function getDesiredAmbientVolume(): number {
+  return 0;
+}
+
+function fadeAmbientAudio(targetVol: number, durationMs: number, pauseAtZero = false) {
+  clearAmbientFade();
+  const el = ambientAudioEl;
+  if (!el || typeof window === 'undefined') return;
+  try {
+    el.volume = Math.max(0, Math.min(1, targetVol));
+    if (pauseAtZero || targetVol <= 0.002 || durationMs <= 20) {
+      el.pause();
+      el.currentTime = 0;
+    }
+  } catch {
+    // ignore cleanup
+  }
+}
+
+export function syncAppMenuAmbient() {
+  ambientReasons.clear();
+  ambientPendingGesture = false;
+  clearAmbientFade();
+  if (ambientAudioEl) {
+    try {
+      ambientAudioEl.pause();
+      ambientAudioEl.currentTime = 0;
+      ambientAudioEl.removeAttribute('src');
+      ambientAudioEl.load();
+    } catch {
+      // ignore cleanup
+    }
+    ambientAudioEl = null;
+  }
+}
+
+export function setAppMenuAmbientReason(
+  _reason: 'splash' | 'loading' | 'menu' | 'auth',
+  _active: boolean
+) {
+  // App-wide background/menu ambient music is disabled by user request:
+  // game music plays exclusively inside ORETM: Freiberg Quest and Music Studio manual play.
+  syncAppMenuAmbient();
+}
+
+export function setAppMenuAmbientSuppressed(_suppressed: boolean) {
+  ambientSuppressed = true;
+  syncAppMenuAmbient();
+}
+
+export function stopRewardStingerSfx() {
+  if (activeRewardStingerTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(activeRewardStingerTimer);
+    activeRewardStingerTimer = null;
+  }
+  if (activeRewardStingerFadeTimer !== null && typeof window !== 'undefined') {
+    window.clearInterval(activeRewardStingerFadeTimer);
+    activeRewardStingerFadeTimer = null;
+  }
+  if (activeRewardStingerEl) {
+    try {
+      activeRewardStingerEl.pause();
+      activeRewardStingerEl.removeAttribute('src');
+      activeRewardStingerEl.load();
+    } catch {
+      // ignore cleanup
+    }
+    activeRewardStingerEl = null;
+  }
+}
+
+export type RewardStingerTier = 'normal' | 'legendary';
+
+export function playRewardStingerSfx(
+  forceEnabled?: boolean,
+  tier: RewardStingerTier = 'normal'
+) {
+  const enabled = forceEnabled !== undefined ? forceEnabled : engineConfig.enabled;
+  if (!enabled || engineConfig.sfxVolume <= 0.01) return;
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+
+  stopRewardStingerSfx();
+  const audioUrl =
+    tier === 'legendary' ? APP_LEGENDARY_REWARD_SFX_URL : APP_NORMAL_REWARD_SFX_URL;
+  const fadeDelayMs = tier === 'legendary' ? 3200 : 2500;
+
+  try {
+    const el = new Audio(audioUrl);
+    el.loop = false;
+    el.preload = 'auto';
+    const peakVol = Math.max(0.02, Math.min(1, engineConfig.sfxVolume * 0.78));
+    el.volume = peakVol;
+    activeRewardStingerEl = el;
+
+    const fadeOut = () => {
+      if (activeRewardStingerEl !== el) return;
+      const startVol = el.volume;
+      const steps = 14;
+      let step = 0;
+      activeRewardStingerFadeTimer = window.setInterval(() => {
+        if (activeRewardStingerEl !== el) {
+          if (activeRewardStingerFadeTimer !== null) {
+            window.clearInterval(activeRewardStingerFadeTimer);
+            activeRewardStingerFadeTimer = null;
+          }
+          return;
+        }
+        step += 1;
+        const t = Math.min(1, step / steps);
+        el.volume = Math.max(0, startVol * (1 - t));
+        if (t >= 1) {
+          stopRewardStingerSfx();
+        }
+      }, 28);
+    };
+
+    el.onended = () => {
+      if (activeRewardStingerEl === el) stopRewardStingerSfx();
+    };
+
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (activeRewardStingerEl !== el) return;
+        activeRewardStingerTimer = window.setTimeout(fadeOut, fadeDelayMs);
+      }).catch(() => {
+        stopRewardStingerSfx();
+      });
+    } else {
+      activeRewardStingerTimer = window.setTimeout(fadeOut, fadeDelayMs);
+    }
+  } catch {
+    stopRewardStingerSfx();
+  }
+}
+
+export function playNormalRewardSfx(forceEnabled?: boolean) {
+  playRewardStingerSfx(forceEnabled, 'normal');
+}
+
+export function playLegendaryRewardSfx(forceEnabled?: boolean) {
+  playRewardStingerSfx(forceEnabled, 'legendary');
+}
 
 export function getMusicVolume(): number {
   return engineConfig.enabled ? engineConfig.musicVolume : 0;
@@ -199,6 +376,7 @@ export function configureSoundEngine(
     engineConfig.customSocialCreditSound =
       settings.customSocialCreditSound || null;
   }
+  syncAppMenuAmbient();
 }
 
 export function unlockAudioContext(): AudioContext | null {
@@ -236,6 +414,10 @@ export function installAudioUnlockListeners() {
       }
     } catch {
       // Ignore unlock fallback errors
+    }
+    if (ambientPendingGesture) {
+      ambientPendingGesture = false;
+      syncAppMenuAmbient();
     }
   };
 
@@ -799,6 +981,15 @@ export function playAppSound(
     return;
   }
 
+  if (
+    kind === 'purchase' ||
+    kind === 'promo' ||
+    kind === 'advent' ||
+    kind === 'chest-reveal'
+  ) {
+    playRewardStingerSfx(enabled);
+  }
+
   if (kind === 'type') {
     const now = performance.now();
     if (now - lastTypeSoundAt < 48) return;
@@ -1121,6 +1312,64 @@ export function playAppSound(
             harmonicMix: 0.28,
             cutoff: 5400,
           });
+        });
+        break;
+
+      case 'casino-spin':
+        // Rapid mechanical slot reel ratchet clicks
+        [0, 0.08, 0.16, 0.25, 0.35, 0.46, 0.58, 0.72].forEach((d, idx) => {
+          playOrganicPop(ctx, {
+            freq: 520 + idx * 35,
+            endFreq: 210,
+            duration: 0.032,
+            delay: d,
+            gain: 0.13,
+            noiseMix: 0.25,
+          });
+        });
+        break;
+
+      case 'casino-win':
+        // Jackpot brass coin cascade + celebratory arpeggio
+        [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+          playWarmNote(ctx, {
+            freq: f,
+            duration: 0.36,
+            delay: idx * 0.06,
+            gain: 0.22,
+            attack: 0.003,
+            harmonicMix: 0.26,
+            cutoff: 5600,
+          });
+        });
+        playBrassCoinClink(ctx, {
+          baseFreq: 1760,
+          delay: 0.22,
+          gain: 0.2,
+          duration: 0.34,
+        });
+        break;
+
+      case 'casino-lose':
+        // Playful comic descending trombone slide
+        playWarmNote(ctx, {
+          freq: 349.23,
+          endFreq: 277.18,
+          duration: 0.2,
+          gain: 0.17,
+          attack: 0.006,
+          harmonicMix: 0.12,
+          cutoff: 1600,
+        });
+        playWarmNote(ctx, {
+          freq: 261.63,
+          endFreq: 164.81,
+          duration: 0.32,
+          delay: 0.18,
+          gain: 0.18,
+          attack: 0.008,
+          harmonicMix: 0.1,
+          cutoff: 1100,
         });
         break;
     }

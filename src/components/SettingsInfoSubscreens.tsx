@@ -38,7 +38,7 @@ import { getFeatureI18n } from '../i18n/featureTranslations';
 import { getSettingsI18n } from '../i18n/settingsTranslations';
 import type { AppSettings } from '../types/chat';
 import { OretmLogo } from './OretmLogo';
-import { AnthropicBrandIcon, TurkeyCrescentIcon } from './BrandIcons';
+import { TurkeyCrescentIcon } from './BrandIcons';
 import { TelegramIcon, ZiordrLogo } from './ZiordrLogo';
 
 export type InfoSubscreenId =
@@ -229,7 +229,7 @@ export function SettingsInfoSubscreens({
       badge: 'Промокод',
       title: 'Промокод в Новостях: alpha_oretm_2',
       summary:
-        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +1 Жетон ORETM, +1 Социальный Кредит и +1 Антропик!',
+        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +2 Жетона ORETM и +2 Социального Кредита!',
     };
     const socialCreditNewsItem = s.newsItems.find(
       (item) => item.id === 'social-credit-system'
@@ -316,8 +316,7 @@ export function SettingsInfoSubscreens({
                     />
                     <div className="min-w-0">
                       <div className="text-[12px] font-semibold text-[#111318] dark:text-[#F0F2F8] flex items-center flex-wrap gap-1">
-                        <span>+1 Жетон · +1 Соц. Кредит · +1 Антропик</span>
-                        <AnthropicBrandIcon className="w-3.5 h-3.5 inline-block shrink-0" />
+                        <span>+2 Жетона · +2 Соц. Кредита</span>
                       </div>
                       <div className="text-[11px] text-[#5A5F72] dark:text-[#A5AAB9]">
                         Промокод: <strong className="font-mono">alpha_oretm_2</strong>

@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   Award,
   BookOpen,
   Calendar,
   Camera,
   Check,
-  Clock,
   Code2,
   Crown,
   EyeOff,
@@ -69,20 +69,25 @@ import {
 import {
   ALL_CHEST_TIERS,
   AVATAR_FRAMES,
-  formatEventCountdown,
   getAvatarFrameMeta,
-  getWinterEventRemainingMs,
   type AvatarFrameId,
   type ChestTierId,
   type WinterEventPassState,
 } from '../utils/winterEventPass';
+import {
+  SEASON1_MAX_LEVEL,
+  SEASON1_SUBTITLE,
+  SEASON1_TITLE,
+  getSeason1ActionCount,
+  getSeason1Progress,
+  type Season1PassState,
+} from '../utils/season1Pass';
 import { FortuneWheelCard } from './FortuneWheelCard';
 import { RegionCurrencyModal } from './RegionCurrencyPicker';
 import { SocialCreditCounterBadge } from './SocialCreditBadge';
 import { TriLobotryasaModal } from './TriLobotryasaModal';
 import {
-  AdventBrandIcon,
-  AnthropicBrandIcon,
+  Casino777Icon,
   ChestBrandIcon,
   CloverLuckIcon,
   CrownBrandIcon,
@@ -92,6 +97,7 @@ import {
   MaterialFeatureIcon,
   OretmikBrandIcon,
   PresetAvatarArtwork,
+  Season1PassIcon,
   StoreBrandIcon,
   TitleBrandIcon,
   TokenBrandIcon,
@@ -106,11 +112,6 @@ import {
   getStoreOrnamentMeta,
   getStoreProfileTheme,
 } from '../utils/storeCatalog';
-import {
-  getAdventAvailableMaxDay,
-  isAdventCalendarVisible,
-  type AdventCalendarState,
-} from '../utils/adventCalendar';
 import {
   GLASS_JARS,
   LUCK_MAX,
@@ -128,6 +129,19 @@ import {
 import { SocialCreditTrackCard } from './SocialCreditTrackCard';
 import { Dec31TeaserCard } from './Dec31TeaserCard';
 import { AnimatedBackdrop, ANIMATED_BACKGROUNDS } from './AnimatedBackdrop';
+import { RarityBadge } from './RarityBadge';
+import {
+  COSMETIC_RARITY_META,
+  COSMETIC_RARITY_ORDER,
+  getAnimatedBgRarity,
+  getCosmeticRarityScore,
+  getFrameRarity,
+  getNicknameColorRarity,
+  getOrnamentRarity,
+  getProfileThemeRarity,
+  getTitleRarity,
+  type CosmeticRarityId,
+} from '../utils/cosmeticRarity';
 
 export interface PresetAvatarMeta {
   id: string;
@@ -331,7 +345,23 @@ export function UserAvatarDisplay({
     ornamentId === 'bali-lotus' ||
     ornamentId === 'panama-stars' ||
     ornamentId === 'canal-compass' ||
-    ornamentId === 'pixel-8bit-crown';
+    ornamentId === 'pixel-8bit-crown' ||
+    ornamentId === 'gemini-prism-pin' ||
+    ornamentId === 'pixel-aviators' ||
+    ornamentId === 'studio-pro-phones' ||
+    ornamentId === 'royal-sapphire-crown' ||
+    ornamentId === 'neon-glitch-halo' ||
+    ornamentId === 'cosmos-orbit-ring' ||
+    ornamentId === 'earth-explorer-pin' ||
+    ornamentId === 'diamond-star-crest' ||
+    ornamentId === 'cyber-visor-pro' ||
+    ornamentId === 'gemini-crown-orb' ||
+    ornamentId === 'golden-aura-ring' ||
+    ornamentId === 'pixel-shades-retro' ||
+    ornamentId === 'emerald-clover-pin' ||
+    ornamentId === 'neon-cat-headphones' ||
+    ornamentId === 'hologram-halo-pro' ||
+    ornamentId === 'toxic-flame-crest';
 
   if (!showCrown && !hasVisualOrnament) {
     return <>{avatarContent}</>;
@@ -672,6 +702,187 @@ export function UserAvatarDisplay({
           </svg>
         </span>
       )}
+      {ornamentId === 'royal-sapphire-crown' && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 ${
+            showCrown ? '-top-5 scale-90' : '-top-3.5'
+          }`}
+        >
+          <svg viewBox="0 0 28 16" className="w-6 h-4 drop-shadow-sm">
+            <path d="M3 13 L5 4 L10 9 L14 2 L18 9 L23 4 L25 13 Z" fill="#FACC15" stroke="#1D4ED8" strokeWidth="1.2" strokeLinejoin="round" />
+            <circle cx="14" cy="9.5" r="2" fill="#38BDF8" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'neon-glitch-halo' && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 rounded-full border-[2.5px] border-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.85),0_0_6px_rgba(236,72,153,0.75)] ${
+            showCrown ? '-top-5 w-8 h-2.5 opacity-95' : '-top-2.5 w-[74%] h-2.5'
+          }`}
+        />
+      )}
+      {ornamentId === 'gemini-prism-pin' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-[#131726] border border-blue-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <defs>
+              <linearGradient id="gemSparkOrnGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#4285F4" />
+                <stop offset="55%" stopColor="#9B72CB" />
+                <stop offset="100%" stopColor="#D96570" />
+              </linearGradient>
+            </defs>
+            <path d="M10 2 Q10.8 9.2 18 10 Q10.8 10.8 10 18 Q9.2 10.8 2 10 Q9.2 9.2 10 2 Z" fill="url(#gemSparkOrnGrad)" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'pixel-aviators' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-slate-950 border border-cyan-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <path d="M2 7 H9 L8 13 C6.5 14 4 13.5 2.5 11.5 Z" fill="#0EA5E9" stroke="#E0F2FE" strokeWidth="1" />
+            <path d="M18 7 H11 L12 13 C13.5 14 16 13.5 17.5 11.5 Z" fill="#0EA5E9" stroke="#E0F2FE" strokeWidth="1" />
+            <line x1="9" y1="7.5" x2="11" y2="7.5" stroke="#E0F2FE" strokeWidth="1.2" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'studio-pro-phones' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-indigo-950 border border-amber-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <path d="M4 11 A6 6 0 0 1 16 11" fill="none" stroke="#FACC15" strokeWidth="1.8" strokeLinecap="round" />
+            <rect x="2.5" y="10.5" width="3" height="5" rx="1.2" fill="#38BDF8" />
+            <rect x="14.5" y="10.5" width="3" height="5" rx="1.2" fill="#38BDF8" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'cosmos-orbit-ring' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-[#13102B] border border-purple-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <circle cx="10" cy="10" r="4" fill="#A855F7" />
+            <ellipse cx="10" cy="10" rx="8" ry="2.6" transform="rotate(-24 10 10)" fill="none" stroke="#38BDF8" strokeWidth="1.3" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'earth-explorer-pin' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-sky-950 border border-emerald-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <circle cx="10" cy="10" r="6.5" fill="#0284C7" stroke="#BAE6FD" strokeWidth="1" />
+            <path d="M6 8 C8 6 11 7 11 10 C9 12 7 13 6 11 Z" fill="#10B981" />
+            <path d="M12 6 C14 7 15 10 13.5 13 C12 12 11.5 9 12 6 Z" fill="#34D399" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'diamond-star-crest' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-slate-950 border border-sky-300/90 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <polygon points="10,2 16.5,8 10,18 3.5,8" fill="#38BDF8" stroke="#E0F2FE" strokeWidth="1" />
+            <polyline points="3.5,8 16.5,8" stroke="#BAE6FD" strokeWidth="0.9" fill="none" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'cyber-visor-pro' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[26%] left-1/2 -translate-x-1/2 z-30 w-[86%]"
+        >
+          <svg viewBox="0 0 36 12" className="w-full h-3 drop-shadow-[0_0_8px_rgba(34,211,238,0.85)]">
+            <rect x="2" y="2" width="32" height="8" rx="4" fill="#0F172A" fillOpacity="0.88" stroke="#22D3EE" strokeWidth="1.4" />
+            <line x1="6" y1="6" x2="30" y2="6" stroke="#67E8F9" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'gemini-crown-orb' && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 ${
+            showCrown ? '-top-5 scale-90' : '-top-3.5'
+          }`}
+        >
+          <svg viewBox="0 0 28 18" className="w-6 h-4 drop-shadow-[0_0_8px_rgba(66,133,244,0.8)]">
+            <path d="M3 15 L6 6 L11 10 L14 3 L17 10 L22 6 L25 15 Z" fill="#4285F4" stroke="#FDE047" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M14 1 Q14.6 5.4 19 6 Q14.6 6.6 14 11 Q13.4 6.6 9 6 Q13.4 5.4 14 1 Z" fill="#FDE047" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'golden-aura-ring' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-1 z-10 rounded-full border-2 border-amber-300/85 shadow-[0_0_14px_rgba(245,158,11,0.75)] animate-pulse"
+        />
+      )}
+      {ornamentId === 'pixel-shades-retro' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-slate-950 border border-sky-400/85 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5" shapeRendering="crispEdges">
+            <rect x="2" y="7" width="7" height="5" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.2" />
+            <rect x="11" y="7" width="7" height="5" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.2" />
+            <rect x="9" y="8" width="2" height="2" fill="#E0F2FE" />
+            <rect x="3" y="8" width="2" height="1.5" fill="#BAE6FD" />
+            <rect x="12" y="8" width="2" height="1.5" fill="#BAE6FD" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'emerald-clover-pin' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-emerald-950 border border-emerald-300/90 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <circle cx="8" cy="7.5" r="3" fill="#34D399" />
+            <circle cx="12.5" cy="7.5" r="3" fill="#10B981" />
+            <circle cx="8" cy="11.8" r="3" fill="#10B981" />
+            <circle cx="12.5" cy="11.8" r="3" fill="#34D399" />
+            <path d="M10 13 L10 17" stroke="#A7F3D0" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </span>
+      )}
+      {ornamentId === 'neon-cat-headphones' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-1.5 inset-x-0 z-20 flex justify-between items-start"
+        >
+          <span className="w-2.5 h-4 rounded-full bg-fuchsia-600 border border-cyan-300 shadow-[0_0_8px_rgba(236,72,153,0.85)] -ml-0.5" />
+          <span className="w-2.5 h-4 rounded-full bg-fuchsia-600 border border-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.85)] -mr-0.5" />
+        </span>
+      )}
+      {ornamentId === 'hologram-halo-pro' && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 rounded-full border-2 border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.85),inset_0_0_6px_rgba(168,85,247,0.7)] ${
+            showCrown ? '-top-5 w-8 h-2.5' : '-top-3 w-[76%] h-2.5'
+          }`}
+        />
+      )}
+      {ornamentId === 'toxic-flame-crest' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-1 -right-1 z-20 w-5 h-5 rounded-full bg-rose-950 border border-orange-400/90 shadow-sm flex items-center justify-center"
+        >
+          <svg viewBox="0 0 20 20" className="w-3.5 h-3.5">
+            <path d="M10 2 C13 6 15 9 14 13 C13 16 7 17 6 13 C5 10 8 7 8 5 C9 7 10 8 10 2 Z" fill="#F97316" stroke="#FDE047" strokeWidth="0.9" />
+          </svg>
+        </span>
+      )}
     </span>
   );
 }
@@ -739,11 +950,11 @@ interface ProfileViewProps {
   onEquipProfileTheme?: (themeId: string | null) => void;
   onEquipOrnament?: (ornamentId: string | null) => void;
   onEquipNicknameColor?: (colorId: string | null) => void;
-  onOpenWinterEvent?: () => void;
+  season1PassState?: Season1PassState;
+  onOpenSeason1Pass?: () => void;
+  onOpenDepnutCasino?: () => void;
+  onTriggerBrokenSystem?: () => void;
   onOpenIronCrateTeaser?: () => void;
-  adventState?: AdventCalendarState;
-  adventTrialRemainingMs?: number;
-  onOpenAdvent?: () => void;
   onEquipAvatarFrame?: (frameId: AvatarFrameId | null) => void;
   onCompleteFortuneSpin?: (segment: FortuneSegment, usedFreeSpin: boolean) => void;
   onSelectFortuneTitle?: (title: string | null) => void;
@@ -797,11 +1008,11 @@ export function ProfileView({
   onEquipProfileTheme,
   onEquipOrnament,
   onEquipNicknameColor,
-  onOpenWinterEvent,
+  season1PassState,
+  onOpenSeason1Pass,
+  onOpenDepnutCasino,
+  onTriggerBrokenSystem,
   onOpenIronCrateTeaser,
-  adventState,
-  adventTrialRemainingMs = 0,
-  onOpenAdvent,
   onEquipAvatarFrame,
   onCompleteFortuneSpin,
   onSelectFortuneTitle,
@@ -857,9 +1068,39 @@ export function ProfileView({
   const [activeEasterEgg, setActiveEasterEgg] =
     useState<ProfileEasterEggConfig | null>(null);
   const [triLobotryasaOpen, setTriLobotryasaOpen] = useState(false);
+  const [secretCommandDraft, setSecretCommandDraft] = useState('');
+  const [wardrobeRarityFilter, setWardrobeRarityFilter] = useState<
+    'all' | CosmeticRarityId
+  >('all');
+  const [wardrobeSortByRarity, setWardrobeSortByRarity] = useState(true);
   const [nowTs, setNowTs] = useState(() => Date.now());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const brokenCooldownRef = useRef<number>(0);
+
+  const tryTriggerBrokenEasterEgg = (
+    rawValue: string,
+    sourceField: 'name' | 'bio' | 'secret'
+  ): boolean => {
+    if (rawValue.trim().toLowerCase() !== '/broken') return false;
+    const now = Date.now();
+    if (now - brokenCooldownRef.current < 2000) return true;
+    brokenCooldownRef.current = now;
+
+    if (sourceField === 'name') {
+      setNameDraft(profile.displayName || activeGoogleProfile?.name || '');
+    } else if (sourceField === 'bio') {
+      setBioDraft(profile.bio || '');
+    } else {
+      setSecretCommandDraft('');
+    }
+
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    onTriggerBrokenSystem?.();
+    return true;
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTs(Date.now()), 1000);
@@ -905,9 +1146,8 @@ export function ProfileView({
   );
   const activeProfileTheme = getStoreProfileTheme(profile.activeProfileThemeId);
   const activeOrnament = getStoreOrnamentMeta(profile.activeOrnamentId);
-  const winterRemainingText = formatEventCountdown(getWinterEventRemainingMs(nowTs));
 
-  // Strict owned cosmetics calculations for Wardrobe
+  // Strict owned cosmetics calculations for Wardrobe (+ 6-tier rarity filter/sort)
   const ownedFrames = useMemo(
     () =>
       AVATAR_FRAMES.filter(
@@ -919,6 +1159,21 @@ export function ProfileView({
     [winterEventState?.unlockedFrames, ownedItemIds, isVipActive]
   );
 
+  const visibleWardrobeFrames = useMemo(() => {
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? ownedFrames
+        : ownedFrames.filter(
+            (f) => getFrameRarity(f.id, f.rarity) === wardrobeRarityFilter
+          );
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(getFrameRarity(b.id, b.rarity)) -
+        getCosmeticRarityScore(getFrameRarity(a.id, a.rarity))
+    );
+  }, [ownedFrames, wardrobeRarityFilter, wardrobeSortByRarity]);
+
   const ownedOrnaments = useMemo(
     () =>
       STORE_ORNAMENTS.filter((orn) =>
@@ -929,15 +1184,65 @@ export function ProfileView({
     [effectiveCrownUnlocked, ownedItemIds]
   );
 
+  const visibleWardrobeOrnaments = useMemo(() => {
+    const nonCrown = ownedOrnaments.filter((o) => !o.isCrown);
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? nonCrown
+        : nonCrown.filter(
+            (o) => getOrnamentRarity(o.id, o.tokenPrice) === wardrobeRarityFilter
+          );
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(getOrnamentRarity(b.id, b.tokenPrice)) -
+        getCosmeticRarityScore(getOrnamentRarity(a.id, a.tokenPrice))
+    );
+  }, [ownedOrnaments, wardrobeRarityFilter, wardrobeSortByRarity]);
+
   const ownedTitles = useMemo(
     () => fortuneWheelState?.unlockedTitles ?? [],
     [fortuneWheelState?.unlockedTitles]
   );
 
+  const visibleWardrobeTitles = useMemo(() => {
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? ownedTitles
+        : ownedTitles.filter((t) => getTitleRarity(t) === wardrobeRarityFilter);
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(getTitleRarity(b)) -
+        getCosmeticRarityScore(getTitleRarity(a))
+    );
+  }, [ownedTitles, wardrobeRarityFilter, wardrobeSortByRarity]);
+
   const ownedProfileThemes = useMemo(
     () => STORE_PROFILE_THEMES.filter((t) => ownedItemIds.includes(t.itemId)),
     [ownedItemIds]
   );
+
+  const visibleWardrobeThemes = useMemo(() => {
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? ownedProfileThemes
+        : ownedProfileThemes.filter(
+            (t) =>
+              getProfileThemeRarity(t.id, t.rarity, t.tokenPrice) ===
+              wardrobeRarityFilter
+          );
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(
+          getProfileThemeRarity(b.id, b.rarity, b.tokenPrice)
+        ) -
+        getCosmeticRarityScore(
+          getProfileThemeRarity(a.id, a.rarity, a.tokenPrice)
+        )
+    );
+  }, [ownedProfileThemes, wardrobeRarityFilter, wardrobeSortByRarity]);
 
   const ownedNickColors = useMemo(
     () =>
@@ -946,6 +1251,36 @@ export function ProfileView({
       ),
     [ownedItemIds]
   );
+
+  const visibleWardrobeNickColors = useMemo(() => {
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? ownedNickColors
+        : ownedNickColors.filter(
+            (c) => getNicknameColorRarity(c.id, c.tokenPrice) === wardrobeRarityFilter
+          );
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(getNicknameColorRarity(b.id, b.tokenPrice)) -
+        getCosmeticRarityScore(getNicknameColorRarity(a.id, a.tokenPrice))
+    );
+  }, [ownedNickColors, wardrobeRarityFilter, wardrobeSortByRarity]);
+
+  const visibleWardrobeAnimatedBgs = useMemo(() => {
+    const filtered =
+      wardrobeRarityFilter === 'all'
+        ? ANIMATED_BACKGROUNDS
+        : ANIMATED_BACKGROUNDS.filter(
+            (b) => getAnimatedBgRarity(b.id, b.priceTokens) === wardrobeRarityFilter
+          );
+    if (!wardrobeSortByRarity) return filtered;
+    return [...filtered].sort(
+      (a, b) =>
+        getCosmeticRarityScore(getAnimatedBgRarity(b.id, b.priceTokens)) -
+        getCosmeticRarityScore(getAnimatedBgRarity(a.id, a.priceTokens))
+    );
+  }, [wardrobeRarityFilter, wardrobeSortByRarity]);
 
   // Inventory summary counts
   const ownedChestEntries = useMemo(
@@ -1033,6 +1368,37 @@ export function ProfileView({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = nameDraft.trim();
+    const trimmedBio = bioDraft.trim();
+    const trimmedSecret = secretCommandDraft.trim();
+
+    if (trimmedSecret.toLowerCase() === '/broken') {
+      tryTriggerBrokenEasterEgg(trimmedSecret, 'secret');
+      return;
+    }
+    if (trimmedName.toLowerCase() === '/broken') {
+      tryTriggerBrokenEasterEgg(trimmedName, 'name');
+      return;
+    }
+    if (trimmedBio.toLowerCase() === '/broken') {
+      tryTriggerBrokenEasterEgg(trimmedBio, 'bio');
+      return;
+    }
+
+    if (
+      trimmedName.toLowerCase() === '/depnut' ||
+      trimmedBio.toLowerCase() === '/depnut' ||
+      trimmedSecret.toLowerCase() === '/depnut'
+    ) {
+      if (trimmedName.toLowerCase() === '/depnut') {
+        setNameDraft(profile.displayName || activeGoogleProfile?.name || '');
+      }
+      if (trimmedBio.toLowerCase() === '/depnut') {
+        setBioDraft(profile.bio || '');
+      }
+      setSecretCommandDraft('');
+      onOpenDepnutCasino?.();
+      return;
+    }
 
     if (isTriLobotryasaTrigger(trimmedName)) {
       setTriLobotryasaOpen(true);
@@ -1065,9 +1431,13 @@ export function ProfileView({
     }, 2400);
   };
 
-  const adventClaimedCount = adventState?.claimedDays.length ?? 0;
-  const adventMaxAvailable = getAdventAvailableMaxDay();
-  const adventHasGift = isAdventCalendarVisible() && adventClaimedCount < adventMaxAvailable;
+  const effectiveSeason1Premium = Boolean(
+    season1PassState?.premiumUnlocked || subscriptionTier !== 'basic'
+  );
+  const season1Progress = getSeason1Progress(season1PassState?.xp ?? 0);
+  const season1Actions = season1PassState
+    ? getSeason1ActionCount(season1PassState, effectiveSeason1Premium)
+    : 0;
 
   const isAnimatedBgOwned = (ownedItemIds ?? []).includes(
     `animatedbg:${animatedBgId}`
@@ -1135,7 +1505,7 @@ export function ProfileView({
                   id: 'events',
                   label: uiTexts.tabEvents,
                   icon: Sparkles,
-                  dot: adventHasGift,
+                  dot: season1Actions > 0,
                 },
                 {
                   id: 'inventory',
@@ -1221,29 +1591,29 @@ export function ProfileView({
               onSubmit={handleSave}
               className="space-y-5"
             >
-              {/* Compact Advent Gift Nudge if available */}
-              {adventHasGift && onOpenAdvent && (
-                <div className="rounded-[24px] bg-gradient-to-r from-[#112A22] via-[#132338] to-[#2F1824] border border-emerald-400/35 px-4 py-3.5 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              {/* Compact Season 1 Battle Pass Nudge if rewards/quests ready */}
+              {season1Actions > 0 && onOpenSeason1Pass && (
+                <div className="rounded-[24px] bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#831843] border border-fuchsia-400/40 px-4 py-3.5 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-10 h-10 rounded-xl bg-emerald-500/25 border border-emerald-400/40 flex items-center justify-center shrink-0">
-                      <AdventBrandIcon className="w-5 h-5 text-emerald-300" />
+                    <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                      <Season1PassIcon className="w-5 h-5" />
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-bold text-white truncate">
-                        Адвент-календарь (1–25 декабря) · Открыто {adventClaimedCount}/25
+                        Боевой Пропуск «СЕЗОН 1» · Ур. {season1Progress.level}/{SEASON1_MAX_LEVEL}
                       </div>
-                      <div className="text-[11px] text-emerald-200/90">
-                        Сегодня вас ждёт новогодний подарок ORETM
+                      <div className="text-[11px] text-amber-200/95">
+                        Доступно наград и квестов: {season1Actions}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={onOpenAdvent}
-                    className="min-h-[40px] px-4 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0B1410] text-xs font-bold inline-flex items-center gap-1.5 active:scale-[0.97] shrink-0"
+                    onClick={onOpenSeason1Pass}
+                    className="min-h-[40px] px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 active:scale-[0.97] shrink-0"
                   >
                     <Gift className="w-3.5 h-3.5" />
-                    <span>Открыть календарь</span>
+                    <span>Открыть Сезон 1</span>
                   </button>
                 </div>
               )}
@@ -1489,7 +1859,23 @@ export function ProfileView({
                       <input
                         type="text"
                         value={nameDraft}
-                        onChange={(e) => setNameDraft(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (tryTriggerBrokenEasterEgg(val, 'name')) return;
+                          setNameDraft(val);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && nameDraft.trim().toLowerCase() === '/broken') {
+                            e.preventDefault();
+                            tryTriggerBrokenEasterEgg(nameDraft, 'name');
+                            return;
+                          }
+                          if (e.key === 'Enter' && nameDraft.trim().toLowerCase() === '/depnut') {
+                            e.preventDefault();
+                            setNameDraft(profile.displayName || activeGoogleProfile?.name || '');
+                            onOpenDepnutCasino?.();
+                          }
+                        }}
                         placeholder="Как к вам обращаться"
                         className="w-full h-11 px-3.5 rounded-2xl bg-[#F2F4FA] dark:bg-[#232632] border border-black/[0.07] dark:border-white/[0.08] text-sm text-[#111318] dark:text-[#F0F2F8] placeholder:text-[#8A90A2] focus:outline-none focus:border-[var(--m3-accent)]"
                       />
@@ -1546,7 +1932,11 @@ export function ProfileView({
                       rows={4}
                       maxLength={500}
                       value={bioDraft}
-                      onChange={(e) => setBioDraft(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (tryTriggerBrokenEasterEgg(val, 'bio')) return;
+                        setBioDraft(val);
+                      }}
                       placeholder="Например: учусь на разработчика, люблю краткие ответы с примерами кода и изучаю английский..."
                       className="w-full p-3.5 rounded-2xl bg-[#F2F4FA] dark:bg-[#232632] border border-black/[0.07] dark:border-white/[0.08] text-sm text-[#111318] dark:text-[#F0F2F8] placeholder:text-[#8A90A2] resize-none focus:outline-none focus:border-[var(--m3-accent)]"
                     />
@@ -1557,6 +1947,46 @@ export function ProfileView({
                           : 'ИИ учитывает это описание в ответах'}
                       </span>
                       <span className="font-mono tabular-nums">{bioDraft.length}/500</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#5A5F72] dark:text-[#9FA4B5] mb-1.5">
+                      Команда профиля / пасхалки
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={secretCommandDraft}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (tryTriggerBrokenEasterEgg(val, 'secret')) return;
+                          setSecretCommandDraft(val);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && secretCommandDraft.trim().toLowerCase() === '/broken') {
+                            e.preventDefault();
+                            tryTriggerBrokenEasterEgg(secretCommandDraft, 'secret');
+                            return;
+                          }
+                          if (e.key === 'Enter' && secretCommandDraft.trim().toLowerCase() === '/depnut') {
+                            e.preventDefault();
+                            setSecretCommandDraft('');
+                            onOpenDepnutCasino?.();
+                          }
+                        }}
+                        placeholder="Например: /depnut"
+                        className="flex-1 h-11 px-3.5 rounded-2xl bg-[#F2F4FA] dark:bg-[#232632] border border-black/[0.07] dark:border-white/[0.08] text-sm font-mono text-[#111318] dark:text-[#F0F2F8] placeholder:text-[#8A90A2] focus:outline-none focus:border-[var(--m3-accent)]"
+                      />
+                      {secretCommandDraft.trim().length > 0 && (
+                        <button
+                          type="submit"
+                          className="min-h-[44px] px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm active:scale-[0.96] transition-transform shrink-0"
+                        >
+                          <Casino777Icon className="w-4 h-4" />
+                          <span>Запустить</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1921,17 +2351,22 @@ export function ProfileView({
                   </div>
 
                   {onToggleShellStyle && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {(
                         [
                           {
+                            id: 'dola-dark' as ShellStyleOption,
+                            title: 'Dola / iOS Dark',
+                            desc: 'OLED-тёмная + плашки',
+                          },
+                          {
                             id: 'material-you' as ShellStyleOption,
-                            title: 'Material You',
+                            title: 'Google Material 3',
                             desc: 'Чистый Android 15',
                           },
                           {
                             id: 'liquid-glass' as ShellStyleOption,
-                            title: 'Жидкое стекло',
+                            title: 'Liquid Glass',
                             desc: 'iOS 26 / HyperOS 4',
                           },
                         ]
@@ -2007,12 +2442,14 @@ export function ProfileView({
                       </div>
 
                       <div className="flex flex-wrap gap-2">
-                        {ANIMATED_BACKGROUNDS.map((bg) => {
+                        {visibleWardrobeAnimatedBgs.map((bg) => {
                           const owned = (ownedItemIds ?? []).includes(`animatedbg:${bg.id}`);
                           const selected =
                             owned &&
                             animatedBgScope !== 'off' &&
                             animatedBgId === bg.id;
+                          const rarityId = getAnimatedBgRarity(bg.id, bg.priceTokens);
+                          const rarityMeta = COSMETIC_RARITY_META[rarityId];
                           return (
                             <button
                               key={bg.id}
@@ -2027,7 +2464,7 @@ export function ProfileView({
                                   animatedBgScope === 'off' ? 'profile' : animatedBgScope
                                 );
                               }}
-                              className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 active:scale-[0.96] m3-transition ${
+                              className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 active:scale-[0.96] m3-transition ${rarityMeta.cardGlowClass} ${
                                 selected
                                   ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8] font-semibold'
                                   : owned
@@ -2040,6 +2477,7 @@ export function ProfileView({
                                 className="w-3 h-3 rounded-full shrink-0"
                               />
                               <span>{bg.name}</span>
+                              <RarityBadge rarity={rarityId} compact />
                               {!owned && (
                                 <span className="inline-flex items-center gap-1 text-[10.5px] font-mono text-[#7B8194]">
                                   <Lock className="w-3 h-3 shrink-0" />
@@ -2207,6 +2645,80 @@ export function ProfileView({
                 </div>
               </section>
 
+              {/* 6-Tier Wardrobe Rarity Filter & Sort Bar */}
+              <section className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-2.5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#111318] dark:text-[#F0F2F8]">
+                    Фильтр коллекции по редкости
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWardrobeSortByRarity((v) => !v)}
+                    style={
+                      wardrobeSortByRarity
+                        ? {
+                            backgroundColor: 'var(--m3-accent-container)',
+                            color: 'var(--m3-on-accent-container)',
+                          }
+                        : undefined
+                    }
+                    className={`min-h-[30px] px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 transition-all ${
+                      wardrobeSortByRarity
+                        ? 'shadow-2xs'
+                        : 'bg-[#F5F7FC] dark:bg-[#232632] text-[#5A5F72] dark:text-[#9FA4B5]'
+                    }`}
+                  >
+                    <ArrowUpDown className="w-3 h-3 shrink-0" />
+                    <span>По редкости: {wardrobeSortByRarity ? 'Вкл' : 'Выкл'}</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setWardrobeRarityFilter('all')}
+                    style={
+                      wardrobeRarityFilter === 'all'
+                        ? {
+                            backgroundColor: 'var(--m3-accent)',
+                            color: 'var(--m3-on-accent)',
+                          }
+                        : undefined
+                    }
+                    className={`min-h-[30px] px-3 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 transition-all ${
+                      wardrobeRarityFilter === 'all'
+                        ? 'border-transparent shadow-xs'
+                        : 'bg-[#F5F7FC] dark:bg-[#232632] border-black/[0.06] dark:border-white/[0.08] text-[#5A5F72] dark:text-[#9FA4B5]'
+                    }`}
+                  >
+                    Все
+                  </button>
+                  {COSMETIC_RARITY_ORDER.map((rid) => {
+                    const meta = COSMETIC_RARITY_META[rid];
+                    const selected = wardrobeRarityFilter === rid;
+                    return (
+                      <button
+                        key={rid}
+                        type="button"
+                        onClick={() =>
+                          setWardrobeRarityFilter(selected ? 'all' : rid)
+                        }
+                        className={`min-h-[30px] px-3 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 transition-all inline-flex items-center gap-1.5 ${
+                          selected
+                            ? meta.filterActiveClass
+                            : 'bg-[#F5F7FC] dark:bg-[#232632] border-black/[0.06] dark:border-white/[0.08] text-[#5A5F72] dark:text-[#9FA4B5] hover:text-[#111318] dark:hover:text-[#F0F2F8]'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: meta.hex }}
+                        />
+                        <span>{meta.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
               {/* Owned Avatar Frames ONLY */}
               {onEquipAvatarFrame && (
                 <section className="rounded-[28px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.06] dark:border-white/[0.08] p-5 space-y-3 shadow-xs">
@@ -2246,14 +2758,16 @@ export function ProfileView({
                     >
                       Без рамки
                     </button>
-                    {ownedFrames.map((frame) => {
+                    {visibleWardrobeFrames.map((frame) => {
                       const equipped = effectiveFrameId === frame.id;
+                      const rarityId = getFrameRarity(frame.id, frame.rarity);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
                       return (
                         <button
                           key={frame.id}
                           type="button"
                           onClick={() => onEquipAvatarFrame(equipped ? null : frame.id)}
-                          className={`min-h-[42px] px-3.5 rounded-2xl border flex items-center gap-2 text-xs font-medium active:scale-[0.96] m3-transition ${
+                          className={`min-h-[42px] px-3.5 rounded-2xl border flex items-center gap-2 text-xs font-medium active:scale-[0.96] m3-transition ${rarityMeta.cardGlowClass} ${
                             equipped
                               ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8] font-semibold'
                               : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5] hover:bg-[#ECF0F9] dark:hover:bg-[#2A2E3D]'
@@ -2271,6 +2785,7 @@ export function ProfileView({
                             </span>
                           </span>
                           <span>{frame.name}</span>
+                          <RarityBadge rarity={rarityId} compact />
                           {equipped && <Check className="w-3.5 h-3.5" />}
                         </button>
                       );
@@ -2306,14 +2821,17 @@ export function ProfileView({
                 </div>
 
                 {/* Crown Row */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] px-3.5 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] px-3.5 py-3 rarity-card-exclusive">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-400/30 flex items-center justify-center shrink-0">
                       <CrownBrandIcon className="w-7 h-7" alt="Корона профиля" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#111318] dark:text-[#F0F2F8]">
-                        Корона над аватаркой
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-semibold text-[#111318] dark:text-[#F0F2F8]">
+                          Корона над аватаркой
+                        </span>
+                        <RarityBadge rarity="exclusive" compact />
                       </div>
                       <div className="text-[11px] text-[#5A5F72] dark:text-[#9FA4B5] leading-snug">
                         {effectiveCrownUnlocked
@@ -2380,27 +2898,28 @@ export function ProfileView({
                     >
                       Без украшения
                     </button>
-                    {ownedOrnaments
-                      .filter((o) => !o.isCrown)
-                      .map((orn) => {
-                        const equipped = profile.activeOrnamentId === orn.id;
-                        return (
-                          <button
-                            key={orn.id}
-                            type="button"
-                            onClick={() => onEquipOrnament?.(equipped ? null : orn.id)}
-                            className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
-                              equipped
-                                ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8]'
-                                : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5]'
-                            }`}
-                          >
-                            <MaterialFeatureIcon iconKey={orn.iconKey} className="w-3.5 h-3.5 shrink-0" />
-                            <span>{orn.name}</span>
-                            {equipped && <Check className="w-3.5 h-3.5" />}
-                          </button>
-                        );
-                      })}
+                    {visibleWardrobeOrnaments.map((orn) => {
+                      const equipped = profile.activeOrnamentId === orn.id;
+                      const rarityId = getOrnamentRarity(orn.id, orn.tokenPrice);
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
+                      return (
+                        <button
+                          key={orn.id}
+                          type="button"
+                          onClick={() => onEquipOrnament?.(equipped ? null : orn.id)}
+                          className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-semibold inline-flex items-center gap-1.5 ${rarityMeta.cardGlowClass} ${
+                            equipped
+                              ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8]'
+                              : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5]'
+                          }`}
+                        >
+                          <MaterialFeatureIcon iconKey={orn.iconKey} className="w-3.5 h-3.5 shrink-0" />
+                          <span>{orn.name}</span>
+                          <RarityBadge rarity={rarityId} compact />
+                          {equipped && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-xs text-[#5A5F72] dark:text-[#9FA4B5]">
@@ -2453,14 +2972,16 @@ export function ProfileView({
                       >
                         Без титула
                       </button>
-                      {ownedTitles.map((title) => {
+                      {visibleWardrobeTitles.map((title) => {
                         const active = fortuneWheelState.activeTitle === title;
+                        const rarityId = getTitleRarity(title);
+                        const rarityMeta = COSMETIC_RARITY_META[rarityId];
                         return (
                           <button
                             key={title}
                             type="button"
                             onClick={() => onSelectFortuneTitle(active ? null : title)}
-                            className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-1.5 active:scale-[0.96] m3-transition ${
+                            className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-1.5 active:scale-[0.96] m3-transition ${rarityMeta.cardGlowClass} ${
                               active
                                 ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8] font-semibold'
                                 : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5] hover:bg-[#ECF0F9] dark:hover:bg-[#2A2E3D]'
@@ -2468,6 +2989,7 @@ export function ProfileView({
                           >
                             <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                             <span>{title}</span>
+                            <RarityBadge rarity={rarityId} compact />
                             {active && <Check className="w-3.5 h-3.5" />}
                           </button>
                         );
@@ -2515,14 +3037,20 @@ export function ProfileView({
                   >
                     Стандартная тема
                   </button>
-                  {ownedProfileThemes.map((themeItem) => {
+                  {visibleWardrobeThemes.map((themeItem) => {
                     const equipped = profile.activeProfileThemeId === themeItem.id;
+                    const rarityId = getProfileThemeRarity(
+                      themeItem.id,
+                      themeItem.rarity,
+                      themeItem.tokenPrice
+                    );
+                    const rarityMeta = COSMETIC_RARITY_META[rarityId];
                     return (
                       <button
                         key={themeItem.id}
                         type="button"
                         onClick={() => onEquipProfileTheme?.(equipped ? null : themeItem.id)}
-                        className={`min-h-[40px] px-3.5 rounded-2xl border flex items-center gap-2 text-xs font-medium active:scale-[0.96] m3-transition ${
+                        className={`min-h-[40px] px-3.5 rounded-2xl border flex items-center gap-2 text-xs font-medium active:scale-[0.96] m3-transition ${rarityMeta.cardGlowClass} ${
                           equipped
                             ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8] font-semibold'
                             : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5]'
@@ -2533,6 +3061,7 @@ export function ProfileView({
                           className="w-4 h-4 rounded-full shrink-0 border border-white/40"
                         />
                         <span>{themeItem.name}</span>
+                        <RarityBadge rarity={rarityId} compact />
                         {equipped && <Check className="w-3.5 h-3.5" />}
                       </button>
                     );
@@ -2568,11 +3097,16 @@ export function ProfileView({
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {ownedNickColors.map((colorMeta) => {
+                    {visibleWardrobeNickColors.map((colorMeta) => {
                       const isDefault = colorMeta.id === 'default';
                       const isEquipped = isDefault
                         ? !profile.nicknameColorId || profile.nicknameColorId === 'default'
                         : profile.nicknameColorId === colorMeta.id;
+                      const rarityId = getNicknameColorRarity(
+                        colorMeta.id,
+                        colorMeta.tokenPrice
+                      );
+                      const rarityMeta = COSMETIC_RARITY_META[rarityId];
                       return (
                         <button
                           key={colorMeta.id}
@@ -2582,7 +3116,7 @@ export function ProfileView({
                               isDefault ? null : isEquipped ? null : colorMeta.id
                             )
                           }
-                          className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 active:scale-[0.96] m3-transition ${
+                          className={`min-h-[40px] px-3.5 rounded-2xl border text-xs font-medium inline-flex items-center gap-2 active:scale-[0.96] m3-transition ${rarityMeta.cardGlowClass} ${
                             isEquipped
                               ? 'border-[var(--m3-accent)] bg-[var(--m3-accent-soft)] text-[#111318] dark:text-[#F0F2F8] font-semibold'
                               : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F7FC] dark:bg-[#232632] text-[#1A1C22] dark:text-[#E6E1E5]'
@@ -2593,6 +3127,7 @@ export function ProfileView({
                             className="w-4 h-4 rounded-full shrink-0 border border-black/15 dark:border-white/25"
                           />
                           <span>{colorMeta.name}</span>
+                          <RarityBadge rarity={rarityId} compact />
                           {isEquipped && <Check className="w-3.5 h-3.5" />}
                         </button>
                       );
@@ -2604,7 +3139,7 @@ export function ProfileView({
           )}
 
           {/* ==============================================================
-              TAB 3: ИВЕНТЫ И КОЛЕСО (Advent, Winter Pass, Iron Crate, Wheel)
+              TAB 3: ИВЕНТЫ И КОЛЕСО (Season 1 Pass, Iron Crate, Wheel)
              ============================================================== */}
           {activeTab === 'events' && (
             <motion.div
@@ -2615,95 +3150,66 @@ export function ProfileView({
               transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
               className="space-y-5"
             >
-              {/* Advent Calendar Card */}
-              {isAdventCalendarVisible() && onOpenAdvent && (
-                <section className="rounded-[28px] bg-gradient-to-br from-[#0F2F24] via-[#132238] to-[#3B1726] border border-emerald-400/40 p-5 text-white shadow-[0_12px_32px_rgba(16,185,129,0.2)]">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-rose-500 flex items-center justify-center text-white shrink-0 shadow-md">
-                        <AdventBrandIcon className="w-6 h-6" />
-                      </span>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-display text-base sm:text-lg font-bold text-white">
-                            Адвент-календарь ORETM (1–25 декабря)
-                          </span>
-                          {adventHasGift && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-[10.5px] font-bold text-white">
-                              Доступен подарок!
-                            </span>
-                          )}
-                          {adventTrialRemainingMs > 0 && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/45 text-[10.5px] font-bold text-amber-200 tabular-nums">
-                              ORETM Plus · {formatMinuteCountdown(adventTrialRemainingMs)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-white/80 leading-snug">
-                          Открыто {adventClaimedCount}/25 · Жетоны, Оретмики, сундуки, рамки и бесплатный ORETM Plus на 25-й день
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={onOpenAdvent}
-                      className="min-h-[46px] px-5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-rose-500 hover:brightness-110 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-lg active:scale-[0.97] transition-all shrink-0"
-                    >
-                      <Gift className="w-4 h-4 shrink-0" />
-                      <span>Адвент-календарь</span>
-                    </button>
-                  </div>
-                </section>
-              )}
-
-              {/* Winter Event Pass */}
-              {winterEventState && onOpenWinterEvent && (
-                <section className="rounded-[28px] bg-gradient-to-br from-[#231914] via-[#1B1E2B] to-[#172536] border border-orange-400/30 p-5 text-white shadow-[0_10px_28px_rgba(234,88,12,0.16)]">
+              {/* Season 1 Battle Pass Hero Card */}
+              {onOpenSeason1Pass && (
+                <section className="rounded-[28px] bg-gradient-to-br from-[#1E1B4B] via-[#4C1D95] to-[#831843] border border-fuchsia-400/40 p-5 text-white shadow-[0_14px_34px_rgba(124,58,237,0.28)]">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5 min-w-0">
                       <div className="relative shrink-0">
-                        <div className="w-12 h-12 rounded-2xl border border-orange-300/45 shadow-md bg-white/10 flex items-center justify-center">
-                          <AnthropicBrandIcon className="w-8 h-8" />
+                        <div className="w-13 h-13 rounded-2xl border border-amber-300/45 shadow-md bg-white/10 flex items-center justify-center p-1.5">
+                          <Season1PassIcon className="w-9 h-9" />
                         </div>
-                        {winterEventState.vipPassUnlocked && (
+                        {effectiveSeason1Premium && (
                           <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#151822]/90 border border-amber-300/60 flex items-center justify-center shadow">
                             <VipBrandIcon className="w-4 h-4" />
                           </span>
                         )}
                       </div>
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-display text-base sm:text-lg font-bold text-white inline-flex items-center gap-1.5">
-                            <Snowflake className="w-4 h-4 text-sky-300 shrink-0" />
-                            <span>Зимний Сезон ZIORDR</span>
+                          <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-white">
+                            {SEASON1_TITLE}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-[10.5px] font-bold text-orange-200 inline-flex items-center gap-1 tabular-nums">
-                            <Clock className="w-3 h-3 shrink-0" />
-                            <span>{winterRemainingText}</span>
+                          {season1Actions > 0 && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-[10.5px] font-bold text-white tabular-nums">
+                              Наград/квестов: {season1Actions}
+                            </span>
+                          )}
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10.5px] font-mono font-bold text-amber-200 tabular-nums">
+                            Ур. {season1Progress.level}/{SEASON1_MAX_LEVEL}
                           </span>
                         </div>
-                        <p className="text-xs text-white/75 leading-snug">
-                          Баланс:{' '}
-                          <span className="font-bold text-orange-300 font-mono tabular-nums">
-                            {winterEventState.anthropics} Ант.
-                          </span>{' '}
-                          · Уровень{' '}
-                          <span className="font-bold text-sky-300 font-mono tabular-nums">
-                            {winterEventState.unlockedLevel}/13
-                          </span>{' '}
-                          · Сундуки, рамки, задания и VIP-трек
+                        <p className="text-xs text-white/80 leading-snug">
+                          {SEASON1_SUBTITLE}
                         </p>
+                        <div className="max-w-md pt-0.5">
+                          <div className="h-2 rounded-full bg-black/35 overflow-hidden border border-white/10">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-fuchsia-400 to-cyan-300 transition-all duration-300"
+                              style={{ width: `${season1Progress.percentInLevel}%` }}
+                            />
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-[10.5px] font-mono text-white/75 tabular-nums">
+                            <span>
+                              {season1Progress.isMaxLevel
+                                ? 'Макс. уровень 30 достигнут!'
+                                : `${season1Progress.xpIntoLevel}/${season1Progress.xpNeededInLevel} XP до ур. ${season1Progress.level + 1}`}
+                            </span>
+                            <span>
+                              {effectiveSeason1Premium ? 'ORETM Pass активен' : 'Free + ORETM Pass'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
                     <button
                       type="button"
-                      onClick={onOpenWinterEvent}
-                      className="min-h-[46px] px-5 rounded-full bg-gradient-to-r from-[#E26A47] via-[#EA580C] to-[#F59E0B] hover:brightness-110 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-lg active:scale-[0.97] transition-all shrink-0"
+                      onClick={onOpenSeason1Pass}
+                      className="min-h-[46px] px-5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-fuchsia-500 hover:brightness-110 text-slate-950 font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg active:scale-[0.97] transition-all shrink-0"
                     >
                       <Gift className="w-4 h-4 shrink-0" />
-                      <span>Открыть Ивент-пасс</span>
+                      <span>Открыть Сезон 1</span>
                     </button>
                   </div>
                 </section>

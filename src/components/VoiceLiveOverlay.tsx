@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUp,
+  ChevronDown,
   MessageSquare,
   Mic,
   MicOff,
   RefreshCw,
   Video,
   VideoOff,
+  Volume2,
   X,
 } from 'lucide-react';
 import { getLanguageMeta, useI18n } from '../i18n';
@@ -19,6 +21,7 @@ import type {
   VoicePersonaId,
 } from '../types/chat';
 import {
+  VOICE_PERSONAS,
   getVoicePersonaMeta,
   loadSystemVoicesAsync,
   speakUtteranceWithPersona,
@@ -59,6 +62,7 @@ interface VoiceLiveOverlayProps {
   voiceLanguage: 'auto' | ResponseLanguage;
   voiceDictionary: VoiceDictionaryEntry[];
   voiceAutoSendOnPause: boolean;
+  onChangeVoicePersona?: (persona: VoicePersonaId) => void;
   onClose: () => void;
   onWriteMessage: () => void;
   onAskVoiceTurn: (
@@ -77,6 +81,12 @@ function cleanSpeechText(raw: string): string {
     .trim();
 }
 
+function formatCallDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 export function VoiceLiveOverlay({
   isOpen,
   voiceRate,
@@ -86,6 +96,7 @@ export function VoiceLiveOverlay({
   voiceLanguage,
   voiceDictionary,
   voiceAutoSendOnPause,
+  onChangeVoicePersona,
   onClose,
   onWriteMessage,
   onAskVoiceTurn,
@@ -103,10 +114,14 @@ export function VoiceLiveOverlay({
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [lastUserUtterance, setLastUserUtterance] = useState('');
   const [aiReplyText, setAiReplyText] = useState('');
   const [manualText, setManualText] = useState('');
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [speechSupported, setSpeechSupported] = useState(true);
+  const [micAvailable, setMicAvailable] = useState(true);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [personaPickerOpen, setPersonaPickerOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -121,10 +136,25 @@ export function VoiceLiveOverlay({
   const isMountedOpenRef = useRef(false);
   const isProcessingTurnRef = useRef(false);
   const voiceAutoSendRef = useRef(voiceAutoSendOnPause);
+  const voicePersonaRef = useRef(voicePersona);
 
   statusRef.current = status;
   isMutedRef.current = isMuted;
   voiceAutoSendRef.current = voiceAutoSendOnPause;
+  voicePersonaRef.current = voicePersona;
+
+  // Live Call Timer (MM:SS)
+  useEffect(() => {
+    if (!isOpen) {
+      setElapsedSeconds(0);
+      return;
+    }
+    setElapsedSeconds(0);
+    const id = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isOpen]);
 
   const stopCameraStream = useCallback(() => {
     if (camStreamRef.current) {
@@ -166,6 +196,7 @@ export function VoiceLiveOverlay({
     stopSpeaking();
     stopMicAndRecognition();
     stopCameraStream();
+    setPersonaPickerOpen(false);
   }, [stopCameraStream, stopMicAndRecognition, stopSpeaking]);
 
   const captureCameraFrame = useCallback((): string | undefined => {
@@ -197,6 +228,9 @@ export function VoiceLiveOverlay({
     if (!SpeechRec) {
       setSpeechSupported(false);
       setStatus(isMutedRef.current ? 'muted' : 'idle');
+      setNoticeText(
+        'Распознавание речи не поддерживается в этом WebView/браузере — общайтесь через поле ввода внизу, а ORETM ответит голосом!'
+      );
       return;
     }
     setSpeechSupported(true);
@@ -248,8 +282,16 @@ export function VoiceLiveOverlay({
 
     rec.onerror = (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        setNoticeText(f.voiceLivePermissionErr);
+        setNoticeText(
+          'Доступ к микрофону ограничен браузером или Android. Разрешите микрофон в настройках или используйте текстовый ввод ниже.'
+        );
+        setMicAvailable(false);
         setSpeechSupported(false);
+      } else if (ev.error === 'audio-capture') {
+        setNoticeText(
+          'Микрофон не обнаружен. Вы можете писать сообщения в поле внизу — ORETM AI ответит голосом.'
+        );
+        setMicAvailable(false);
       }
     };
 
@@ -273,7 +315,7 @@ export function VoiceLiveOverlay({
               // ignore restart error if already active
             }
           }
-        }, 250);
+        }, 320);
       }
     };
 
@@ -283,10 +325,10 @@ export function VoiceLiveOverlay({
     } catch {
       // ignore if already running
     }
-  }, [f.voiceLivePermissionErr, effectiveBcp47]);
+  }, [effectiveBcp47]);
 
   const speakResponse = useCallback(
-    (text: string) => {
+    (text: string, overridePersonaId?: VoicePersonaId) => {
       if (!isMountedOpenRef.current) return;
       const clean = cleanSpeechText(text);
       if (!clean || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -301,7 +343,7 @@ export function VoiceLiveOverlay({
         bcp47: effectiveBcp47,
         rate: voiceRate,
         pitch: voicePitch,
-        personaId: voicePersona,
+        personaId: overridePersonaId ?? voicePersonaRef.current,
         voiceModel,
         dictionary: voiceDictionary,
         onEnd: () => {
@@ -333,7 +375,6 @@ export function VoiceLiveOverlay({
       stopSpeaking,
       voiceDictionary,
       voiceModel,
-      voicePersona,
       voicePitch,
       voiceRate,
     ]
@@ -353,7 +394,8 @@ export function VoiceLiveOverlay({
         // ignore
       }
 
-      setLiveTranscript(trimmed);
+      setLiveTranscript('');
+      setLastUserUtterance(trimmed);
       setNoticeText(null);
       setStatus('thinking');
 
@@ -387,7 +429,78 @@ export function VoiceLiveOverlay({
   const submitVoiceTurnRef = useRef(submitVoiceTurn);
   submitVoiceTurnRef.current = submitVoiceTurn;
 
-  // Initialize Mic Audio Analyser & SpeechRecognition when opened
+  const initMicSession = useCallback(async () => {
+    stopMicAndRecognition();
+    setNoticeText(null);
+    setMicAvailable(true);
+
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setMicAvailable(false);
+      setNoticeText(
+        'Микрофон требует безопасного HTTPS-соединения. Используйте текстовое поле внизу — ORETM ответит голосом!'
+      );
+      setStatus('idle');
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicAvailable(false);
+      setNoticeText(
+        'Микрофон недоступен в этом браузере/WebView. Пишите вопросы в поле ниже — озвучка ответов работает.'
+      );
+      startRecognitionLoop();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      if (!isMountedOpenRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      micStreamRef.current = stream;
+
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.82;
+        source.connect(analyser);
+        analyserRef.current = analyser;
+      }
+      startRecognitionLoop();
+    } catch (err) {
+      if (!isMountedOpenRef.current) return;
+      setMicAvailable(false);
+      const errName = err instanceof DOMException ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setNoticeText(
+          'Разрешите микрофон в настройках браузера или Android WebView. Сейчас доступен текстовый ввод с озвучкой ответов.'
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setNoticeText(
+          'Микрофон не найден. Используйте поле ввода ниже — ORETM Live озвучит каждый ответ.'
+        );
+      } else {
+        setNoticeText(f.voiceLivePermissionErr);
+      }
+      setStatus('idle');
+    }
+  }, [f.voiceLivePermissionErr, startRecognitionLoop, stopMicAndRecognition]);
+
+  // Initialize Voice Live when opened
   useEffect(() => {
     if (!isOpen) {
       cleanupAll();
@@ -399,61 +512,17 @@ export function VoiceLiveOverlay({
     setIsMuted(false);
     isMutedRef.current = false;
     setLiveTranscript('');
+    setLastUserUtterance('');
     setAiReplyText('');
     setNoticeText(null);
     setStatus('listening');
 
-    let cancelled = false;
-
-    const initMic = async () => {
-      try {
-        if (navigator.mediaDevices?.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            },
-          });
-          if (cancelled || !isMountedOpenRef.current) {
-            stream.getTracks().forEach((t) => t.stop());
-            return;
-          }
-          micStreamRef.current = stream;
-
-          const AudioCtx =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext?: typeof AudioContext })
-              .webkitAudioContext;
-          if (AudioCtx) {
-            const ctx = new AudioCtx();
-            audioCtxRef.current = ctx;
-            const source = ctx.createMediaStreamSource(stream);
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 128;
-            analyser.smoothingTimeConstant = 0.8;
-            source.connect(analyser);
-            analyserRef.current = analyser;
-          }
-        }
-      } catch {
-        if (!cancelled && isMountedOpenRef.current) {
-          setNoticeText(f.voiceLivePermissionErr);
-        }
-      }
-
-      if (!cancelled && isMountedOpenRef.current) {
-        startRecognitionLoop();
-      }
-    };
-
-    void initMic();
+    void initMicSession();
 
     return () => {
-      cancelled = true;
       cleanupAll();
     };
-  }, [cleanupAll, f.voiceLivePermissionErr, isOpen, startRecognitionLoop]);
+  }, [cleanupAll, initMicSession, isOpen]);
 
   // Camera stream lifecycle
   useEffect(() => {
@@ -490,7 +559,7 @@ export function VoiceLiveOverlay({
       } catch {
         if (!cancelled) {
           setIsCameraOn(false);
-          setNoticeText(f.voiceLivePermissionErr);
+          setNoticeText('Камера недоступна или не выдано разрешение.');
         }
       }
     };
@@ -501,22 +570,26 @@ export function VoiceLiveOverlay({
       cancelled = true;
       stopCameraStream();
     };
-  }, [facingMode, f.voiceLivePermissionErr, isCameraOn, isOpen, stopCameraStream]);
+  }, [facingMode, isCameraOn, isOpen, stopCameraStream]);
 
   // Escape key closes cleanly
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (personaPickerOpen) {
+          setPersonaPickerOpen(false);
+          return;
+        }
         cleanupAll();
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cleanupAll, isOpen, onClose]);
+  }, [cleanupAll, isOpen, onClose, personaPickerOpen]);
 
-  // Living Equalizer Sphere + Blue/Light-Blue Acoustic Waves Canvas Loop
+  // 3D-feel Gemini Live Sphere + Iridescent Harmonics Canvas Loop
   useEffect(() => {
     if (!isOpen) return;
     const canvas = canvasRef.current;
@@ -548,24 +621,23 @@ export function VoiceLiveOverlay({
     const renderFrame = () => {
       const rect = canvas.getBoundingClientRect();
       const w = rect.width || 320;
-      const h = rect.height || 320;
+      const h = rect.height || 300;
       const cx = w / 2;
       const cy = h / 2;
       const minDim = Math.min(w, h);
-      const baseRadius = Math.min(92, Math.max(58, minDim * 0.24));
+      const baseRadius = Math.min(96, Math.max(62, minDim * 0.27));
 
-      // Compute target acoustic energy (0..1)
       let targetAmp = 0.08;
       const currentStatus = statusRef.current;
       if (currentStatus === 'muted') {
-        targetAmp = 0.03;
+        targetAmp = 0.025;
       } else if (currentStatus === 'speaking') {
         targetAmp =
-          0.42 +
-          0.26 * Math.abs(Math.sin(phase * 2.1)) +
-          0.14 * Math.sin(phase * 5.3);
+          0.46 +
+          0.25 * Math.abs(Math.sin(phase * 2.2)) +
+          0.14 * Math.cos(phase * 5.1);
       } else if (currentStatus === 'thinking') {
-        targetAmp = 0.24 + 0.08 * Math.sin(phase * 1.8);
+        targetAmp = 0.26 + 0.1 * Math.sin(phase * 2.4);
       } else if (analyserRef.current && !isMutedRef.current) {
         analyserRef.current.getByteFrequencyData(freqBins);
         let sum = 0;
@@ -574,51 +646,63 @@ export function VoiceLiveOverlay({
           sum += freqBins[i] || 0;
         }
         const avg = sum / (sampleCount * 255);
-        targetAmp = Math.min(1, Math.max(0.08, avg * 2.6));
+        targetAmp = Math.min(1, Math.max(0.08, avg * 2.8));
       } else {
-        targetAmp = 0.1 + 0.04 * Math.sin(phase * 0.9);
+        targetAmp = 0.09 + 0.04 * Math.sin(phase * 0.85);
       }
 
       smoothedAmp += (targetAmp - smoothedAmp) * (prefersReduced ? 0.25 : 0.14);
-      phase += prefersReduced ? 0.008 : currentStatus === 'speaking' ? 0.058 : 0.028;
+      phase += prefersReduced ? 0.008 : currentStatus === 'speaking' ? 0.056 : 0.026;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Ambient outer blue aura
+      // Gemini Iridescent Multi-Glow Outer Halo
       const auraGrad = ctx.createRadialGradient(
+        cx - Math.cos(phase * 0.5) * 14,
+        cy - Math.sin(phase * 0.5) * 14,
+        baseRadius * 0.18,
         cx,
         cy,
-        baseRadius * 0.2,
-        cx,
-        cy,
-        baseRadius * (1.85 + smoothedAmp * 0.65)
+        baseRadius * (2.0 + smoothedAmp * 0.72)
       );
-      auraGrad.addColorStop(0, 'rgba(96, 165, 250, 0.34)');
-      auraGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.14)');
-      auraGrad.addColorStop(1, 'rgba(30, 58, 95, 0)');
+      if (currentStatus === 'muted') {
+        auraGrad.addColorStop(0, 'rgba(148, 163, 184, 0.22)');
+        auraGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      } else if (currentStatus === 'thinking') {
+        auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.36)');
+        auraGrad.addColorStop(0.55, 'rgba(66, 133, 244, 0.18)');
+        auraGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      } else {
+        auraGrad.addColorStop(0, 'rgba(66, 133, 244, 0.38)');
+        auraGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.20)');
+        auraGrad.addColorStop(0.75, 'rgba(168, 85, 247, 0.10)');
+        auraGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      }
       ctx.fillStyle = auraGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseRadius * 2.4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, baseRadius * 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Layered shimmering equalizer rings
-      const waveColors = [
-        'rgba(147, 197, 253, 0.42)',
-        'rgba(56, 189, 248, 0.56)',
-        'rgba(37, 99, 235, 0.48)',
-      ];
+      // Dynamic Acoustic Organic Waves around Sphere
+      const wavePalette =
+        currentStatus === 'muted'
+          ? ['rgba(148,163,184,0.22)', 'rgba(100,116,139,0.2)', 'rgba(71,85,105,0.16)']
+          : currentStatus === 'thinking'
+          ? ['rgba(192,132,252,0.48)', 'rgba(96,165,250,0.42)', 'rgba(56,189,248,0.34)']
+          : ['rgba(125,211,252,0.52)', 'rgba(66,133,244,0.56)', 'rgba(168,85,247,0.34)'];
+
       const wavePoints = 84;
       for (let layer = 0; layer < 3; layer += 1) {
         const layerRadius =
-          baseRadius * (1.02 + layer * 0.16) + smoothedAmp * (16 + layer * 10);
+          baseRadius * (1.02 + layer * 0.14) + smoothedAmp * (15 + layer * 10);
         ctx.beginPath();
         for (let i = 0; i <= wavePoints; i += 1) {
           const theta = (i / wavePoints) * Math.PI * 2;
           const harmonic =
-            Math.sin(theta * (3 + layer) + phase * (1.2 + layer * 0.35)) *
-              (6 + smoothedAmp * 18) +
-            Math.cos(theta * (5 - layer) - phase * (1.6 - layer * 0.2)) *
-              (3 + smoothedAmp * 11);
+            Math.sin(theta * (3 + layer) + phase * (1.25 + layer * 0.35)) *
+              (4 + smoothedAmp * 16) +
+            Math.cos(theta * (5 - layer) - phase * (1.5 - layer * 0.2)) *
+              (2.5 + smoothedAmp * 10);
           const r = layerRadius + harmonic;
           const px = cx + Math.cos(theta) * r;
           const py = cy + Math.sin(theta) * r;
@@ -626,73 +710,87 @@ export function VoiceLiveOverlay({
           else ctx.lineTo(px, py);
         }
         ctx.closePath();
-        ctx.strokeStyle = waveColors[layer];
-        ctx.lineWidth = 2.2 - layer * 0.35;
+        ctx.strokeStyle = wavePalette[layer];
+        ctx.lineWidth = 2.0 - layer * 0.3;
         ctx.stroke();
       }
 
-      // Horizontal smooth equalizer ribbons flowing across center
-      for (let ribbon = 0; ribbon < 2; ribbon += 1) {
-        ctx.beginPath();
-        const span = Math.min(w * 0.84, 420);
-        const startX = cx - span / 2;
-        const steps = 60;
-        for (let i = 0; i <= steps; i += 1) {
-          const t = i / steps;
-          const x = startX + t * span;
-          const envelope = Math.sin(t * Math.PI);
-          const yOffset =
-            Math.sin(t * Math.PI * (3.5 + ribbon) + phase * (2.2 + ribbon * 0.7)) *
-            envelope *
-            (10 + smoothedAmp * 34);
-          const y = cy + yOffset;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle =
-          ribbon === 0 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(96, 165, 250, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-
-      // Core shimmering sphere
-      const coreRadius = baseRadius * (0.72 + smoothedAmp * 0.18);
+      // 3D Core Acoustic Sphere with Moving Gemini Specular Light
+      const coreRadius = baseRadius * (0.76 + smoothedAmp * 0.16);
+      const lightX = cx - coreRadius * 0.28 + Math.cos(phase * 0.7) * 6;
+      const lightY = cy - coreRadius * 0.3 + Math.sin(phase * 0.7) * 6;
       const coreGrad = ctx.createRadialGradient(
-        cx - coreRadius * 0.25,
-        cy - coreRadius * 0.28,
-        coreRadius * 0.1,
+        lightX,
+        lightY,
+        coreRadius * 0.08,
         cx,
         cy,
         coreRadius
       );
+
       if (currentStatus === 'muted') {
-        coreGrad.addColorStop(0, '#94A3B8');
+        coreGrad.addColorStop(0, '#CBD5E1');
         coreGrad.addColorStop(0.55, '#475569');
         coreGrad.addColorStop(1, '#1E293B');
+      } else if (currentStatus === 'thinking') {
+        coreGrad.addColorStop(0, '#F3E8FF');
+        coreGrad.addColorStop(0.35, '#A855F7');
+        coreGrad.addColorStop(0.75, '#4F46E5');
+        coreGrad.addColorStop(1, '#1E1B4B');
       } else {
         coreGrad.addColorStop(0, '#E0F2FE');
-        coreGrad.addColorStop(0.35, '#60A5FA');
-        coreGrad.addColorStop(0.75, '#2563EB');
-        coreGrad.addColorStop(1, '#1E3A8A');
+        coreGrad.addColorStop(0.3, '#60A5FA');
+        coreGrad.addColorStop(0.68, '#2563EB');
+        coreGrad.addColorStop(1, '#172554');
       }
+
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle inner specular highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+      // 3D Orbital Latitude Ellipses on the Sphere Surface
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+      ctx.clip();
+
+      for (let orb = 0; orb < 3; orb += 1) {
+        const tilt = (phase * (0.45 + orb * 0.2)) % Math.PI;
+        const rx = coreRadius * 0.96;
+        const ry = Math.max(8, coreRadius * (0.28 + 0.32 * Math.abs(Math.sin(tilt))));
+        ctx.beginPath();
+        ctx.ellipse(
+          cx,
+          cy,
+          rx,
+          ry,
+          orb * 0.62 + phase * 0.18,
+          0,
+          Math.PI * 2
+        );
+        ctx.strokeStyle =
+          currentStatus === 'muted'
+            ? 'rgba(255,255,255,0.12)'
+            : 'rgba(224, 242, 254, 0.26)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
+
+      // Glossy 3D Highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.beginPath();
       ctx.ellipse(
-        cx - coreRadius * 0.24,
-        cy - coreRadius * 0.28,
-        coreRadius * 0.34,
-        coreRadius * 0.18,
+        cx - coreRadius * 0.26,
+        cy - coreRadius * 0.3,
+        coreRadius * 0.36,
+        coreRadius * 0.17,
         -0.55,
         0,
         Math.PI * 2
       );
       ctx.fill();
+      ctx.restore();
 
       rafId = window.requestAnimationFrame(renderFrame);
     };
@@ -730,6 +828,22 @@ export function VoiceLiveOverlay({
     }
   };
 
+  const handleTapSphere = () => {
+    if (status === 'speaking') {
+      stopSpeaking();
+      if (!isMutedRef.current) {
+        setStatus('listening');
+        startRecognitionLoop();
+      } else {
+        setStatus('muted');
+      }
+    } else if (isMutedRef.current) {
+      handleToggleMute();
+    } else if (!speechSupported || !micAvailable) {
+      void initMicSession();
+    }
+  };
+
   const handleManualSend = (e?: React.FormEvent) => {
     e?.preventDefault();
     const val = manualText.trim();
@@ -738,13 +852,21 @@ export function VoiceLiveOverlay({
     void submitVoiceTurn(val);
   };
 
+  const handleSelectVoicePersona = (nextPersona: VoicePersonaId) => {
+    onChangeVoicePersona?.(nextPersona);
+    setPersonaPickerOpen(false);
+    if (status === 'speaking' && aiReplyText) {
+      speakResponse(aiReplyText, nextPersona);
+    }
+  };
+
   const statusText =
     status === 'muted'
       ? f.voiceLiveMuted
       : status === 'thinking'
       ? f.voiceLiveThinking
       : status === 'speaking'
-      ? f.voiceLiveSpeaking
+      ? `${f.voiceLiveSpeaking} · нажмите на сферу, чтобы перебить`
       : status === 'listening'
       ? f.voiceLiveListening
       : f.voiceLiveTapToSpeak;
@@ -756,30 +878,119 @@ export function VoiceLiveOverlay({
           role="dialog"
           aria-modal="true"
           aria-label={f.voiceLiveTitle}
-          initial={{ opacity: 0, scale: 0.97 }}
+          initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.97 }}
-          transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
+          exit={{ opacity: 0, scale: 0.98 }}
+          transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
           style={{
             background:
-              'linear-gradient(160deg, #12151C 0%, #172336 48%, #1C3557 100%)',
+              'radial-gradient(circle at 50% 35%, #18294A 0%, #101522 52%, #0A0D14 100%)',
           }}
           className="fixed inset-0 z-50 flex flex-col justify-between text-white overflow-hidden select-none"
         >
-          {/* Top Bar */}
-          <div className="relative z-10 flex items-start justify-between gap-3 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-2">
-            <div className="space-y-1">
+          {/* Top Bar: ORETM Live Title, Call Duration Timer MM:SS, Voice Persona Switcher */}
+          <div className="relative z-20 flex items-start justify-between gap-3 px-4 sm:px-6 pt-[max(1.1rem,env(safe-area-inset-top))] pb-2">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse" />
-                <span className="font-display text-base font-semibold tracking-tight text-white">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    status === 'muted'
+                      ? 'bg-slate-400'
+                      : status === 'speaking'
+                      ? 'bg-emerald-400 animate-pulse'
+                      : status === 'thinking'
+                      ? 'bg-violet-400 animate-ping'
+                      : 'bg-sky-400 animate-pulse'
+                  }`}
+                />
+                <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-white">
                   {f.voiceLiveTitle}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-100">
-                  <MaterialFeatureIcon iconKey={personaMeta.iconKey} className="w-3.5 h-3.5 text-sky-200" />
-                  <span>{f.voicePersonas[voicePersona].title}</span>
+
+                {/* Call Duration Timer */}
+                <span
+                  aria-label="Время разговора"
+                  className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 font-mono text-[11px] font-semibold tabular-nums text-sky-100"
+                >
+                  {formatCallDuration(elapsedSeconds)}
                 </span>
+
+                {/* Live Voice Persona Selector Button */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setPersonaPickerOpen((v) => !v)}
+                    aria-expanded={personaPickerOpen}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/18 px-3 py-1 text-[11.5px] font-medium text-sky-100 active:scale-[0.96] transition-all"
+                  >
+                    <MaterialFeatureIcon
+                      iconKey={personaMeta.iconKey}
+                      className="w-3.5 h-3.5 text-sky-200"
+                    />
+                    <span className="max-w-[130px] truncate">
+                      {f.voicePersonas[voicePersona].title}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                        personaPickerOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {personaPickerOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                        transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
+                        className="absolute left-0 mt-2 w-64 max-h-64 overflow-y-auto chat-scroll rounded-[22px] bg-[#161D2F]/96 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 z-40"
+                      >
+                        {VOICE_PERSONAS.map((p) => {
+                          const selected = p.id === voicePersona;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => handleSelectVoicePersona(p.id)}
+                              className={`w-full px-3 py-2 rounded-2xl flex items-center gap-2.5 text-start text-xs transition-colors ${
+                                selected
+                                  ? 'bg-sky-500/25 text-white font-semibold border border-sky-400/40'
+                                  : 'text-white/85 hover:bg-white/10'
+                              }`}
+                            >
+                              <span
+                                style={{ background: p.gradient }}
+                                className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+                              >
+                                <MaterialFeatureIcon
+                                  iconKey={p.iconKey}
+                                  className="w-3.5 h-3.5 text-white"
+                                />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate">
+                                  {f.voicePersonas[p.id].title}
+                                </span>
+                                <span className="block text-[10px] text-white/60 truncate">
+                                  {f.voicePersonas[p.id].subtitle}
+                                </span>
+                              </span>
+                              {selected && (
+                                <Volume2 className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
-              <p className="text-xs font-medium text-sky-200/85">{statusText}</p>
+
+              <p className="text-xs font-medium text-sky-200/85 truncate">
+                {statusText}
+              </p>
             </div>
 
             {/* Optional Compact Live Camera Preview Card */}
@@ -788,7 +999,7 @@ export function VoiceLiveOverlay({
                 initial={{ opacity: 0, scale: 0.9, y: -8 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                className="relative w-28 sm:w-36 aspect-[3/4] rounded-[22px] overflow-hidden border border-white/20 bg-black/50 shadow-2xl shrink-0"
+                className="relative w-26 sm:w-32 aspect-[3/4] rounded-[22px] overflow-hidden border border-white/20 bg-black/50 shadow-2xl shrink-0"
               >
                 <video
                   ref={videoRef}
@@ -806,70 +1017,93 @@ export function VoiceLiveOverlay({
                   }
                   aria-label={f.voiceLiveFlipCamera}
                   title={f.voiceLiveFlipCamera}
-                  className="absolute bottom-2 end-2 w-9 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center active:scale-90 transition-transform"
+                  className="absolute bottom-2 end-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center active:scale-90 transition-transform"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </motion.div>
             )}
           </div>
 
-          {/* Center Living Equalizer Sphere & Transcript */}
-          <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 min-h-0">
-            <div className="w-full max-w-md h-[250px] sm:h-[310px] flex items-center justify-center">
+          {/* Center 3D Gemini Sphere & Real-Time Subtitles */}
+          <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-6 min-h-0">
+            <button
+              type="button"
+              onClick={handleTapSphere}
+              aria-label={statusText}
+              className="w-full max-w-md h-[230px] sm:h-[290px] flex items-center justify-center cursor-pointer focus:outline-none"
+            >
               <canvas
                 ref={canvasRef}
                 aria-hidden="true"
                 className="w-full h-full"
               />
-            </div>
+            </button>
 
-            <div className="w-full max-w-lg text-center space-y-2.5 px-2 mt-1">
-              {liveTranscript && (
-                <p className="text-sm sm:text-base font-medium text-sky-100/90 line-clamp-2">
-                  “{liveTranscript}”
-                </p>
+            <div className="w-full max-w-xl text-center space-y-2.5 px-1 mt-1">
+              {(liveTranscript || lastUserUtterance) && (
+                <div className="text-xs sm:text-sm font-medium text-sky-200/95 line-clamp-2">
+                  <span className="opacity-65 mr-1">Вы:</span>
+                  {liveTranscript ? (
+                    <span className="italic">«{liveTranscript}…»</span>
+                  ) : (
+                    <span>«{lastUserUtterance}»</span>
+                  )}
+                </div>
               )}
+
               {aiReplyText && (
-                <div className="max-h-28 overflow-y-auto chat-scroll rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/[0.1] px-4 py-2.5 text-sm text-white/95 leading-relaxed">
+                <div className="max-h-32 overflow-y-auto chat-scroll rounded-[22px] bg-white/[0.08] backdrop-blur-lg border border-white/[0.12] px-4 py-3 text-sm sm:text-[15px] text-white/95 leading-relaxed text-start shadow-lg">
                   {aiReplyText}
                 </div>
               )}
+
               {noticeText && (
-                <p className="text-xs text-amber-200/90 leading-snug">
-                  {noticeText}
-                </p>
+                <div className="mx-auto max-w-lg rounded-2xl bg-amber-500/15 border border-amber-400/30 px-3.5 py-2 flex items-center justify-between gap-2 text-start">
+                  <p className="text-xs text-amber-100/95 leading-snug">
+                    {noticeText}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void initMicSession()}
+                    className="px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-[11px] font-semibold text-amber-100 shrink-0"
+                  >
+                    Повторить
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
-          {/* Bottom Controls (Optional fallback text bar + 4 Material You Live Buttons) */}
-          <div className="relative z-10 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 space-y-4">
-            {(!speechSupported || isMuted || noticeText || !voiceAutoSendOnPause) && (
-              <form
-                onSubmit={handleManualSend}
-                className="mx-auto max-w-md flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-1.5"
+          {/* Bottom Controls: Always-Accessible Text Input + 4 Material 3 Live Pills */}
+          <div className="relative z-10 px-4 sm:px-6 pb-[max(1.4rem,env(safe-area-inset-bottom))] pt-2 space-y-3.5">
+            <form
+              onSubmit={handleManualSend}
+              className="mx-auto max-w-lg flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-lg border border-white/18 px-4 py-1.5 shadow-lg focus-within:border-sky-300/60 transition-colors"
+            >
+              <input
+                type="text"
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                placeholder={
+                  !micAvailable || !speechSupported
+                    ? 'Напишите вопрос — ORETM ответит голосом…'
+                    : f.voiceLiveTypeFallbackPlaceholder
+                }
+                aria-label={f.voiceLiveTypeFallbackPlaceholder}
+                className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/55 focus:outline-none py-1.5"
+              />
+              <button
+                type="submit"
+                disabled={!manualText.trim() || status === 'thinking'}
+                aria-label="Отправить голосовой вопрос"
+                className="w-9 h-9 rounded-full bg-sky-400 hover:bg-sky-300 disabled:bg-white/15 text-[#0C192C] disabled:text-white/40 flex items-center justify-center shrink-0 transition-colors"
               >
-                <input
-                  type="text"
-                  value={manualText}
-                  onChange={(e) => setManualText(e.target.value)}
-                  placeholder={f.voiceLiveTypeFallbackPlaceholder}
-                  aria-label={f.voiceLiveTypeFallbackPlaceholder}
-                  className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/55 focus:outline-none py-1.5"
-                />
-                <button
-                  type="submit"
-                  disabled={!manualText.trim()}
-                  aria-label={f.voiceLiveTitle}
-                  className="w-9 h-9 rounded-full bg-sky-400 hover:bg-sky-300 disabled:bg-white/15 text-[#0C192C] disabled:text-white/40 flex items-center justify-center shrink-0 transition-colors"
-                >
-                  <ArrowUp className="w-4 h-4 stroke-[2.2]" />
-                </button>
-              </form>
-            )}
+                <ArrowUp className="w-4 h-4 stroke-[2.25]" />
+              </button>
+            </form>
 
-            {/* 4 Material You Bottom Control Pills */}
+            {/* 4 Material 3 Expressive Live Action Buttons */}
             <div className="mx-auto max-w-lg flex items-center justify-center gap-3 sm:gap-4">
               {/* 1. Video Camera */}
               <button
@@ -878,7 +1112,7 @@ export function VoiceLiveOverlay({
                 aria-pressed={isCameraOn}
                 aria-label={isCameraOn ? f.voiceLiveCameraOn : f.voiceLiveCameraOff}
                 title={isCameraOn ? f.voiceLiveCameraOn : f.voiceLiveCameraOff}
-                className={`min-w-[58px] h-[58px] px-4 rounded-full flex items-center justify-center gap-2 border transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                className={`min-w-[58px] h-[56px] px-4 rounded-full flex items-center justify-center gap-2 border transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                   isCameraOn
                     ? 'bg-sky-400 text-[#0B172A] border-sky-300 shadow-[0_8px_24px_rgba(56,189,248,0.35)]'
                     : 'bg-white/12 hover:bg-white/18 text-white border-white/15 backdrop-blur-md'
@@ -898,7 +1132,7 @@ export function VoiceLiveOverlay({
                 aria-pressed={isMuted}
                 aria-label={isMuted ? f.voiceLiveUnmuteLabel : f.voiceLiveMuteLabel}
                 title={isMuted ? f.voiceLiveUnmuteLabel : f.voiceLiveMuteLabel}
-                className={`min-w-[58px] h-[58px] px-4 rounded-full flex items-center justify-center gap-2 border transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                className={`min-w-[58px] h-[56px] px-4 rounded-full flex items-center justify-center gap-2 border transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                   isMuted
                     ? 'bg-white text-[#12151C] border-white shadow-lg'
                     : 'bg-white/12 hover:bg-white/18 text-white border-white/15 backdrop-blur-md'
@@ -920,12 +1154,12 @@ export function VoiceLiveOverlay({
                 }}
                 aria-label={f.voiceLiveWriteMsg}
                 title={f.voiceLiveWriteMsg}
-                className="min-w-[58px] h-[58px] px-4 rounded-full bg-white/12 hover:bg-white/18 text-white border border-white/15 backdrop-blur-md flex items-center justify-center gap-2 transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                className="min-w-[58px] h-[56px] px-4 rounded-full bg-white/12 hover:bg-white/18 text-white border border-white/15 backdrop-blur-md flex items-center justify-center gap-2 transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
               >
                 <MessageSquare className="w-5 h-5" />
               </button>
 
-              {/* 4. End Call / Close (High-contrast Red Pill) */}
+              {/* 4. End Call / Close */}
               <button
                 type="button"
                 onClick={() => {
@@ -934,7 +1168,7 @@ export function VoiceLiveOverlay({
                 }}
                 aria-label={f.voiceLiveEndCall}
                 title={f.voiceLiveEndCall}
-                className="min-w-[74px] h-[58px] px-6 rounded-full bg-[#EA4335] hover:bg-[#D93025] text-white shadow-[0_10px_28px_rgba(234,67,53,0.4)] flex items-center justify-center gap-1.5 font-semibold text-sm transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                className="min-w-[74px] h-[56px] px-6 rounded-full bg-[#EA4335] hover:bg-[#D93025] text-white shadow-[0_10px_28px_rgba(234,67,53,0.4)] flex items-center justify-center gap-1.5 font-semibold text-sm transition-all active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
               >
                 <X className="w-6 h-6 stroke-[2.25]" />
               </button>

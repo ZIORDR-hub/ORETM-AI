@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUp,
   AudioLines,
+  Brain,
   Clapperboard,
   Code2,
   FileText,
@@ -13,6 +14,8 @@ import {
   ListChecks,
   Lock,
   MapPin,
+  Mic,
+  MicOff,
   Music,
   Palette,
   PenTool,
@@ -36,9 +39,10 @@ import {
   type InputMode,
   type MainView,
   type MediaAttachment,
+  type ResponseLanguage,
   type VideoModelId,
 } from '../types/chat';
-import { formatTemplate, useI18n } from '../i18n';
+import { formatTemplate, getLanguageMeta, useI18n } from '../i18n';
 import { getFeatureI18n } from '../i18n/featureTranslations';
 import {
   FREE_IMAGE_MODELS,
@@ -88,10 +92,16 @@ interface ChatInputProps {
   integrationNotesEnabled?: boolean;
   tokenBalance?: number;
   oretmikBalance?: number;
+  voiceLanguage?: 'auto' | ResponseLanguage;
   onOpenStore?: () => void;
   onOpenStoreOretmiki?: () => void;
   onOpenGames?: () => void;
   onOpenTemplates?: () => void;
+  onQuickPrompt?: (prompt: string) => void;
+  deepAnalysisEnabled?: boolean;
+  onToggleDeepAnalysis?: () => void;
+  artifactModeEnabled?: boolean;
+  onToggleArtifactMode?: () => void;
 }
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
@@ -147,19 +157,158 @@ export function ChatInput({
   integrationNotesEnabled = true,
   tokenBalance: _tokenBalance = 0,
   oretmikBalance = 0,
+  voiceLanguage = 'auto',
   onOpenStore,
   onOpenStoreOretmiki,
   onOpenGames,
   onOpenTemplates,
+  onQuickPrompt,
+  deepAnalysisEnabled = false,
+  onToggleDeepAnalysis,
+  artifactModeEnabled = false,
+  onToggleArtifactMode,
 }: ChatInputProps) {
-  const { language, t } = useI18n();
+  const { language, t, languageMeta } = useI18n();
   const f = getFeatureI18n(language);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const speechRecRef = useRef<{
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0?: { transcript?: string } }> }) => void) | null;
+    onerror: ((e: { error?: string }) => void) | null;
+    onend: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+    abort?: () => void;
+  } | null>(null);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
+
   const [fileError, setFileError] = useState<string | null>(null);
   const [isToolsExpanded, setIsToolsExpanded] = useState(false);
+  const [isDictating, setIsDictating] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [dictationError, setDictationError] = useState<string | null>(null);
+
+  const stopDictation = () => {
+    try {
+      speechRecRef.current?.abort?.();
+      speechRecRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    speechRecRef.current = null;
+    setIsDictating(false);
+    setInterimTranscript('');
+  };
+
+  useEffect(() => {
+    return () => {
+      try {
+        speechRecRef.current?.abort?.();
+        speechRecRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      speechRecRef.current = null;
+    };
+  }, []);
+
+  const toggleDictation = () => {
+    if (isDictating) {
+      playAppSound('tap');
+      stopDictation();
+      return;
+    }
+
+    setDictationError(null);
+    const win = window as unknown as {
+      SpeechRecognition?: new () => NonNullable<typeof speechRecRef.current>;
+      webkitSpeechRecognition?: new () => NonNullable<typeof speechRecRef.current>;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setDictationError(
+        'Голосовой ввод речи недоступен в этом браузере или WebView — используйте кнопку ORETM Live или введите текст вручную.'
+      );
+      return;
+    }
+
+    const rec = new SpeechRec();
+    rec.lang =
+      voiceLanguage === 'auto'
+        ? languageMeta.bcp47
+        : getLanguageMeta(voiceLanguage).bcp47;
+    rec.continuous = true;
+    rec.interimResults = true;
+    speechRecRef.current = rec;
+
+    rec.onresult = (event) => {
+      let interim = '';
+      let finalChunk = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        const txt = res?.[0]?.transcript ?? '';
+        if (res.isFinal) {
+          finalChunk += `${txt} `;
+        } else {
+          interim += txt;
+        }
+      }
+      setInterimTranscript(interim.trim());
+      const cleanFinal = finalChunk.trim();
+      if (cleanFinal) {
+        const current = latestValueRef.current.trim();
+        const nextVal = current ? `${current} ${cleanFinal}` : cleanFinal;
+        latestValueRef.current = nextVal;
+        onChange(nextVal);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        setDictationError(
+          'Доступ к микрофону запрещён. Разрешите микрофон в настройках браузера или Android.'
+        );
+      } else if (ev.error === 'audio-capture') {
+        setDictationError('Микрофон не найден или занят другим приложением.');
+      } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        setDictationError('Не удалось распознать речь. Попробуйте ещё раз.');
+      }
+      stopDictation();
+    };
+
+    rec.onend = () => {
+      speechRecRef.current = null;
+      setIsDictating(false);
+      setInterimTranscript('');
+    };
+
+    try {
+      playAppSound('tap');
+      rec.start();
+      setIsDictating(true);
+    } catch {
+      setDictationError('Не удалось запустить диктовку. Попробуйте снова.');
+      stopDictation();
+    }
+  };
+
+  const applySmartChip = (prefix: string, prefillTemplate: string) => {
+    playAppSound('tap');
+    setIsToolsExpanded(false);
+    const trimmed = value.trim();
+    if (trimmed && onQuickPrompt) {
+      onQuickPrompt(`${prefix}\n\n${trimmed}`);
+      return;
+    }
+    onChange(prefillTemplate);
+    window.setTimeout(() => textareaRef.current?.focus(), 40);
+  };
 
   useEffect(() => {
     if (focusInputSignal > 0) {
@@ -293,6 +442,41 @@ export function ChatInput({
               className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10"
             >
               <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Voice Dictation Live / Error Notice */}
+        {dictationError && (
+          <div className="mb-2 px-3.5 py-2 rounded-2xl bg-amber-500/12 dark:bg-amber-500/15 border border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+            <span>{dictationError}</span>
+            <button
+              type="button"
+              onClick={() => setDictationError(null)}
+              aria-label="Скрыть уведомление"
+              className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {isDictating && (
+          <div className="mb-2 px-3.5 py-2 rounded-2xl bg-[var(--m3-accent-soft)] border border-[var(--m3-accent)]/35 text-xs font-medium text-[#111318] dark:text-[#F0F2F8] flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+              <span className="truncate">
+                {interimTranscript
+                  ? `Распознавание: «${interimTranscript}»`
+                  : 'Слушаю вашу речь… говорите в микрофон'}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={stopDictation}
+              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/10 shrink-0"
+            >
+              Стоп
             </button>
           </div>
         )}
@@ -966,37 +1150,138 @@ export function ChatInput({
           </div>
         )}
 
-        {/* Compact Mini-Games & Quick Templates Strip above Capsule */}
-        {(onOpenGames || onOpenTemplates) && (
-          <div className="mb-1.5 px-1 flex items-center gap-1.5 overflow-x-auto chat-scroll">
-            {onOpenGames && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsToolsExpanded(false);
-                  onOpenGames();
-                }}
-                className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
-              >
-                <Gamepad2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
-                <span>Игры</span>
-              </button>
-            )}
-            {onOpenTemplates && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsToolsExpanded(false);
-                  onOpenTemplates();
-                }}
-                className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
-              >
-                <Zap className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
-                <span>Шаблоны</span>
-              </button>
-            )}
-          </div>
-        )}
+        {/* Compact Gemini Quick Prompt Chips + Deep Analysis / Live Artifact Toggles above Capsule */}
+        <div className="mb-1.5 px-1 flex items-center gap-1.5 overflow-x-auto chat-scroll no-scrollbar">
+          {onToggleDeepAnalysis && (
+            <button
+              type="button"
+              disabled={isLoading}
+              aria-pressed={deepAnalysisEnabled}
+              onClick={() => {
+                playAppSound('tap');
+                onToggleDeepAnalysis();
+              }}
+              style={
+                deepAnalysisEnabled
+                  ? {
+                      backgroundColor: 'var(--m3-accent)',
+                      color: 'var(--m3-on-accent)',
+                      borderColor: 'var(--m3-accent)',
+                    }
+                  : undefined
+              }
+              className={`min-h-[34px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                deepAnalysisEnabled
+                  ? 'shadow-[0_4px_14px_rgba(66,133,244,0.32)]'
+                  : 'bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border-black/[0.08] dark:border-white/[0.1] text-[#1A1C22] dark:text-[#E6E1E5]'
+              }`}
+            >
+              <Brain className="w-3.5 h-3.5 shrink-0" />
+              <span>🧠 Глубокий анализ</span>
+            </button>
+          )}
+          {onToggleArtifactMode && (
+            <button
+              type="button"
+              disabled={isLoading}
+              aria-pressed={artifactModeEnabled}
+              onClick={() => {
+                playAppSound('tap');
+                onToggleArtifactMode();
+              }}
+              className={`min-h-[34px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                artifactModeEnabled
+                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-violet-400/70 shadow-[0_4px_14px_rgba(124,58,237,0.35)]'
+                  : 'bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border-black/[0.08] dark:border-white/[0.1] text-[#1A1C22] dark:text-[#E6E1E5]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>⚡ Живой Артефакт</span>
+            </button>
+          )}
+          {onOpenGames && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsToolsExpanded(false);
+                onOpenGames();
+              }}
+              className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+            >
+              <Gamepad2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+              <span>Игры и География</span>
+            </button>
+          )}
+          {onOpenTemplates && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsToolsExpanded(false);
+                onOpenTemplates();
+              }}
+              className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+            >
+              <Zap className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+              <span>Шаблоны</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() =>
+              applySmartChip(
+                'Проанализируй подробно, выдели ключевые выводы и возможные ошибки:',
+                'Проанализируй этот текст или код и выдели ключевые улучшения:\n'
+              )
+            }
+            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Code2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <span>Анализ текста и кода</span>
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() =>
+              applySmartChip(
+                'Объясни максимально просто, понятно и с 2 живыми примерами:',
+                'Объясни простыми словами с примерами: '
+              )
+            }
+            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <span>Объясни просто</span>
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() =>
+              applySmartChip(
+                'Составь структурированный пошаговый план действий и 5 сильных идей:',
+                'Составь чёткий план и 5 идей по теме: '
+              )
+            }
+            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Wand2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <span>План и идеи</span>
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() =>
+              applySmartChip(
+                'Переведи естественно и точно (сохранив стиль и смысл):',
+                'Переведи естественно на русский/английский: '
+              )
+            }
+            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Languages className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <span>Перевод</span>
+          </button>
+        </div>
 
         {/* Compact 52px Material You Input Capsule */}
         <div
@@ -1115,10 +1400,31 @@ export function ChatInput({
               </button>
             )}
 
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={toggleDictation}
+              aria-pressed={isDictating}
+              aria-label={isDictating ? 'Остановить диктовку речи' : 'Голосовой ввод текста'}
+              title={isDictating ? 'Остановить диктовку речи' : 'Голосовой ввод текста (Speech-to-Text)'}
+              className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 active:scale-[0.92] m3-transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] ${
+                isDictating
+                  ? 'bg-rose-500 text-white shadow-[0_0_14px_rgba(244,63,94,0.45)] animate-pulse'
+                  : 'bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#272A36] dark:hover:bg-[#313545] text-[#323746] dark:text-[#E6E1E5]'
+              }`}
+            >
+              {isDictating ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" style={{ color: 'var(--m3-accent-ink)' }} />
+              )}
+            </button>
+
             {onOpenVoiceLive && (
               <button
                 type="button"
                 onClick={() => {
+                  stopDictation();
                   setIsToolsExpanded(false);
                   onOpenVoiceLive();
                 }}
@@ -1157,6 +1463,7 @@ export function ChatInput({
               <button
                 type="button"
                 onClick={() => {
+                  stopDictation();
                   setIsToolsExpanded(false);
                   onSend();
                 }}

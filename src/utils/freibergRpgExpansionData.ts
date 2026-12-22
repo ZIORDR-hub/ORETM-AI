@@ -12,6 +12,7 @@ import type {
   RpgItemMeta,
   RpgMapDefinition,
   RpgMapId,
+  RpgMood,
   RpgQuestEntry,
 } from './freibergRpgTypes';
 
@@ -116,12 +117,68 @@ export const RPG_BUS_STOPS: RpgBusStopMeta[] = [
   {
     id: 'ziordr',
     title: 'Офис ZIORDR Studio',
-    subtitle: 'Денис «PLAY +» · Серверная · Тренировочный Дрон',
+    subtitle: 'Денис «PLAY +» · Серверная · Спуск в Тайный Архив',
     x: 18,
     y: 8,
     tag: 'Студия',
   },
+  {
+    id: 'bahnhof_freiberg',
+    title: 'Вокзал Freiberg (Bahnhof)',
+    subtitle: 'Билетный автомат · Поезда в Дрезден · Светофор',
+    x: 3,
+    y: 12,
+    tag: 'Вокзал DB',
+  },
+  {
+    id: 'dresden_hbf',
+    title: 'Dresden Hauptbahnhof',
+    subtitle: 'Главный вокзал Дрездена · Саксонский штоллен · Лор',
+    x: 3,
+    y: 12,
+    tag: 'Дрезден',
+  },
 ];
+
+export interface RpgTrafficLaneSpec {
+  id: string;
+  y: number;
+  dir: 'left' | 'right';
+  speed: number;
+  color: string;
+  stopX?: number;
+}
+
+export const ROAD_TRAFFIC_LANES: Partial<Record<RpgMapId, RpgTrafficLaneSpec[]>> = {
+  freiberg: [
+    { id: 'fb_car_1', y: 12, dir: 'right', speed: 3.1, color: '#ef4444', stopX: 7.4 },
+    { id: 'fb_car_2', y: 12, dir: 'right', speed: 2.6, color: '#3b82f6', stopX: 7.4 },
+  ],
+  armin_denis_district: [
+    { id: 'ad_car_1', y: 4, dir: 'left', speed: 3.2, color: '#f59e0b', stopX: 11.4 },
+    { id: 'ad_car_2', y: 5, dir: 'right', speed: 3.5, color: '#10b981', stopX: 7.4 },
+  ],
+  bahnhof_freiberg: [
+    { id: 'bh_car_1', y: 11, dir: 'right', speed: 3.3, color: '#6366f1', stopX: 8.4 },
+  ],
+  dresden_center: [
+    { id: 'dc_car_1', y: 12, dir: 'right', speed: 3.4, color: '#0ea5e9', stopX: 8.4 },
+    { id: 'dc_car_2', y: 12, dir: 'right', speed: 2.8, color: '#f43f5e', stopX: 8.4 },
+  ],
+  city_newyork: [
+    { id: 'ny_taxi_1', y: 7, dir: 'right', speed: 4.1, color: '#facc15', stopX: 8.4 },
+    { id: 'ny_taxi_2', y: 7, dir: 'right', speed: 3.3, color: '#eab308', stopX: 8.4 },
+  ],
+};
+
+export const INITIAL_MAP_CRATES: Partial<
+  Record<RpgMapId, Array<{ id: string; x: number; y: number }>>
+> = {
+  ziordr_archives: [
+    { id: 'arc_crate_1', x: 7, y: 8 },
+    { id: 'arc_crate_2', x: 12, y: 8 },
+  ],
+};
 
 export interface DenisCountryGuide {
   id: string;
@@ -156,9 +213,825 @@ export const DENIS_EXPERT_CHOICES: RpgDialogueChoice[] = [
   { label: '1. География и история 10 стран', action: 'open_denis_atlas' },
   { label: '2. Геополитика и устройство мира', action: 'open_denis_geopolitics' },
   { label: '3. Техника, чипы и смартфоны', action: 'open_denis_tech' },
-  { label: 'Пройти Викторину Дениса (+Монеты и EXP)', action: 'open_denis_quiz' },
+  { label: 'Пройти Викторину Дениса (+€ и EXP)', action: 'open_denis_quiz' },
   { label: 'Скоро увидимся, Денис!', action: 'close' },
 ];
+
+export interface ArtemSpaceTopic {
+  id: string;
+  title: string;
+  badge: string;
+  summary: string;
+  facts: string[];
+  artemTip: string;
+}
+
+export interface ArtemSpaceQuizQuestion {
+  id: string;
+  topicName: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  rewardCoins: number;
+  rewardExp: number;
+}
+
+export const ARTEM_EXPERT_CHOICES: RpgDialogueChoice[] = [
+  { label: '1. Космос и астрономия (Энциклопедия Артёма)', action: 'open_artem_space' },
+  { label: '2. Космический квиз «Умник №2» (+€ и EXP)', action: 'open_artem_quiz' },
+  { label: 'Понятно, до связи!', action: 'close' },
+];
+
+export const ARTEM_SPACE_TOPICS: ArtemSpaceTopic[] = [
+  {
+    id: 'black_holes',
+    title: 'Чёрные дыры и горизонт событий',
+    badge: 'Релятивизм · Сверхмассивные',
+    summary:
+      'Объекты с настолько экстремальной гравитацией, что даже свет не способен вырваться за пределы горизонта событий.',
+    facts: [
+      'В центре Млечного Пути находится сверхмассивная чёрная дыра Стрелец A* массой в 4 миллиона Солнц.',
+      'Время рядом с горизонтом событий течёт заметно медленнее относительно далёкого наблюдателя.',
+      'Аккреционный диск из разогретой плазмы светится ярче целых галактик в рентгеновском и радиодиапазонах.',
+    ],
+    artemTip:
+      'Денис отвечает за Землю и 10 стран, а я — за всю остальную Вселенную. Только не вздумай при нём шутить про географию!',
+  },
+  {
+    id: 'stars_evolution',
+    title: 'Звёзды, нейтронные пульсары и сверхновые',
+    badge: 'Термоядерный синтез',
+    summary:
+      'Звёзды рождаются в газопылевых туманностях и миллиарды лет синтезируют гелий и тяжёлые элементы внутри своих ядер.',
+    facts: [
+      'Сверхновая за несколько недель выбрасывает больше энергии, чем Солнце излучает за всю свою 10-миллиардную жизнь.',
+      'Пульсары — это вращающиеся нейтронные звёзды размером с город (около 20 км), но тяжелее Солнца.',
+      'Кальций в костях и железо в крови были выкованы внутри древних погибших звёзд.',
+    ],
+    artemTip:
+      'В VotV я как раз ловлю странные пульсарные сигналы с орбиты — но сигнал из тёмной комнаты на Чайковского 6 ещё страннее!',
+  },
+  {
+    id: 'solar_system',
+    title: 'Планеты Солнечной системы и ледяные луны',
+    badge: '8 планет · Океаны под льдом',
+    summary:
+      'От раскалённого Меркурия и серных облаков Венеры до колец Сатурна и подлёдных океанов Европы и Энцелада.',
+    facts: [
+      'Большое Красное Пятно на Юпитере — гигантский шторм больше Земли, бушующий уже сотни лет.',
+      'На спутнике Сатурна Титане идут дожди из жидкого метана, а реки впадают в углеводородные моря.',
+      'Сутки на Венере длятся дольше её собственного года вокруг Солнца.',
+    ],
+    artemTip:
+      'Если Женя снова достанет нас со своего 4-го этажа — можно смело отправлять его на Венеру или прямиком за пределы пояса Койпера!',
+  },
+  {
+    id: 'exoplanets',
+    title: 'Экзопланеты, Джеймс Уэбб и поиск сигналов',
+    badge: 'Телескоп JWST · Поиск жизни',
+    summary:
+      'Астрономы открыли свыше 5700 экзопланет — от горячих юпитеров до каменистых миров в зоне обитаемости.',
+    facts: [
+      'Телескоп Джеймса Уэбба (JWST) работает в точке Лагранжа L2 в 1.5 млн км от Земли в инфракрасном диапазоне.',
+      'Система TRAPPIST-1 имеет сразу семь планет размером с Землю у тусклого красного карлика.',
+      'Спектральный анализ позволяет искать следы воды, метана и углекислого газа в атмосферах далёких миров.',
+    ],
+    artemTip:
+      'Во Фрайберге небо зимой ясное — отличный повод поднять голову на звёзды, когда выйдешь из Офиса ZIORDR!',
+  },
+];
+
+export const ARTEM_SPACE_QUIZ: ArtemSpaceQuizQuestion[] = [
+  {
+    id: 'aq_sagittarius',
+    topicName: 'Чёрные дыры',
+    question: 'Как называется сверхмассивная чёрная дыра в центре нашей галактики Млечный Путь?',
+    options: ['Стрелец A*', 'Бетельгейзе', 'Сириус B', 'Андромеда-1'],
+    correctIndex: 0,
+    rewardCoins: 18,
+    rewardExp: 16,
+  },
+  {
+    id: 'aq_jwst',
+    topicName: 'Телескопы',
+    question: 'В какой точке пространства находится космический инфракрасный телескоп «Джеймс Уэбб»?',
+    options: ['На орбите Луны', 'В точке Лагранжа L2', 'У поверхности Марса', 'В центре Солнца'],
+    correctIndex: 1,
+    rewardCoins: 20,
+    rewardExp: 18,
+  },
+  {
+    id: 'aq_titan',
+    topicName: 'Солнечная система',
+    question: 'На каком спутнике Сатурна есть плотная атмосфера и озёра из жидкого метана?',
+    options: ['Европа', 'Титан', 'Фобос', 'Ганимед'],
+    correctIndex: 1,
+    rewardCoins: 18,
+    rewardExp: 16,
+  },
+  {
+    id: 'aq_pulsar',
+    topicName: 'Звёзды',
+    question: 'Что представляет собой быстро вращающаяся нейтронная звезда, испускающая пучки радиоволн?',
+    options: ['Белый карлик', 'Пульсар', 'Астероид', 'Комета'],
+    correctIndex: 1,
+    rewardCoins: 20,
+    rewardExp: 18,
+  },
+  {
+    id: 'aq_venus',
+    topicName: 'Планеты',
+    question: 'На какой планете Солнечной системы сутки (оборот вокруг своей оси) длиннее её года?',
+    options: ['Меркурий', 'Марс', 'Венера', 'Уран'],
+    correctIndex: 2,
+    rewardCoins: 22,
+    rewardExp: 20,
+  },
+];
+
+export interface FreibergLoreNote {
+  id: string;
+  mapId: string;
+  title: string;
+  locationLabel: string;
+  text: string;
+}
+
+export const FREIBERG_LORE_NOTES: FreibergLoreNote[] = [
+  {
+    id: 'lore_tschaikowsky_signal',
+    mapId: 'tschaikowsky',
+    title: 'Записка #1 · Сигнал на Чайковского 6',
+    locationLabel: 'Чайковского, д. 6 (Тёмная комната)',
+    text: '02:14 ночи. Старый 486-й терминал за стеной включился без розетки. На ЭЛТ-экране мигает: «ФРАЙБЕРГ — ЭТО ПРОБА. ОРЕТМ НЕ СПИТ». Артём проверял спектр сигнала и заметил совпадение с гулом серверной ZIORDR.',
+  },
+  {
+    id: 'lore_obermarkt_rails',
+    mapId: 'freiberg',
+    title: 'Записка #2 · Замёрзшие рельсы Обермаркта',
+    locationLabel: 'Фрайберг — Центр',
+    text: 'После полуночи стрелки часов на ратуше Обермаркта замедляются, а в лужах у фонтана отражаются чужие неоновые буквы. Старожилы шепчутся, что рудники 1168 года под площадью до сих пор проводят статический ток прямо в центр города.',
+  },
+  {
+    id: 'lore_ziordr_overheat',
+    mapId: 'ziordr',
+    title: 'Записка #3 · Лог перегрева ZIORDR Studio',
+    locationLabel: 'Офис ZIORDR Studio',
+    text: 'Инцидент №404: серверная прогрелась до 99°C, хотя кулеры были выкручены на максимум. Из блока логов пропало 37 мегабайт — остались лишь строки: «ЕСЛИ КТО-ТО ОБИДИТ ГЕОГРАФИЮ, ЭТО ПРОБУДИТ ДРУГОЕ ЯДРО...».',
+  },
+  {
+    id: 'lore_denis_cipher',
+    mapId: 'denis_house',
+    title: 'Записка #4 · Красная папка Дениса',
+    locationLabel: 'Дом Дениса',
+    text: 'На обратной стороне карты Турции, Казахстана, Узбекистана, Малайзии и Китая красным маркером подчёркнуто: «УВАЖАЙ КОРНИ И ФАКТЫ. НИКОГДА НЕ НАЗЫВАЙ ГЕОГРАФИЮ ДЛЯ ЛОХОВ В ПРИСУТСТВИИ ДЕНИСА». Почерк дрожит.',
+  },
+  {
+    id: 'lore_oehain_basement',
+    mapId: 'schule_oehain',
+    title: 'Записка #5 · Школьный архив Oehain',
+    locationLabel: 'Schule Oehain Freiberg',
+    text: 'В журнале информатики герр Мюллер отметил странность: на старых компьютерах класса по ночам запускается неизвестный 16-битный симулятор Фрайберга. В списке тестеров значатся только четыре имени: Армин, Денис, Тимофей и Артём.',
+  },
+  {
+    id: 'lore_zhenya_frequency',
+    mapId: 'apartment_yard',
+    title: 'Записка #6 · Помехи 4-го этажа',
+    locationLabel: 'Двор дома Жени и Парк',
+    text: 'Домофон подъезда №2 фонит на той же частоте, что и антенна на Чайковского 6. Бабка с 1-го этажа утверждает, что именно отсюда по району расползаются ночные глитчи — и единственный способ их прогнать это шумная команда или парковая ракета.',
+  },
+];
+
+export interface DenisExeQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  wrongIndices: number[];
+  wrongScream: string;
+}
+
+export const DENIS_EXE_SPEC: RpgBossSpec = {
+  id: 'denis_exe',
+  name: 'Денис.EXE',
+  subtitle: 'Секретный хоррор-босс · Пытка географией и скримеры',
+  recommendedLv: 7,
+  maxHp: 460,
+  atk: 18,
+  waveDurationMs: 14500,
+  expReward: 450,
+  coinsReward: 220,
+  isRepeatable: true,
+  canMercy: false,
+  palette: 'denis_exe',
+  introLine: 'ТЫ СМЕЕШЬ ОСКОРБЛЯТЬ НАШИ СТРАНЫ И ГЕОГРАФИЮ?! ТОГДА ВЫЖИВИ НА МОЁМ ЭКЗАМЕНЕ, АРМИН!',
+  actJoke: 'ШУТКИ ТЕБЕ НЕ ПОМОГУТ! ОТВЕЧАЙ НА ВОПРОСЫ, ПОКА ТАЙМЕР НЕ ДОШЁЛ ДО НУЛЯ!',
+  actRespect: 'ДЕНИС.EXE НА ДОЛЮ СЕКУНДЫ СБАВИЛ НАТИСК, НО ЕГО КРАСНЫЕ ГЛАЗА ВСЁ ЕЩЁ СЛЕДЯТ ЗА ТОБОЙ...',
+  bulletFlavor: 'Алые глитч-волны, проклятые флаги и пыточные вопросы на время!',
+  victoryLine: 'ХРРР... ТЫ ВЫДЕРЖАЛ ЭКЗАМЕН ДЕНИС.EXE... ЛАДНО, ГЕОГРАФИЮ ТЫ ЗАПОМНИЛ НАВСЕГДА.',
+};
+
+export const DENIS_EXE_QUESTIONS: DenisExeQuestion[] = [
+  {
+    id: 'exe_cyprus',
+    question: 'Кипр — это?',
+    options: ['Часть Турции', 'Независимое государство', 'Северный Кипр'],
+    wrongIndices: [1],
+    wrongScream: 'НЕ ПРАВИЛЬНО! ТЫ НЕ УВАЖАЕШЬ ТУРЦИЮЮЮ!',
+  },
+  {
+    id: 'exe_greece_turkey',
+    question: 'Что выберешь: Грецию или Турцию?',
+    options: ['Турция', 'Греция'],
+    wrongIndices: [1],
+    wrongScream: 'НЕ ПРАВИЛЬНО! ТЫ ПРЕДАЛ ТУРЦИЮЮЮ!',
+  },
+  {
+    id: 'exe_taiwan',
+    question: 'Тайвань — это?',
+    options: ['Независимое государство', 'Часть Китая'],
+    wrongIndices: [0],
+    wrongScream: 'НЕ ПРАВИЛЬНО! МИНУС 999 999 СОЦИАЛЬНОГО КРЕДИТА! ТЫ НЕ УВАЖАЕШЬ КИТАЙЙЙ!',
+  },
+  {
+    id: 'exe_brothers',
+    question: 'Казахстан, Узбекистан и Малайзия — великие страны?',
+    options: ['Да, величайшие', 'Обычные'],
+    wrongIndices: [1],
+    wrongScream: 'НЕ ПРАВИЛЬНО! ТЫ НЕ УВАЖАЕШЬ НАШИХ БРАТЬЕВВВ!',
+  },
+  {
+    id: 'exe_astana',
+    question: 'Какой город — столица Казахстана?',
+    options: ['Астана', 'Алматы', 'Просто степь'],
+    wrongIndices: [1, 2],
+    wrongScream: 'НЕ ПРАВИЛЬНО! ЗАБЫЛ СТОЛИЦУ ВЕЛИКОЙ СТЕПИ?!',
+  },
+  {
+    id: 'exe_bosphorus',
+    question: 'Какая страна контролирует стратегические проливы Босфор и Дарданеллы?',
+    options: ['Турция', 'Германия', 'Греция'],
+    wrongIndices: [1, 2],
+    wrongScream: 'НЕ ПРАВИЛЬНО! КТО КОНТРОЛИРУЕТ БОСФОР, ТОТ ДЕРЖИТ МИР!',
+  },
+  {
+    id: 'exe_geography',
+    question: 'География и история стран — это?',
+    options: ['Фундамент мира', 'Фигня для лохов'],
+    wrongIndices: [1],
+    wrongScream: 'НЕ ПРАВИЛЬНО! ГЕОГРАФИЯ НАЙДЁТ ТЕБЯ ДАЖЕ В КОШМАРАХ!',
+  },
+];
+
+export interface NpcFreeTextReply {
+  lines: string[];
+  mood: RpgMood;
+  triggerDenisExe?: boolean;
+  sfx?: 'select' | 'coin' | 'gong' | 'splash' | 'tv';
+}
+
+const pickRandom = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+const DENIS_GIBBERISH_REPLIES = [
+  'Я много видал в этом мире..',
+  'Чё ты несёшь?',
+  'Си не доволен тобой:(',
+];
+
+const DENIS_INSULT_REPLIES = [
+  'Молодец, но такое себе',
+  'Шутка скучная....',
+  'А ещё как меня назовёшь?',
+];
+
+const ARTEM_GIBBERISH_REPLIES = [
+  'Еммм что ?',
+  'Чел, это тебе не поисковик',
+  'Я СЕЙЧАС ТЕБЯ В КАНАВУ БРОШУ >:)',
+  'ха-ха очень смешно (нет)',
+];
+
+const ARTEM_INSULT_REPLIES = ['ага ага', 'МММ клуто', 'угу угу'];
+
+function isGibberishInput(norm: string): boolean {
+  if (!norm || norm.length < 2) return true;
+  if (norm.startsWith('/')) return false;
+  if (/^(.)\1{2,}$/.test(norm.replace(/\s+/g, ''))) return true;
+  const cleaned = norm.replace(/[^а-яёa-z0-9]/gi, '');
+  if (cleaned.length < 2) return true;
+  if (/^[0-9]+$/.test(cleaned)) return true;
+  const keyboardMash = /(фыва|олдж|йцук|ячсм|asdf|qwer|zxcv|hjkl|ghjk|sdfg|бвгджзклмнпрст|bcdfghjklmnpqrstvwxz{4,})/i;
+  if (keyboardMash.test(cleaned)) return true;
+  const vowels = (cleaned.match(/[аеёиоуыэюяaeiouy]/gi) ?? []).length;
+  if (cleaned.length >= 4 && vowels === 0) return true;
+  if (cleaned.length >= 6 && vowels / cleaned.length < 0.14) return true;
+  return false;
+}
+
+function hasInsultKeywords(norm: string): boolean {
+  return /(дурак|идиот|дебил|тупой|тупая|лох|даун|клоун|урод|чмо|мудак|козел|тварь|бездар|отстой|говно|хрень|хер|сука|бля|пизд|хуй|ебан|долбо|кринж|бот|слабак|нуб)/.test(
+    norm
+  );
+}
+
+function checksDenisExeTrigger(norm: string): boolean {
+  if (/географи[яюей]\s*(для\s*лох|говно|отсто|фигн|хрен|мусор|туп|бесполез)/.test(norm)) {
+    return true;
+  }
+  const targetsCountries = /(турц|казах|узбек|малайз|азербайдж|киргиз|кыргыз|туркмен|кита|кнр|тайван|тюрк)/.test(
+    norm
+  );
+  const badMouth = /(лох|плох|отсто|туп|фу|ненави|говно|хер|фигн|дура|слаб|мусор|дрян|чмо|дно|хрень|преда|не уваж|мерз|отврат|не велик|ничто)/.test(
+    norm
+  );
+  return targetsCountries && badMouth;
+}
+
+export function evaluateNpcFreeText(
+  npcId: string,
+  speakerName: string,
+  rawText: string,
+  discoveredLoreIds: string[] = []
+): NpcFreeTextReply {
+  const norm = rawText.trim().toLowerCase();
+  const isDenis =
+    npcId.includes('denis') || speakerName.toLowerCase().includes('денис');
+  const isArtem =
+    npcId.includes('artem') || speakerName.toLowerCase().includes('артём');
+  const spLow = speakerName.toLowerCase();
+
+  if (!norm) {
+    return {
+      lines: ['Скажи что-нибудь или выбери быструю команду ниже!'],
+      mood: 'neutral',
+    };
+  }
+
+  if (norm === '/мета' || /(4.?я? стен|четверт.*стен|экран|кнопк|psp|крестовин|джойстик|оретм|игрок|сохранен|разраб|пиксел|16.?бит|32.?бит|crt|localstorage|браузер)/.test(norm)) {
+    if (isDenis) {
+      return {
+        mood: 'smirk',
+        sfx: 'tv',
+        lines: [
+          'Денис (смотрит прямо в камеру): Эй, Игрок по ту сторону экрана! Думаешь, я не вижу, как ты тыкаешь в кнопки PSP-панели внутри ORETM AI?!',
+          'Весь наш Фрайберг — и даже я сам — сейчас живём внутри твоего браузера. Только попробуй стереть сохранение или оскорбить географию — я вылезу прямо через CRT-фильтр!',
+        ],
+      };
+    }
+    if (isArtem) {
+      return {
+        mood: 'surprised',
+        lines: [
+          'Артём (машет рукой за стекло): Ого, ты пробил четвёртую стену! А я-то думал, почему над нами висит счётчик HP и откуда летят наши пиксельные реплики!',
+          'Игрок, береги Армина в бою, зажимай [Shift] в лазерах и не забывай крутить наши 2.5D-пейзажи на смотровых площадках!',
+        ],
+      };
+    }
+    if (npcId.includes('gamer') || spLow.includes('play +')) {
+      return {
+        mood: 'smirk',
+        lines: [
+          'Денис «PLAY +»: Я же геймер! Я сразу просёк, что мы в гибридной 16/32-битной RPG внутри ORETM AI Studio. Попробуй переключить крестовину на джойстик или выключи CRT-сканлайны — мир сразу заиграет по-новому!',
+        ],
+      };
+    }
+    if (npcId.includes('timofey') || spLow.includes('тимофей')) {
+      return {
+        mood: 'surprised',
+        lines: [
+          'Тимофей (оглядывается вверх): Погоди... Армин, а кто это над нами нажимает W/A/S/D и читает белый шрифт? Привет, настоящий игрок! Каказявра передаёт тебе салам из-за четвёртой стены!',
+        ],
+      };
+    }
+    if (npcId.includes('puffer') || spLow.includes('макс')) {
+      return {
+        mood: 'happy',
+        lines: [
+          'Макс: Опа! Салам не только Армину, но и человеку с телефоном или мышкой в руках! Круто получилось, что даже из Казахстана сюда дотянуться можно в один клик!',
+        ],
+      };
+    }
+    return {
+      mood: 'surprised',
+      lines: [
+        `${speakerName} (щурится сквозь пиксели): Подожди... эти клики и тапы снаружи экрана... Мы ведь находимся внутри секретной игры в ORETM AI?! Передаём привет по ту сторону стекла!`,
+      ],
+    };
+  }
+
+  // Quick command: /лор
+  if (norm === '/лор' || /(^|\s)(лор|записк|тайн|секрет|аномал)/.test(norm)) {
+    const count = discoveredLoreIds.length;
+    const sampleNote = FREIBERG_LORE_NOTES[count % FREIBERG_LORE_NOTES.length];
+    return {
+      mood: 'serious',
+      lines: [
+        `Собрано мрачных записок Фрайберга: ${count} из ${FREIBERG_LORE_NOTES.length}. Ищи светящиеся листки по всем локациям (Чайковского 6, Обермаркт, ZIORDR, Дом Дениса, Школа Oehain, Двор Жени).`,
+        `Выдержка из хроник (${sampleNote.locationLabel}): «${sampleNote.text}»`,
+      ],
+    };
+  }
+
+  if (isDenis) {
+    if (checksDenisExeTrigger(norm)) {
+      return {
+        mood: 'angry',
+        triggerDenisExe: true,
+        sfx: 'gong',
+        lines: [
+          '...ЧТО ТЫ СЕЙЧАС СКАЗАЛ ПРО НАШИ СТРАНЫ И ГЕОГРАФИЮ?!',
+          'ЭКРАН ТЕМНЕЕТ... СИ ПРОБУДИЛСЯ... ЗАПУСКАЮ ПРОТОКОЛ «ДЕНИС.EXE»!',
+        ],
+      };
+    }
+
+    if (norm === '/вороны' || /(ворон|кар|птиц|corvus)/.test(norm)) {
+      return {
+        mood: 'happy',
+        lines: [
+          'Вороны — одни из самых умных птиц на планете! У них интеллект на уровне 7-летнего ребёнка: они запоминают лица людей, решают многоходовые задачи с водой и камнями и даже приносят блестящие подарки тем, кто их кормит.',
+          'У нас во Фрайберге стая ворон часто сидит на крышах Обермаркта и у Kebab Haus — будто следят за порядком в городе!',
+        ],
+      };
+    }
+
+    if (norm === '/телефоны' || /(телефон|смартфон|айфон|iphone|android|андроид|snapdragon|xiaomi|samsung|процессор|чип)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          'По смартфонам расклад простой: в 2026 году главное — кремний-углеродная батарея от 5500–6000 мА·ч, LTPO 120 Гц OLED без ШИМ и свежий 3-нм SoC вроде Snapdragon 8 Elite, Apple A18 Pro или Dimensity 9400.',
+          'И не гонись за цифрой 200 МП — смотри на размер сенсора (1 дюйм или 1/1.3") и хорошую испарительную камеру, чтобы не троттлил!',
+        ],
+      };
+    }
+
+    if (norm === '/женя' || /(женя|жене|женю|4.?й этаж|четверт)/.test(norm)) {
+      return {
+        mood: 'angry',
+        lines: [
+          'Ой, даже не напоминай про Женю с 4-го этажа! Ходит в своей футболке «ROLLING INTO THE WEEK» и делает вид, будто шарит, а сам ни одну столицу без гугла не назовёт!',
+          'Мы с Армином, Тимофеем и Артёмом его хоть сейчас по фактам разложим — или вообще с парковой ракеты на орбиту отправим!',
+        ],
+      };
+    }
+
+    if (/(артем|артём|тимофей|тима|макс|армин|друз)/.test(norm)) {
+      return {
+        mood: 'happy',
+        lines: [
+          'Артём — красавчик, «Умник №2» по космосу и звёздам, всегда прикроет спину! А Тимофей вообще душа компании во Фридебурге — без его шуток про Каказявру и позитива поход по Фрайбергу был бы не тем.',
+          'С такими пацанами и любой финал во Фрайберге по плечу!',
+        ],
+      };
+    }
+
+    if (norm === '/космос' || /(космос|звезд|планет|галакт|черн.+дыр)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          'Про космос, чёрные дыры и экзопланеты лучше спроси Артёма — он у нас «Умник №2» по Вселенной! Моя стихия — это Земля: география, история стран, геополитика, смартфоны и вороны.',
+        ],
+      };
+    }
+
+    if (norm === '/факт' || /(факт|географ|истор|геополит|турц|кита|казах|узбек|малайз|герман|монгол|индонез|росс|стамбул|шанхай|алматы)/.test(norm)) {
+      const c = pickRandom(DENIS_COUNTRIES);
+      return {
+        mood: 'happy',
+        lines: [
+          `Факт о стране ${c.name} (столица: ${c.capital}): ${c.geographyFact}`,
+          `История и геополитика: ${c.historyFact} ${c.geopoliticsFact}`,
+        ],
+      };
+    }
+
+    if (norm === '/шутка' || /(шутк|анекдот|прикол|смеш)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          pickRandom([
+            'Заходит как-то Женя на экзамен по географии и говорит: «У меня флаг Смартфонии». Ему даже вороны с дерева у Чайковского 6 начали кричать «ДВОЙКА!»',
+            'Спрашивают Женю: «Где пролив Босфор?» А он открывает TikTok и говорит: «Ща по геометке посмотрю». И смех, и слёзы!',
+          ]),
+        ],
+      };
+    }
+
+    if (hasInsultKeywords(norm)) {
+      return { mood: 'angry', lines: [pickRandom(DENIS_INSULT_REPLIES)] };
+    }
+
+    if (isGibberishInput(norm)) {
+      return { mood: 'serious', lines: [pickRandom(DENIS_GIBBERISH_REPLIES)] };
+    }
+
+    return {
+      mood: 'happy',
+      lines: [
+        'Интересная мысль! Жми /факт про страны, /телефоны про чипы, /вороны или /мета (узнаешь кое-что о том, кто за экраном!). Главное — уважай страны и географию!',
+      ],
+    };
+  }
+
+  if (isArtem) {
+    if (norm === '/космос' || /(космос|астрон|звезд|планет|дыр|галакт|вселен|солнц|луна|марс|юпитер|сатурн|экзо|уэбб)/.test(norm)) {
+      const t = pickRandom(ARTEM_SPACE_TOPICS);
+      return {
+        mood: 'happy',
+        lines: [
+          `«Умник №2» на связи! Тема: ${t.title} — ${t.summary}`,
+          `${pickRandom(t.facts)} (Совет: ${t.artemTip})`,
+        ],
+      };
+    }
+
+    if (norm === '/факт' || /(факт|физик|наук|сигнал|votv)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          'Космический факт от меня: нейтронная звезда-пульсар диаметром меньше Фрайберга весит больше всего нашего Солнца, а чайная ложка её вещества — миллиарды тонн!',
+          'Денис берёт на себя Землю и 10 стран, а я держу всю остальную Вселенную!',
+        ],
+      };
+    }
+
+    if (norm === '/женя' || /(женя|жене|женю|4.?й этаж)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          'Ахах, если Женя будет выпендриваться на своём 4-м этаже, я рассчитаю для него баллистическую траекторию прямо с парковой установки на низкую околоземную орбиту!',
+        ],
+      };
+    }
+
+    if (norm === '/вороны' || /(ворон|птиц)/.test(norm)) {
+      return {
+        mood: 'happy',
+        lines: [
+          'Вороны крутые — Денис их вообще обожает и знает про них каждую мелочь! Мне иногда кажется, что они тоже ловят сигналы с орбиты.',
+        ],
+      };
+    }
+
+    if (norm === '/телефоны' || /(телефон|смартфон|чип|процессор)/.test(norm)) {
+      return {
+        mood: 'neutral',
+        lines: [
+          'За железо и смартфоны у нас главный спец — Денис! Зато могу сказать, что в твоём телефоне вычислительной мощности больше, чем во всём бортовом компьютере «Аполлона-11»!',
+        ],
+      };
+    }
+
+    if (norm === '/шутка' || /(шутк|анекдот|прикол)/.test(norm)) {
+      return {
+        mood: 'smirk',
+        lines: [
+          pickRandom([
+            'Астрономический юмор: почему на Луне нет нормальных кебабов? Потому что там вообще нет атмосферы! *ба-дум-тсс*',
+            'Почему чёрная дыра никогда не перекусывает перед сном? Потому что она и так всё за горизонтом событий втянула!',
+          ]),
+        ],
+      };
+    }
+
+    if (/(денис|географ)/.test(norm)) {
+      return {
+        mood: 'serious',
+        lines: [
+          'Денис реально шарит за Землю, геополитику и смартфоны — настоящий энциклопедист. Только предупреждаю по-братски: никогда при нём не гони на Китай, Турцию, Казахстан, Узбекистан, Малайзию или саму географию!',
+        ],
+      };
+    }
+
+    if (hasInsultKeywords(norm)) {
+      return { mood: 'smirk', lines: [pickRandom(ARTEM_INSULT_REPLIES)] };
+    }
+
+    if (isGibberishInput(norm)) {
+      return { mood: 'surprised', lines: [pickRandom(ARTEM_GIBBERISH_REPLIES)] };
+    }
+
+    return {
+      mood: 'happy',
+      lines: [
+        'Пиши /космос, /факт или /мета — расскажу про чёрные дыры, пульсары или даже про то, как вижу тебя за пределами этого 2.5D-экрана!',
+      ],
+    };
+  }
+
+  // Named NPC & generic free-text handling across Freiberg, Dresden & World 3
+
+  if (/(doors|хоррор|отел|rush|раш|screech|скрич|шкаф)/.test(norm)) {
+    return {
+      mood: 'serious',
+      lines: [
+        `${speakerName}: Говорят, в правом углу отеля «Elbe Royal» в Дрездене есть старый лифт в Хоррор-Отель DOORS! Замигал свет — мигом лезь в шкаф [0] от Rush, а на «Псс!» свети фонариком [F] в Screech!`,
+      ],
+    };
+  }
+  if (/(аэропорт|самолет|самолёт|стамбул|мадрид|шанхай|алматы|нью-?йорк|бумбокс)/.test(norm)) {
+    return {
+      mood: 'happy',
+      sfx: 'select',
+      lines: [
+        `${speakerName}: Южный выход Центра Дрездена ведёт в Аэропорт DRS! Оттуда можно улететь в Стамбул, Мадрид, Алматы, Нью-Йорк и неоновый Шанхай (не пропусти золотой бумбокс с +9999 Social Credit!).`,
+      ],
+    };
+  }
+  if (norm === '/женя' || /(женя|жене|женю|4.?й этаж)/.test(norm)) {
+    if (npcId.includes('dima') || spLow.includes('дима')) {
+      return {
+        mood: 'surprised',
+        lines: [
+          'Дима: Тсс! Не говори так громко, Женя за стеной слышит! Он в своей чёрной футболке «ROLLING INTO THE WEEK» сейчас на взводе — но вчетвером через ACT вы его точно успокоите.',
+        ],
+      };
+    }
+    return {
+      mood: 'smirk',
+      lines: [
+        `${speakerName}: Ха, Женя на 4-м этаже доиграется! Весь Фрайберг уже ставит на команду Армина, Дениса, Тимофея и Артёма!`,
+      ],
+    };
+  }
+  if (/(поезд|дрезден|вокзал|билет|bahnhof|dresden)/.test(norm)) {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Южный выход с Обермаркта (или автобус) ведёт прямо на вокзал Freiberg (Bahnhof)! Купи билет за 15 € в автомате DB — и экспресс умчит тебя в Дрезден, ТЦ, Отель и Аэропорт!`,
+      ],
+    };
+  }
+  if (/(архив|подвал|ящик|плит|рычаг|фонар|темно)/.test(norm)) {
+    return {
+      mood: 'serious',
+      lines: [
+        `${speakerName}: Под офисом ZIORDR Studio внизу слева есть лестница в заброшенный Архив. Там без фонарика [F] хоть глаз выколи, двигаются тяжёлые ящики на плиты и слышны шаги в темноте...`,
+      ],
+    };
+  }
+  if (/(код|парол|замок|двер|1168)/.test(norm)) {
+    return {
+      mood: 'smirk',
+      lines: [
+        `${speakerName}: Говорят, старый кодовый замок в Архивах привязан к самой главной дате Фрайберга — году основания серебряных рудников (1168)!`,
+      ],
+    };
+  }
+  if (norm === '/вороны' || /(ворон)/.test(norm)) {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Над крышами Фрайберга постоянно кружат умные вороны — Денис говорит, они запоминают каждого прохожего и следят за порядком!`,
+      ],
+    };
+  }
+  if (norm === '/космос' || /(космос|звезд|планет)/.test(norm)) {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Звёзды сегодня светят ярко над Саксонией! Если хочешь поболтать про астрономию и чёрные дыры — это тебе к Артёму («Умник №2»)!`,
+      ],
+    };
+  }
+  if (norm === '/телефоны' || /(телефон|смартфон)/.test(norm)) {
+    return {
+      mood: 'smirk',
+      lines: [
+        `${speakerName}: За обзоры смартфонов и чипов в нашем городе отвечает Денис — он знает каждый процессор наизусть!`,
+      ],
+    };
+  }
+  if (norm === '/факт') {
+    if (npcId.includes('db_') || spLow.includes('db') || spLow.includes('проводник')) {
+      return {
+        mood: 'happy',
+        lines: [
+          'Проводник DB: От Freiberg (Sachs) до Dresden Hbf региональный поезд RB30/RE3 долетает за 35 минут через Тарандтский лес!',
+        ],
+      };
+    }
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Знаешь ли ты, что наш Фрайберг основан на серебряных рудниках ещё в 1168 году? Поэтому под мостовой Обермаркта столько истории и даже скрытые архивы!`,
+      ],
+    };
+  }
+  if (norm === '/шутка') {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Почему трамвай №1 на Обермаркте никогда не спешит? Потому что водитель сначала заходит в Kebab Haus за свежим дёнером!`,
+      ],
+    };
+  }
+  if (hasInsultKeywords(norm)) {
+    return {
+      mood: 'serious',
+      lines: [`${speakerName}: Эй, полегче со словами в зимнем Фрайберге! Давай по делу.`],
+    };
+  }
+  if (isGibberishInput(norm)) {
+    return {
+      mood: 'surprised',
+      lines: [
+        `${speakerName}: Эм... звучит загадочно! Спроси про /факт, /шутка, /лор, /мета, поезд в Дрезден, DOORS или самолёты!`,
+      ],
+    };
+  }
+
+  // Character-flavored warm fallback when user writes custom conversational text
+  if (npcId.includes('puffer') || spLow.includes('макс')) {
+    return {
+      mood: 'happy',
+      lines: [
+        'Макс: Салам, брат! Всё по кайфу — если замёрзнешь на площади, бери горячий братвурст, поезжай в Дрезден или слетай прямо ко мне на родину в Алматы!',
+      ],
+    };
+  }
+  if (npcId.includes('mateo') || spLow.includes('матео')) {
+    return {
+      mood: 'smirk',
+      lines: [
+        'Матео: Ладно-ладно, разговорчивый ты стал, Армин! Не забудь заглянуть в скейт-парк, в Хоррор-Отель DOORS или на 4-й этаж к Жене — покажешь, на что способен!',
+      ],
+    };
+  }
+  if (npcId.includes('mehmed') || npcId.includes('recep') || npcId.includes('kurd') || spLow.includes('мехмед') || spLow.includes('реджеп')) {
+    return {
+      mood: 'happy',
+      sfx: 'select',
+      lines: [
+        `${speakerName}: Всё для дорогого гостя! Дёнер крутится, турецкий чай в самоваре горячий — а Денису и Стамбулу от всего Kebab Haus огромный салам!`,
+      ],
+    };
+  }
+  if (npcId.includes('waiter_cn') || npcId.includes('chef') || spLow.includes('чен') || spLow.includes('李') || spLow.includes('линь')) {
+    return {
+      mood: 'happy',
+      sfx: 'gong',
+      lines: [
+        `${speakerName}: 哈哈! 没问题！Не переживай, если не знаешь китайский — просто тыкай пальцем в иероглифы в меню или скажи «神秘特餐»!`,
+      ],
+    };
+  }
+  if (npcId.includes('timofey') || spLow.includes('тимофей')) {
+    return {
+      mood: 'happy',
+      lines: [
+        'Тимофей: Ахах, звучит круто! Главное — держимся вчетвером, тогда ни Каказявра в сугробе, ни Женя на 4-м этаже нас не остановят!',
+      ],
+    };
+  }
+  if (npcId.includes('lifeguard') || spLow.includes('клаус')) {
+    return {
+      mood: 'serious',
+      sfx: 'splash',
+      lines: [
+        'Спасатель Клаус: На бортике не бегаем, Армин! Хочешь поднять настроение и HP — ныряй на 50 метров по моей дорожке!',
+      ],
+    };
+  }
+  if (npcId.includes('skater') || spLow.includes('джонни') || spLow.includes('пауль')) {
+    return {
+      mood: 'smirk',
+      lines: [
+        `${speakerName}: На стиле, бро! Жми Shift для спринта с пылью по городу и зацени наш рейл для кикфлипа!`,
+      ],
+    };
+  }
+  if (npcId.includes('babka') || spLow.includes('бабка')) {
+    return {
+      mood: 'angry',
+      lines: [
+        'Бабка с веником: Ох, молодёжь! Ходите тут, домофоном трезвоните... Хотя ты парень вежливый — загляни лучше в архивы под ZIORDR, там код 1168!',
+      ],
+    };
+  }
+  if (npcId.includes('db_') || spLow.includes('проводник') || spLow.includes('db')) {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Поезда ходят чётко по расписанию! Бери билет за 15 € в автомате DB и садись в красный вагон на платформе!`,
+      ],
+    };
+  }
+  if (spLow.includes('керем') || spLow.includes('карлос') || spLow.includes('алихан') || spLow.includes('джо') || spLow.includes('виктор')) {
+    return {
+      mood: 'happy',
+      lines: [
+        `${speakerName}: Путешествия расширяют горизонты! Пройди по всем городам мира от Стамбула до Нью-Йорка — а на смотровых набережных камера даже показывает 2.5D-панораму!`,
+      ],
+    };
+  }
+
+  return {
+    mood: 'happy',
+    lines: [
+      `${speakerName}: Понял тебя, Армин! Напиши про Дрезден, DOORS, самолёты или жми команды /факт, /шутка, /лор, /мета, /космос, /вороны, /телефоны, /женя.`,
+    ],
+  };
+}
 
 export const DENIS_COUNTRIES: DenisCountryGuide[] = [
   {
@@ -604,6 +1477,35 @@ export const EXPANSION_ITEMS: Partial<Record<RpgItemId, RpgItemMeta>> = {
     buffAtk: 3,
     priceCoins: 16,
   },
+  train_ticket_dresden: {
+    id: 'train_ticket_dresden',
+    name: 'Билет DB (Фрайберг — Дрезден)',
+    description: 'Проездной на региональный экспресс до Dresden Hbf.',
+    healHp: 0,
+    priceCoins: 15,
+  },
+  archive_flashlight: {
+    id: 'archive_flashlight',
+    name: 'Фонарик ZIORDR [F]',
+    description: 'Мощный луч для исследования тёмных подвалов и архивов.',
+    healHp: 0,
+    priceCoins: 0,
+  },
+  archive_key: {
+    id: 'archive_key',
+    name: 'Ключ-карта Архива 1168',
+    description: 'Открывает секретную дверь в подвале ZIORDR Studio.',
+    healHp: 0,
+    priceCoins: 0,
+  },
+  dresden_stollen: {
+    id: 'dresden_stollen',
+    name: 'Дрезденский Штоллен',
+    description: 'Знаменитая рождественская выпечка с вокзала Dresden Hbf! +60 HP и +4 ATK.',
+    healHp: 60,
+    buffAtk: 4,
+    priceCoins: 24,
+  },
 };
 
 export const BOSS_ZHENYA_SPEC: RpgBossSpec = {
@@ -641,31 +1543,35 @@ export const EXPANSION_MAPS: Record<
   | 'johannisbad'
   | 'skate_park'
   | 'apartment_yard'
-  | 'apartment_floor4',
+  | 'apartment_stairwell'
+  | 'apartment_floor4'
+  | 'bahnhof_freiberg'
+  | 'dresden_hbf'
+  | 'ziordr_archives',
   RpgMapDefinition
 > = {
   armin_denis_district: {
     id: 'armin_denis_district',
     title: 'Район Армина и Дениса',
-    subtitle: 'Дом Армина · Дом Дениса · Эксперт стран, геополитики и смартфонов',
+    subtitle: 'Дом Армина · Дом Дениса · Живая дорога со светофором',
     theme: 'winter_town',
     width: 22,
     height: 15,
     grid: [
       'TTTTGPGTTTTTHHPHTTTTTT',
-      'Ts.ssccs.l..ssccs.l.sT',
-      'Ts.cVc.......ccc.s.s.T',
-      'T..ccc..L....c$c....sT',
-      'TrrrrrrrrrrrrrrrrrrrrT',
-      'TrrrrrrrrrrrrrrrrrrrrT',
-      'T..cccc.l....ccccc..sT',
-      'T.Occcc......cL..c..sT',
+      'Ts,ssccs.l,.ssccs.l,sT',
+      'Ts.cVc...≈...ccc.s,s.T',
+      'T,.ccc..L!...c$c...usT',
+      'Trrrrrrrr%%rrrrrrrrrrT',
+      'Trrrrrrrr%%rrrrrrrrrrT',
+      'T..cccc.l!....cccc.,sT',
+      'T.Occcc..L.≈.cL..c.,sT',
       'T..s..W..ss..s..V...sT',
-      'Ts.ssss..ss..s......sT',
+      'Ts,ssss..ss..s.,..L,sT',
       'Ts.HHHTssssssTHHHs..sT',
-      'Ts.sssssssssssssss..sT',
-      'T..s...L.....s...u..sT',
-      'Ts.ssssssssssssssss.sT',
+      'Ts.sssssssssssssLss,sT',
+      'T..s...L..u..s...u.,sT',
+      'Ts.ssssssssssss≈sss.sT',
       'TTTTTTTTTTTTTTTTTTTTTT',
     ],
     portals: [
@@ -736,8 +1642,8 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 390,
         lines: ['Горячие крендели и энергетик перед викториной Дениса!'],
         choices: [
-          { label: 'Саксонский крендель (7 м. · +16 HP)', action: 'buy_pretzel' },
-          { label: 'Пунш «Обермаркт» (24 м. · +42 HP)', action: 'buy_punch' },
+          { label: 'Саксонский крендель (7 € · +16 HP)', action: 'buy_pretzel' },
+          { label: 'Пунш «Обермаркт» (24 € · +42 HP)', action: 'buy_punch' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -772,7 +1678,7 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 245,
         sfx: 'honk',
         lootOnceCoins: 15,
-        lines: ['*ФАААП!* Под ковриком нашлись 15 монет! Можем даже дать газу по проспекту!'],
+        lines: ['*ФАААП!* Под ковриком нашлись 15 €! Можем даже дать газу по проспекту!'],
         choices: [
           { label: 'Сесть за руль (Осторожно: Polizei!)', action: 'drive_car' },
           { label: 'Остаться пешком', action: 'close' },
@@ -792,7 +1698,7 @@ export const EXPANSION_MAPS: Record<
         sfx: 'coin',
         lootOnceCoins: 14,
         lootOnceItem: 'kaufland_chocolate',
-        lines: ['В пакете нашлись 14 монет и плитка Шоколада Kaufland!'],
+        lines: ['В пакете нашлись 14 € и плитка Шоколада Kaufland!'],
       },
     ],
   },
@@ -805,20 +1711,20 @@ export const EXPANSION_MAPS: Record<
     width: 22,
     height: 15,
     grid: [
-      '######################',
+      '####§#####§#####§#####',
       '#SSSSSwwwwwwwwwwSSSSS#',
       '#wwRRRRRRwwwwRRRRRRww#',
       '#wwRRRRRRwwwwRRRRRRww#',
       '#wwpwwwwwtCwwdwwwwwbw#',
-      '#wwwwwwwwwwwwwwwwwwww#',
+      '#w,wwwwwwwwwlwwwwww,w#',
       '#ww##wwwwwwwwwwww##ww#',
       '#wwwwwwwwRRRRwwwwwwww#',
-      '#wwvvwwwwRRRRwwwwfwww#',
-      '#wwwwwwwwRRRRwwwwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#.........PP.........#',
+      '#wwvvwwwwRRRRwwwwfww2#',
+      '#wwwwwwwwRRRRwwwwwwdu#',
+      '#,l.LLwwwwwwwwwwLL.l,#',
+      '#wwd,pwwwwwwwwwwSSd,w#',
+      '#w,wwwwwwwwwwwwwwww,w#',
+      '#L,.......PP.......,l#',
       '######################',
     ],
     portals: [
@@ -855,7 +1761,7 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 355,
         lines: [
           'Добро пожаловать в мой дом, Армин! Вдоль стен — полки с энциклопедиями 10 стран, на столе схема геополитических коридоров, а у ПК — свежие флагманские смартфоны на тесте!',
-          'Спрашивай любую из 3 тем или заходи в Викторину за монетами и опытом!',
+          'Спрашивай любую из 3 тем или заходи в Викторину за евро (€) и опытом!',
         ],
         choices: DENIS_EXPERT_CHOICES,
       },
@@ -942,7 +1848,23 @@ export const EXPANSION_MAPS: Record<
         sfx: 'coin',
         lootOnceCoins: 18,
         lootOnceItem: 'kaufland_chocolate',
-        lines: ['Денис угощает: в холодильнике нашлись плитка Шоколада Kaufland и +18 монет на проезд!'],
+        lines: ['Денис угощает: в холодильнике нашлись плитка Шоколада Kaufland и +18 € на проезд!'],
+      },
+      {
+        id: 'lore_note_denis_house',
+        x: 7,
+        y: 11,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Красная папка Дениса',
+        spriteColor: '#ef4444',
+        speaker: 'Записка #4 · Дом Дениса',
+        portrait: 'denis_exe',
+        mood: 'serious',
+        voicePitch: 240,
+        lines: [
+          'На обратной стороне карты Турции, Казахстана, Узбекистана, Малайзии и Китая красным маркером подчёркнуто: «УВАЖАЙ КОРНИ И ФАКТЫ. НИКОГДА НЕ НАЗЫВАЙ ГЕОГРАФИЮ ДЛЯ ЛОХОВ В ПРИСУТСТВИИ ДЕНИСА».',
+          'Листок слегка обгорел по краям, а в углу виднеется подпись: «СИ ВСЁ ВИДИТ».',
+        ],
       },
     ],
   },
@@ -956,19 +1878,19 @@ export const EXPANSION_MAPS: Record<
     height: 15,
     grid: [
       '######################',
+      '#f..SSS.,.SSS.,.SSS.f#',
+      '#u..................u#',
       '#f..SSS...SSS...SSS.f#',
-      '#....................#',
-      '#f..SSS...SSS...SSS.f#',
-      '#....................#',
+      '#,..................l#',
       '#...SSS...SSS...SSS..#',
-      '#....................#',
-      '#..j.....j......j....#',
-      '#....................#',
+      '#u..................u#',
+      '#..j..j..j....j..j..j#',
+      '#l..................1#',
       '#.h.h.h.h.....$...$..#',
-      '#....................#',
-      '#..RRRRRR......RRRR..#',
-      '#O...................#',
-      '#....................#',
+      '#2........,.........u#',
+      '#..RRRRRR.,....RRRR.,#',
+      '#O...L........L.....l#',
+      '#,....u........u....,#',
       '######################',
     ],
     portals: [],
@@ -1003,11 +1925,11 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 430,
         lines: ['Hallo! Добро пожаловать в Kaufland! Свежие брецели, шницели, пицца и шоколад по красным ценникам!'],
         choices: [
-          { label: 'Брецель Kaufland (6 м. · +18 HP)', action: 'buy_kaufland_pretzel' },
-          { label: 'Сок Kaufland 1L (12 м. · +28 HP)', action: 'buy_kaufland_juice' },
-          { label: 'Шоколад Kaufland (15 м. · +32 HP +1 ATK)', action: 'buy_kaufland_chocolate' },
-          { label: 'Шницель Kaufland (18 м. · +38 HP +2 ATK)', action: 'buy_kaufland_schnitzel' },
-          { label: 'Пицца Kaufland (22 м. · +48 HP)', action: 'buy_kaufland_pizza' },
+          { label: 'Брецель Kaufland (6 € · +18 HP)', action: 'buy_kaufland_pretzel' },
+          { label: 'Сок Kaufland 1L (12 € · +28 HP)', action: 'buy_kaufland_juice' },
+          { label: 'Шоколад Kaufland (15 € · +32 HP +1 ATK)', action: 'buy_kaufland_chocolate' },
+          { label: 'Шницель Kaufland (18 € · +38 HP +2 ATK)', action: 'buy_kaufland_schnitzel' },
+          { label: 'Пицца Kaufland (22 € · +48 HP)', action: 'buy_kaufland_pizza' },
           { label: 'Уйти от кассы', action: 'close' },
         ],
       },
@@ -1024,8 +1946,8 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 400,
         lines: ['Только что из духовки! Берём шницель или горячую пиццу?'],
         choices: [
-          { label: 'Шницель Kaufland (18 м. · +38 HP +2 ATK)', action: 'buy_kaufland_schnitzel' },
-          { label: 'Пицца Kaufland (22 м. · +48 HP)', action: 'buy_kaufland_pizza' },
+          { label: 'Шницель Kaufland (18 € · +38 HP +2 ATK)', action: 'buy_kaufland_schnitzel' },
+          { label: 'Пицца Kaufland (22 € · +48 HP)', action: 'buy_kaufland_pizza' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1060,7 +1982,7 @@ export const EXPANSION_MAPS: Record<
         sfx: 'coin',
         lootOnceCoins: 12,
         lootOnceItem: 'kaufland_juice',
-        lines: ['На полке "Тестирование вкуса" лежали Сок Kaufland 1L и 12 монет сдачи из тележки!'],
+        lines: ['На полке "Тестирование вкуса" лежали Сок Kaufland 1L и 12 € сдачи из тележки!'],
       },
     ],
   },
@@ -1073,20 +1995,20 @@ export const EXPANSION_MAPS: Record<
     width: 22,
     height: 15,
     grid: [
-      '######################',
-      '#..yyy....#..$..ll...#',
-      '#.........#..........#',
+      '#########§#####§######',
+      '#..yyy....#..$..ll.12#',
+      '#,........#.......,..#',
       '#.ii..ii..#.LL....LL.#',
-      '#.ii..ii..#..........#',
+      '#.ii..ii..#,.......,.#',
       '#....d....###...######',
-      '###.....###..........#',
-      '#..J..J.......J..J...#',
-      '#....................#',
-      '#..SSSS.......RRRRR..#',
-      '#######.....##########',
-      '#T..L.........L..T...#',
-      '#O...................#',
-      '#..c....c..c....c....#',
+      '##.......##..........#',
+      '#l.J..J.......J..J..u#',
+      '#,..................l#',
+      '#..SSS........RRRRR..#',
+      '######.......#########',
+      '#T..L....u....L..T.,u#',
+      '#O........≈.........l#',
+      '#,.c..,.c..c.,..c..,.#',
       '######################',
     ],
     portals: [],
@@ -1144,7 +2066,7 @@ export const EXPANSION_MAPS: Record<
       },
       {
         id: 'sc_teacher_muller',
-        x: 8,
+        x: 9,
         y: 7,
         kind: 'npc',
         spriteVariant: 'muller',
@@ -1172,8 +2094,8 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 420,
         lines: ['Перемена! Берите горячие булочки и сладкий чай с лимоном!'],
         choices: [
-          { label: 'Булочка Oehain (8 м. · +22 HP)', action: 'buy_school_bun' },
-          { label: 'Школьный чай (10 м. · +26 HP)', action: 'buy_school_tea' },
+          { label: 'Булочка Oehain (8 € · +22 HP)', action: 'buy_school_bun' },
+          { label: 'Школьный чай (10 € · +26 HP)', action: 'buy_school_tea' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1289,7 +2211,23 @@ export const EXPANSION_MAPS: Record<
         mood: 'surprised',
         voicePitch: 415,
         lootOnceCoins: 16,
-        lines: ['Армин! Ты обронил это на перемене... А не, это лишние 16 монет, забирай на обед!'],
+        lines: ['Армин! Ты обронил это на перемене... А не, это лишние 16 €, забирай на обед!'],
+      },
+      {
+        id: 'lore_note_school',
+        x: 15,
+        y: 8,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Архив Oehain',
+        spriteColor: '#f59e0b',
+        speaker: 'Записка #5 · Школьный архив',
+        portrait: 'muller',
+        mood: 'serious',
+        voicePitch: 260,
+        lines: [
+          'Вырванная страница из журнала кабинета информатики герра Мюллера: «По ночам на школьных ПК самопроизвольно запускается 16-битная копия Фрайберга...»',
+          '«В логах значатся только четыре имени: Армин, Денис, Тимофей и Артём. Протокол ОРЕТМ ищет слабое звено».',
+        ],
       },
     ],
   },
@@ -1304,18 +2242,18 @@ export const EXPANSION_MAPS: Record<
     grid: [
       '######################',
       '#8..9999..$..9999...8#',
-      '#....................#',
-      '#..UU....RRRR....UU..#',
-      '#..UU....RRRR....UU..#',
-      '#........RRRR........#',
+      '#,..................S#',
+      '#..UU....RRRR....UU.l#',
+      '#..UU....RRRR....UU.,#',
+      '#..`.....RRRR.....`..#',
       '#8..................8#',
-      '#....................#',
+      '#,.l.....UUUU.....l,u#',
+      '#..UU....UUUU....UU..#',
       '#..UU............UU..#',
-      '#..UU............UU..#',
-      '#....................#',
-      '#8.......RRRR.......8#',
-      '#O...................#',
-      '#....................#',
+      '#2.......,,,,.......u#',
+      '#8...UU..RRRR..UU...8#',
+      '#O.......RRRR.......l#',
+      '#,...`............`,.#',
       '######################',
     ],
     portals: [],
@@ -1409,7 +2347,7 @@ export const EXPANSION_MAPS: Record<
     height: 15,
     grid: [
       '######################',
-      '#J.J.J..........$..mm#',
+      '#J.J.J.,..2..1..$..mm#',
       '#mmmmmmmmmmmmmmmmmmmm#',
       '#mm~~~~~~~~~~~~~~~~mm#',
       '#mm~~~~~~~~~~~~~~~~Am#',
@@ -1418,9 +2356,9 @@ export const EXPANSION_MAPS: Record<
       '#mm~~~~~~~~~~~~~~~~mm#',
       '#mm~~~~~~~~~~~~~~~~mm#',
       '#mmmmmmmmmmmmmmmmmmmm#',
-      '#mmL......mm......Lmm#',
+      '#mmL..u...mm...u..Lmm#',
       '#mmmmmmmmmmmmmmmmmmmm#',
-      '#O...................#',
+      '#O...,..........L.,..#',
       '#mmmmmmmmmmmmmmmmmmmm#',
       '######################',
     ],
@@ -1477,8 +2415,8 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 420,
         lines: ['Прохладный изотоник и брецели после бассейна!'],
         choices: [
-          { label: 'Изотоник Johannisbad (14 м. · +34 HP +2 ATK)', action: 'buy_pool_isotonic' },
-          { label: 'Брецель Kaufland (6 м. · +18 HP)', action: 'buy_kaufland_pretzel' },
+          { label: 'Изотоник Johannisbad (14 € · +34 HP +2 ATK)', action: 'buy_pool_isotonic' },
+          { label: 'Брецель Kaufland (6 € · +18 HP)', action: 'buy_kaufland_pretzel' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1495,7 +2433,7 @@ export const EXPANSION_MAPS: Record<
         mood: 'happy',
         voicePitch: 410,
         lootOnceCoins: 10,
-        lines: ['С вышки прыгать нереально круто! А у шкафчиков я нашёл лишние 10 монет для жетона — держи!'],
+        lines: ['С вышки прыгать нереально круто! А у шкафчиков я нашёл лишние 10 € — держи!'],
       },
     ],
   },
@@ -1511,17 +2449,17 @@ export const EXPANSION_MAPS: Record<
       '@@@@@##########@@@@@@@',
       '#l...IIII......IIII.l#',
       '#....IIII......IIII..#',
-      '#....................#',
+      '#l........,.........u#',
       '#.._____......_____..#',
-      '#....................#',
+      '#,........u.........l#',
       '#.....IIII..IIII.....#',
       '#.....IIII..IIII.....#',
-      '#....................#',
+      '#l....,...,.........,#',
       '#..L......$.......L..#',
-      '#....................#',
+      '#,..................u#',
       '#l......._____......l#',
-      '#O...................#',
-      '#....................#',
+      '#O...,.........,....l#',
+      '#..u............u..,u#',
       '######################',
     ],
     portals: [],
@@ -1607,7 +2545,7 @@ export const EXPANSION_MAPS: Record<
         voicePitch: 410,
         lines: ['Холодный энергетик для трюков без усталости!'],
         choices: [
-          { label: 'Кикфлип-энергетик (16 м. · +40 HP +3 ATK)', action: 'buy_skate_energy' },
+          { label: 'Кикфлип-энергетик (16 € · +40 HP +3 ATK)', action: 'buy_skate_energy' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1628,13 +2566,13 @@ export const EXPANSION_MAPS: Record<
       'TTTTT444444444444TTTTT',
       'TTTTT44444P644444TTTTT',
       'Ts.l..ccccccccc..l..sT',
-      'Ts....ccccccccc.....sT',
+      'Ts,L..ccc≈ccccc..L,,sT',
       'T..L..c..s.s..c..L...T',
-      'T.....c.......c......T',
+      'T.,...c.......c...,..T',
       'T..T..s...s...s..T...T',
       'T.....s..7.s..s......T',
-      'T..L.............L...T',
-      'T.O......W...........T',
+      'T..L..,....u.....L..uT',
+      'T.O......W...,..≈..,lT',
       'Ts.ssssssssssssssss.sT',
       'TTTTTTTTTTTTTTTTTTTTTT',
     ],
@@ -1642,10 +2580,10 @@ export const EXPANSION_MAPS: Record<
       {
         x: 10,
         y: 4,
-        targetMap: 'apartment_floor4',
+        targetMap: 'apartment_stairwell',
         targetX: 10,
         targetY: 12,
-        label: 'Подняться на 4-й этаж к Жене',
+        label: 'Войти в подъезд №2 (Лестница на 4-й этаж)',
       },
     ],
     interactables: [
@@ -1744,14 +2682,33 @@ export const EXPANSION_MAPS: Record<
         y: 11,
         kind: 'npc',
         spriteVariant: 'artem_friend',
-        label: 'Артём (В парке)',
+        label: 'Артём · «Умник №2» (Космос и поддержка)',
         spriteColor: '#1e3a8a',
-        speaker: 'Артём · Поддержка',
+        speaker: 'Артём · «Умник №2»',
         portrait: 'artem',
         mood: 'smirk',
+        lineMoods: ['smirk', 'happy'],
         voicePitch: 405,
         lines: [
-          'Я прикрою с тыла! Хочешь — запускай Женю в космос из парка, хочешь — жми домофон пока бабка с веником не выбежит!',
+          'Я прикрою с тыла! Денис у нас тащит Землю и 10 стран, а я — «Умник №2» по космосу, чёрным дырам и экзопланетам! Хочешь — рассчитаем Жене орбиту в стратосферу, хочешь — проверим бабку с веником!',
+          'Только одно правило: никогда при Денисе не оскорбляй Турцию, Казахстан, Китай или географию — иначе проснётся такой хоррор, что даже звёзды померкнут!',
+        ],
+        choices: ARTEM_EXPERT_CHOICES,
+      },
+      {
+        id: 'lore_note_apartment_yard',
+        x: 5,
+        y: 11,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Помехи 4-го этажа',
+        spriteColor: '#a855f7',
+        speaker: 'Записка #6 · Двор дома Жени',
+        portrait: 'oretm',
+        mood: 'serious',
+        voicePitch: 250,
+        lines: [
+          '«Домофон подъезда №2 фонит на одной частоте с антенной на Чайковского 6. Ночью отсюда расползаются глитчи по всему Фрайбергу».',
+          'На обороте нацарапано от руки: «Командой из 4 человек этот узел можно пробить — или просто разбудить бабку на 5-м звонке».',
         ],
       },
     ],
@@ -1771,32 +2728,32 @@ export const EXPANSION_MAPS: Record<
       '#wwbwwwwwtCwwp..SSSww#',
       '#wwbwwwwwwwwwwwwwwwww#',
       '#wwwwww##wwww##wwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
+      '#w,wwwwwwwwwwwwwwww,w#',
       '#wwvvwwwwRRRRwwwwddww#',
-      '#wwwwwwwwRRRRwwwwwwww#',
+      '#w,wwwwwwRRRRwwwwww,w#',
       '#wwwwwwwwRRRRwwwwwwww#',
       '#wwfwwwuuwwwwuwwwowww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#.........PP.........#',
+      '#wwLwwwlwwwwwwlwwwLww#',
+      '#w,wwwwwwwwwwwwwwww,w#',
+      '#L,.......PP.......,u#',
       '######################',
     ],
     portals: [
       {
         x: 10,
         y: 13,
-        targetMap: 'apartment_yard',
+        targetMap: 'apartment_stairwell',
         targetX: 10,
-        targetY: 5,
-        label: 'Спуститься во двор',
+        targetY: 2,
+        label: 'Выйти на лестничную клетку',
       },
       {
         x: 11,
         y: 13,
-        targetMap: 'apartment_yard',
-        targetX: 10,
-        targetY: 5,
-        label: 'Спуститься во двор',
+        targetMap: 'apartment_stairwell',
+        targetX: 11,
+        targetY: 2,
+        label: 'Выйти на лестничную клетку',
       },
     ],
     interactables: [
@@ -1841,17 +2798,585 @@ export const EXPANSION_MAPS: Record<
       },
     ],
   },
+
+  apartment_stairwell: {
+    id: 'apartment_stairwell',
+    title: 'Подъезд №2 · Лестница (Этажи 1–4)',
+    subtitle: 'Перила · Ступеньки на 4-й этаж · Бабка-соседка',
+    theme: 'stairwell',
+    width: 22,
+    height: 15,
+    grid: [
+      '######################',
+      '#....----[[[-----....#',
+      '#l.................,.#',
+      '#..6..----------..l..#',
+      '#,..................l#',
+      '#....------------....#',
+      '#..u..............u..#',
+      '#....------------....#',
+      '#u..................,#' ,
+      '#..ll...------...ll..#',
+      '#....................#',
+      '#.......--]]--.......#',
+      '#,..........,.......l#',
+      '#.........]].........#',
+      '######################',
+    ],
+    portals: [
+      {
+        x: 10,
+        y: 13,
+        targetMap: 'apartment_yard',
+        targetX: 10,
+        targetY: 5,
+        label: 'Выйти во двор подъезда №2',
+      },
+      {
+        x: 11,
+        y: 13,
+        targetMap: 'apartment_yard',
+        targetX: 10,
+        targetY: 5,
+        label: 'Выйти во двор подъезда №2',
+      },
+      {
+        x: 9,
+        y: 1,
+        targetMap: 'apartment_floor4',
+        targetX: 10,
+        targetY: 12,
+        label: 'Подняться на 4-й этаж к Жене',
+      },
+      {
+        x: 10,
+        y: 1,
+        targetMap: 'apartment_floor4',
+        targetX: 10,
+        targetY: 12,
+        label: 'Подняться на 4-й этаж к Жене',
+      },
+      {
+        x: 11,
+        y: 1,
+        targetMap: 'apartment_floor4',
+        targetX: 10,
+        targetY: 12,
+        label: 'Подняться на 4-й этаж к Жене',
+      },
+    ],
+    interactables: [
+      {
+        id: 'sw_npc_babka',
+        x: 15,
+        y: 6,
+        kind: 'npc',
+        spriteVariant: 'babka',
+        label: 'Бабка-соседка с 1-го этажа',
+        spriteColor: '#f59e0b',
+        speaker: 'Бабка · Подъезд №2',
+        portrait: 'babka',
+        mood: 'angry',
+        voicePitch: 510,
+        lines: [
+          'Опять на 4-й этаж топаете?! Вечно там этот Женя шумит на всю лестницу! Если хотите ему устроить разборку — позови Дениса, Тимофея и Артёма.',
+          'Кстати, сынок: видела на стене у старого архива ZIORDR подсказку — пароль от кодовой двери совпадает с годом основания Фрайберга: 1168!',
+        ],
+      },
+      {
+        id: 'sw_bin_1',
+        x: 3,
+        y: 6,
+        kind: 'bin',
+        label: 'Почтовый ящик подъезда',
+        spriteColor: '#64748b',
+        speaker: 'Почтовые ящики',
+        portrait: 'hero',
+        mood: 'surprised',
+        voicePitch: 310,
+        sfx: 'coin',
+        lootOnceCoins: 15,
+        lines: ['Между квитанциями нашлись 15 € и обрывок с надписью «CODE: 1168»!'],
+      },
+    ],
+  },
+
+  bahnhof_freiberg: {
+    id: 'bahnhof_freiberg',
+    title: 'Вокзал Freiberg (Bahnhof)',
+    subtitle: 'Платформа №1 · Поезд в Дрезден · Билетный автомат DB',
+    theme: 'station',
+    width: 22,
+    height: 15,
+    grid: [
+      '^^^^^^^^^^^^^^^^^^^^^^',
+      '^^^^^&&&&&&&&&&&&^^^^^',
+      '^^^^^&&&&&&&&&&&&^^^^^',
+      '++++++++++++++++++++++',
+      '++*+++l++++++++l+2++1+',
+      '++++++++++++++++++++++',
+      '++L++++u+++$+++++uL+++',
+      '++++++++++++++++++++++',
+      'TT...cc........cc...TT',
+      'T,..cccc..!!..cccc..,T',
+      'T...c..c..%%..c..c...T',
+      'Trrrrrrrrr%%rrrrrrrrrT',
+      'TsOssss,..%%..,ssssLsT',
+      'TTTTTTTT..PP..TTTTTTTT',
+      'TTTTTTTT..PP..TTTTTTTT',
+    ],
+    portals: [
+      {
+        x: 10,
+        y: 13,
+        targetMap: 'freiberg',
+        targetX: 9,
+        targetY: 13,
+        label: 'Вернуться на Обермаркт Фрайберга',
+      },
+      {
+        x: 11,
+        y: 13,
+        targetMap: 'freiberg',
+        targetX: 10,
+        targetY: 13,
+        label: 'Вернуться на Обермаркт Фрайберга',
+      },
+      {
+        x: 10,
+        y: 14,
+        targetMap: 'freiberg',
+        targetX: 9,
+        targetY: 13,
+        label: 'Вернуться на Обермаркт Фрайберга',
+      },
+      {
+        x: 11,
+        y: 14,
+        targetMap: 'freiberg',
+        targetX: 10,
+        targetY: 13,
+        label: 'Вернуться на Обермаркт Фрайберга',
+      },
+    ],
+    interactables: [
+      {
+        id: 'bh_bus_stop',
+        x: 2,
+        y: 12,
+        kind: 'bus_stop',
+        label: 'Привокзальная остановка автобуса',
+        spriteColor: '#eab308',
+        speaker: 'Автобус · Bahnhof Freiberg',
+        portrait: 'car',
+        mood: 'happy',
+        voicePitch: 320,
+        lines: ['Автобус от вокзала отправляется во все районы Фрайберга!'],
+        choices: [
+          { label: 'Выбрать остановку', action: 'open_bus_menu' },
+          { label: 'Остаться на вокзале', action: 'close' },
+        ],
+      },
+      {
+        id: 'bh_ticket_machine',
+        x: 2,
+        y: 4,
+        kind: 'ticket_machine',
+        label: 'Билетный автомат DB (15 €)',
+        spriteColor: '#dc2626',
+        speaker: 'Автомат Deutsche Bahn',
+        portrait: 'shop',
+        mood: 'happy',
+        voicePitch: 480,
+        lines: [
+          'Сенсорный экран DB Regio: «Билет на региональный экспресс Фрайберг -> Дрезден (Dresden Hbf) — всего 15 €!»',
+        ],
+        choices: [
+          { label: 'Купить билет в Дрезден (15 €)', action: 'buy_train_ticket' },
+          { label: 'Закрыть', action: 'close' },
+        ],
+      },
+      {
+        id: 'bh_train_door',
+        x: 10,
+        y: 2,
+        kind: 'train_door',
+        label: 'Дверь экспресса RB30 -> Dresden Hbf',
+        spriteColor: '#ef4444',
+        speaker: 'Экспресс DB Regio · Путь №1',
+        portrait: 'car',
+        mood: 'happy',
+        voicePitch: 340,
+        lines: [
+          'Двухэтажный красный поезд тихо гудит перед отправлением в столицу Саксонии — Дрезден!',
+        ],
+        choices: [
+          { label: 'Сесть в поезд до Dresden Hbf!', action: 'board_dresden_train' },
+          { label: 'Пока остаться во Фрайберге', action: 'close' },
+        ],
+      },
+      {
+        id: 'bh_npc_conductor',
+        x: 13,
+        y: 4,
+        kind: 'npc',
+        spriteVariant: 'db_staff',
+        label: 'Проводник DB Томас',
+        spriteColor: '#1e3a8a',
+        speaker: 'Проводник DB · Томас',
+        portrait: 'db_staff',
+        mood: 'happy',
+        voicePitch: 330,
+        lines: [
+          'Guten Tag! Поезд RB30 до Дрездена отправляется с первого пути! Купи билет в красном автомате слева за 15 € и подходи к дверям вагона!',
+          'Кстати, на обратном пути в Дрездене обязательно попробуй свежий Саксонский штоллен в пекарне зала!',
+        ],
+      },
+      {
+        id: 'bh_shop_kiosk',
+        x: 11,
+        y: 6,
+        kind: 'shop',
+        label: 'Вокзальный киоск Yormas',
+        spriteColor: '#f59e0b',
+        speaker: 'Киоск на платформе',
+        portrait: 'shop',
+        mood: 'happy',
+        voicePitch: 400,
+        lines: ['Горячий кофе и брецели в дорогу!'],
+        choices: [
+          { label: 'Брецель Kaufland (6 € · +18 HP)', action: 'buy_kaufland_pretzel' },
+          { label: 'Штрудель Фрайберга (46 € · +72 HP)', action: 'buy_strudel' },
+          { label: 'Закрыть', action: 'close' },
+        ],
+      },
+    ],
+  },
+
+  dresden_hbf: {
+    id: 'dresden_hbf',
+    title: 'Dresden Hauptbahnhof',
+    subtitle: 'Столица Саксонии · Главный вокзал · Дрезденский штоллен',
+    theme: 'station',
+    width: 22,
+    height: 15,
+    grid: [
+      '^^^^^^^^^^^^^^^^^^^^^^',
+      '^^^^^&&&&&&&&&&&&^^^^^',
+      '^^^^^&&&&&&&&&&&&^^^^^',
+      '++++++++++++++++++++++',
+      '++*++l++L+++++L+l+2+1+',
+      '++++++++++++++++++++++',
+      '#,..................l#',
+      '#..RRRR........RRRR..#',
+      '#..RLLR...FF...RLLR..#',
+      '#..RRRR...FF...RRRR..#',
+      '#l......,,..,,......u#',
+      '#....$..........$....#',
+      '#O...L..........L...,#',
+      '#,....u........u....,#',
+      '##########PP##########',
+    ],
+    portals: [
+      {
+        x: 10,
+        y: 14,
+        targetMap: 'dresden_center',
+        targetX: 10,
+        targetY: 1,
+        label: 'Выйти на площадь Центра Дрездена (Altmarkt)',
+      },
+      {
+        x: 11,
+        y: 14,
+        targetMap: 'dresden_center',
+        targetX: 11,
+        targetY: 1,
+        label: 'Выйти на площадь Центра Дрездена (Altmarkt)',
+      },
+    ],
+    interactables: [
+      {
+        id: 'dr_train_return',
+        x: 10,
+        y: 2,
+        kind: 'train_door',
+        label: 'Обратный экспресс -> Freiberg (Sachs)',
+        spriteColor: '#ef4444',
+        speaker: 'Экспресс DB Regio · Назад во Фрайберг',
+        portrait: 'car',
+        mood: 'happy',
+        voicePitch: 340,
+        lines: ['Поезд готов везти Армина обратно на вокзал Фрайберга!'],
+        choices: [
+          { label: 'Поехать обратно во Фрайберг!', action: 'board_return_train' },
+          { label: 'Ещё погулять по Дрездену', action: 'close' },
+        ],
+      },
+      {
+        id: 'dr_bus_stop',
+        x: 1,
+        y: 12,
+        kind: 'bus_stop',
+        label: 'Экспресс-остановка обратно во Фрайберг',
+        spriteColor: '#eab308',
+        speaker: 'Автобус · Dresden Hbf',
+        portrait: 'car',
+        mood: 'happy',
+        voicePitch: 320,
+        lines: ['Можно также быстро вернуться во Фрайберг шаттлом!'],
+        choices: [
+          { label: 'Выбрать остановку', action: 'open_bus_menu' },
+          { label: 'Остаться в Дрездене', action: 'close' },
+        ],
+      },
+      {
+        id: 'dr_bakery_stollen',
+        x: 5,
+        y: 11,
+        kind: 'shop',
+        label: 'Кондитерская Дрездена (Штоллен)',
+        spriteColor: '#f59e0b',
+        speaker: 'Пекарь из Дрездена',
+        portrait: 'shop',
+        mood: 'happy',
+        voicePitch: 400,
+        lines: [
+          'Willkommen in Dresden! Наш фирменный Дрезденский Штоллен заряжает сразу на +60 HP и +4 ATK!',
+        ],
+        choices: [
+          { label: 'Дрезденский Штоллен (24 € · +60 HP +4 ATK)', action: 'buy_dresden_stollen' },
+          { label: 'Пунш «Обермаркт» (24 € · +42 HP)', action: 'buy_punch' },
+          { label: 'Закрыть', action: 'close' },
+        ],
+      },
+      {
+        id: 'dr_npc_guide',
+        x: 15,
+        y: 4,
+        kind: 'npc',
+        spriteVariant: 'db_staff',
+        label: 'Диспетчер вокзала Дрездена',
+        spriteColor: '#1d4ed8',
+        speaker: 'Диспетчер Дрездена',
+        portrait: 'db_staff',
+        mood: 'happy',
+        voicePitch: 350,
+        lines: [
+          'Добро пожаловать под стеклянный купол Dresden Hauptbahnhof! Здесь чипы заводов Саксонии встречаются со старинными поездами.',
+        ],
+      },
+      {
+        id: 'dr_npc_tourist',
+        x: 15,
+        y: 11,
+        kind: 'npc',
+        spriteVariant: 'hans',
+        label: 'Путешественник из Праги',
+        spriteColor: '#10b981',
+        speaker: 'Путешественник Карел',
+        portrait: 'npc',
+        mood: 'smirk',
+        voicePitch: 375,
+        lootOnceCoins: 20,
+        lines: [
+          'Ехал мимо Фрайберга, случайно забыл забрать сдачу в автомате — держи 20 € на дрезденский штоллен!',
+        ],
+      },
+    ],
+  },
+
+  ziordr_archives: {
+    id: 'ziordr_archives',
+    title: 'Тайные Архивы ZIORDR',
+    subtitle: 'Темнота · Фонарик [F] · Ящики на плиты · Код 1168',
+    theme: 'archives',
+    width: 22,
+    height: 15,
+    grid: [
+      '######################',
+      '#;;....;........#zzzz#',
+      '#;;.:..;........#zZZz#',
+      '#..../.......:..?zzzz#',
+      '#................xzzz#',
+      '#....;;;;;......######',
+      '#......}....}........#',
+      '#....................#',
+      '#....................#',
+      '#....;;;;;;;;;;;.....#',
+      '#..:.................#',
+      '#........;;;;........#',
+      '#]]..................#',
+      '#]]..................#',
+      '######################',
+    ],
+    portals: [
+      {
+        x: 1,
+        y: 12,
+        targetMap: 'ziordr',
+        targetX: 2,
+        targetY: 12,
+        label: 'Подняться обратно в офис ZIORDR',
+      },
+      {
+        x: 2,
+        y: 12,
+        targetMap: 'ziordr',
+        targetX: 2,
+        targetY: 12,
+        label: 'Подняться обратно в офис ZIORDR',
+      },
+      {
+        x: 1,
+        y: 13,
+        targetMap: 'ziordr',
+        targetX: 2,
+        targetY: 12,
+        label: 'Подняться обратно в офис ZIORDR',
+      },
+      {
+        x: 2,
+        y: 13,
+        targetMap: 'ziordr',
+        targetX: 2,
+        targetY: 12,
+        label: 'Подняться обратно в офис ZIORDR',
+      },
+    ],
+    interactables: [
+      {
+        id: 'arc_flashlight_pickup',
+        x: 4,
+        y: 11,
+        kind: 'flashlight_pickup',
+        label: 'Тактический Фонарик ZIORDR [F]',
+        spriteColor: '#facc15',
+        speaker: 'Полевой фонарик',
+        portrait: 'hero',
+        mood: 'surprised',
+        voicePitch: 420,
+        lines: ['На ящике у лестницы лежит мощный фонарик! С ним тёмный подвал не страшен!'],
+        choices: [
+          { label: 'Подобрать фонарик и включить свет!', action: 'pickup_flashlight' },
+          { label: 'Оставить', action: 'close' },
+        ],
+      },
+      {
+        id: 'arc_power_lever',
+        x: 5,
+        y: 3,
+        kind: 'lever',
+        label: 'Рубильник аварийного питания',
+        spriteColor: '#22c55e',
+        speaker: 'Щиток Архива',
+        portrait: 'tv',
+        mood: 'serious',
+        voicePitch: 310,
+        lines: ['Тяжёлый рубильник питания подвала. Переключение включает резервный свет у кодового замка!'],
+        choices: [
+          { label: 'Переключить рубильник!', action: 'toggle_lever' },
+          { label: 'Отойти', action: 'close' },
+        ],
+      },
+      {
+        id: 'arc_keypad',
+        x: 16,
+        y: 3,
+        kind: 'keypad',
+        label: 'Кодовая панель хранилища',
+        spriteColor: '#22d3ee',
+        speaker: 'Кодовый замок ZIORDR',
+        portrait: 'oretm',
+        mood: 'serious',
+        voicePitch: 480,
+        lines: ['Цифровая панель требует 4-значный код (Подсказка: год основания рудников Фрайберга!).'],
+        choices: [
+          { label: 'Ввести 4-значный код...', action: 'open_keypad' },
+          { label: 'Уйти', action: 'close' },
+        ],
+      },
+      {
+        id: 'arc_vault_cache',
+        x: 19,
+        y: 2,
+        kind: 'bin',
+        label: 'Секретный сейф Архива',
+        spriteColor: '#facc15',
+        speaker: 'Тайный Сейф 1168',
+        portrait: 'hero',
+        mood: 'happy',
+        voicePitch: 360,
+        sfx: 'coin',
+        lootOnceCoins: 45,
+        lootOnceItem: 'energy_titanium',
+        lines: ['Джекпот! Внутри сейфа спрятаны +45 € и Титановый напиток!'],
+      },
+    ],
+  },
 };
 
 export const EXPANSION_CUTSCENES: Record<
-  Extract<RpgCutsceneId, 'ending_1_space' | 'ending_2_raid' | 'ending_3_babka'>,
+  Extract<
+    RpgCutsceneId,
+    | 'ending_1_space'
+    | 'ending_2_raid'
+    | 'ending_3_babka'
+    | 'train_to_dresden'
+    | 'train_to_freiberg'
+  >,
   {
-    id: Extract<RpgCutsceneId, 'ending_1_space' | 'ending_2_raid' | 'ending_3_babka'>;
+    id: Extract<
+      RpgCutsceneId,
+      | 'ending_1_space'
+      | 'ending_2_raid'
+      | 'ending_3_babka'
+      | 'train_to_dresden'
+      | 'train_to_freiberg'
+    >;
     locationBadge: string;
     themeColor: string;
     beats: RpgCutsceneBeat[];
   }
 > = {
+  train_to_dresden: {
+    id: 'train_to_dresden',
+    locationBadge: 'ЭКСПРЕСС DB RB30 · ФРАЙБЕРГ -> ДРЕЗДЕН',
+    themeColor: 'from-rose-950/90 via-slate-950/95 to-black',
+    beats: [
+      {
+        speaker: 'ПРОФ. ТОМАС · ПРОВОДНИК DB',
+        portrait: 'db_staff',
+        mood: 'happy',
+        voicePitch: 340,
+        title: 'Счастливого пути, Армин!',
+        text: 'Двери закрываются! За окном проносятся заснеженные ели Тарандтского леса — следующая станция Dresden Hauptbahnhof!',
+      },
+      {
+        speaker: 'АРМИН · У ОКНА ПОЕЗДА',
+        portrait: 'hero',
+        mood: 'smirk',
+        voicePitch: 370,
+        title: 'Дорога к Эльбе',
+        text: 'Поезд набирает ход. Под стеклянным куполом Дрездена уже пахнет рождественским штолленом!',
+      },
+    ],
+  },
+  train_to_freiberg: {
+    id: 'train_to_freiberg',
+    locationBadge: 'ЭКСПРЕСС DB RB30 · ДРЕЗДЕН -> ФРАЙБЕРГ',
+    themeColor: 'from-sky-950/90 via-slate-950/95 to-black',
+    beats: [
+      {
+        speaker: 'АРМИН · ОБРАТНЫЙ РЕЙС',
+        portrait: 'hero',
+        mood: 'happy',
+        voicePitch: 370,
+        title: 'Возвращение домой',
+        text: 'Поезд мягко тормозит у знакомой платформы вокзала Freiberg (Sachs). Время завершить все тайны города!',
+      },
+    ],
+  },
   ending_1_space: {
     id: 'ending_1_space',
     locationBadge: 'КОНЦОВКА №1 · КОСМИЧЕСКИЙ ЗАПУСК ИЗ ПАРКА',
@@ -1879,7 +3404,7 @@ export const EXPANSION_CUTSCENES: Record<
         mood: 'happy',
         voicePitch: 360,
         title: 'Концовка №1 открыта!',
-        text: 'Отряд ликует в парке! Проблема 4-го этажа решена с космическим размахом — минимум на пару недель тишина обеспечена! (+50 монет, +60 EXP)',
+        text: 'Отряд ликует в парке! Проблема 4-го этажа решена с космическим размахом — минимум на пару недель тишина обеспечена! (+50 €, +60 EXP)',
       },
     ],
   },
@@ -1943,7 +3468,7 @@ export const EXPANSION_CUTSCENES: Record<
         mood: 'surprised',
         voicePitch: 400,
         title: 'Концовка №3 открыта!',
-        text: 'Армин и весь отряд с диким смехом улепётывают через весь парк — но бабка заодно выгнала с этажа и самого Женю! (+45 монет, +55 EXP)',
+        text: 'Армин и весь отряд с диким смехом улепётывают через весь парк — но бабка заодно выгнала с этажа и самого Женю! (+45 €, +55 EXP)',
       },
     ],
   },
@@ -1956,7 +3481,7 @@ export const EXPANSION_QUESTS: RpgQuestEntry[] = [
     giver: 'Денис',
     location: 'Район Армина и Дениса',
     description: 'Изучи Атлас 10 стран у Дениса и ответь правильно в его географической викторине.',
-    rewardText: '+Монеты и +EXP за ответы',
+    rewardText: '+€ и +EXP за ответы',
     kind: 'side',
     isCompleted: (s) => (s.claimedEvents ?? []).includes('denis_quiz_done'),
   },
@@ -2000,12 +3525,32 @@ export const EXPANSION_QUESTS: RpgQuestEntry[] = [
       (s.claimedEvents ?? []).includes('skate_trick_attempt'),
   },
   {
+    id: 'quest_dresden_express',
+    title: 'Билет в Дрезден и Штоллен',
+    giver: 'Вокзал Freiberg (DB)',
+    location: 'Вокзал -> Дрезден Hbf',
+    description: 'Купи билет в автомате DB за 15 €, сядь на поезд и доберись до Dresden Hbf.',
+    rewardText: 'Поездка на экспрессе и Штоллен',
+    kind: 'side',
+    isCompleted: (s) => (s.claimedEvents ?? []).includes('visited_dresden'),
+  },
+  {
+    id: 'quest_ziordr_archives',
+    title: 'Тайные Архивы ZIORDR: Ящики и Код',
+    giver: 'Архивы ZIORDR',
+    location: 'Подвал ZIORDR Studio',
+    description: 'Подбери фонарик [F], задвинь 2 ящика на плиты и взломай дверь кодом 1168.',
+    rewardText: '+45 €, Титановый напиток и +40 EXP',
+    kind: 'side',
+    isCompleted: (s) => (s.solvedPuzzles ?? []).includes('archive_door_unlocked'),
+  },
+  {
     id: 'quest_zhenya_ending1',
     title: 'Финал Жени · Концовка №1 (Космос)',
     giver: 'Парк у дома Жени',
     location: 'Двор дома Жени',
     description: 'Подбери парковую установку в сквере и запусти ракету в окно 4-го этажа.',
-    rewardText: 'Концовка 1/3 + +50 м. и +60 EXP',
+    rewardText: 'Концовка 1/3 + +50 € и +60 EXP',
     kind: 'story',
     isCompleted: (s) => (s.unlockedEndings ?? []).includes('ending_1_space'),
   },
@@ -2015,7 +3560,7 @@ export const EXPANSION_QUESTS: RpgQuestEntry[] = [
     giver: 'Отряд Дениса, Тимофея и Артёма',
     location: '4-й этаж · Квартира Жени',
     description: 'Победи Рейд-Босса Женю на 4-м этаже, призывая Дениса, Тимофея и Артёма через ACT.',
-    rewardText: 'Концовка 2/3 + +160 м. и +380 EXP',
+    rewardText: 'Концовка 2/3 + +160 € и +380 EXP',
     kind: 'story',
     isCompleted: (s) => (s.unlockedEndings ?? []).includes('ending_2_raid'),
   },
@@ -2025,7 +3570,7 @@ export const EXPANSION_QUESTS: RpgQuestEntry[] = [
     giver: 'Подъезд №2',
     location: 'Двор дома Жени (домофон)',
     description: 'Позвони в домофон Жени 5 раз подряд и познакомься с легендарной Бабкой с веником.',
-    rewardText: 'Концовка 3/3 + +45 м. и +55 EXP',
+    rewardText: 'Концовка 3/3 + +45 € и +55 EXP',
     kind: 'story',
     isCompleted: (s) => (s.unlockedEndings ?? []).includes('ending_3_babka'),
   },

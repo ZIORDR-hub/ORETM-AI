@@ -3,10 +3,14 @@ import { Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { JarDropSummary, JarTierId } from '../types/chat';
 import { getGlassJarSpec } from '../utils/luckAndJars';
-import { playJarShatterSound, playJarTapSound } from '../utils/soundEngine';
+import {
+  playJarShatterSound,
+  playJarTapSound,
+  playLegendaryRewardSfx,
+  playNormalRewardSfx,
+} from '../utils/soundEngine';
 import { getAvatarFrameMeta } from '../utils/winterEventPass';
 import {
-  AnthropicBrandIcon,
   CloverLuckIcon,
   CrownBrandIcon,
   FrameBrandIcon,
@@ -160,8 +164,21 @@ export function JarOpeningModal({
     } else {
       setPhase('shatter');
       playJarShatterSound(session.tier);
+      const isTriumphantDrop =
+        session.tier === 'titanium' ||
+        session.drop.luckDelta >= 5 ||
+        Boolean(
+          session.drop.crownUnlocked ||
+            session.drop.frameId ||
+            session.drop.profileThemeId
+        );
       window.setTimeout(() => {
         setPhase('reveal');
+        if (isTriumphantDrop) {
+          playLegendaryRewardSfx();
+        } else {
+          playNormalRewardSfx();
+        }
       }, 480);
     }
   };
@@ -340,9 +357,7 @@ export function JarOpeningModal({
                 {/* Primary Loot */}
                 <div
                   className={`grid gap-2.5 text-center ${
-                    session.drop.anthropics > 0 || session.drop.luckDelta > 0
-                      ? 'grid-cols-3'
-                      : 'grid-cols-2'
+                    session.drop.luckDelta > 0 ? 'grid-cols-3' : 'grid-cols-2'
                   }`}
                 >
                   <motion.div
@@ -390,27 +405,11 @@ export function JarOpeningModal({
                         Удача
                       </div>
                     </motion.div>
-                  ) : session.drop.anthropics > 0 ? (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.18 }}
-                      className="rounded-2xl bg-white/[0.08] border border-white/10 p-3 flex flex-col items-center gap-1"
-                    >
-                      <AnthropicBrandIcon className="w-8 h-8" />
-                      <div className="font-mono text-lg font-extrabold text-orange-300 tabular-nums">
-                        +{session.drop.anthropics}
-                      </div>
-                      <div className="text-[11px] font-medium text-white/75">
-                        Антропиков
-                      </div>
-                    </motion.div>
                   ) : null}
                 </div>
 
                 {/* Extra Drops */}
                 {(session.drop.oretmiki ?? 0) > 0 ||
-                (session.drop.anthropics > 0 && session.drop.luckDelta > 0) ||
                 session.drop.title ||
                 frameMeta ||
                 session.drop.profileThemeName ||
@@ -420,12 +419,6 @@ export function JarOpeningModal({
                       <div className="rounded-2xl bg-blue-500/20 border border-blue-400/40 px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-sky-100">
                         <OretmikBrandIcon className="w-5 h-5 shrink-0" />
                         <span>Редкий кристалл: +{session.drop.oretmiki} Оретм.</span>
-                      </div>
-                    )}
-                    {session.drop.anthropics > 0 && session.drop.luckDelta > 0 && (
-                      <div className="rounded-2xl bg-orange-500/16 border border-orange-400/35 px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-orange-100">
-                        <AnthropicBrandIcon className="w-5 h-5 shrink-0" />
-                        <span>+{session.drop.anthropics} Антропиков</span>
                       </div>
                     )}
                     {session.drop.title && (

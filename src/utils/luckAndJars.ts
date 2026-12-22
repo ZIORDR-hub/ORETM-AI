@@ -461,18 +461,7 @@ export function rollJarLoot(
       : randInt(18, 38);
   const socialCredit = Math.max(2, Math.round(baseSc * Math.max(0.8, factor)));
 
-  const anthropics =
-    tier === 'plain'
-      ? Math.random() < 0.16 * factor
-        ? 1
-        : 0
-      : tier === 'dense'
-      ? Math.random() < 0.38 * factor
-        ? randInt(1, 2)
-        : 0
-      : tier === 'tinted'
-      ? randInt(2, 4)
-      : randInt(3, 6);
+  const anthropics = 0;
 
   const oretmiki =
     tier === 'plain'

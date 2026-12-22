@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Smile,
   Snowflake,
+  Sparkles,
   SquarePen,
   Trash2,
   TreePine,
@@ -51,6 +52,7 @@ import {
   type ModelTier,
   type MusicTrackCard,
   type NoteColor,
+  type OretmPersonaId,
   type ProjectItem,
   type SavedPasswordItem,
   type ScheduleFrequency,
@@ -99,6 +101,15 @@ import {
   normalizeUiDensity,
 } from './utils/appearanceEngine';
 import { AnimatedBackdrop } from './components/AnimatedBackdrop';
+import {
+  CHAT_HEADER_PERSONAS,
+  DEEP_ANALYSIS_SYSTEM_ADDITION,
+  LIVE_ARTIFACT_SYSTEM_ADDITION,
+  buildDeepThinkingSteps,
+  getPersonaSystemInstruction,
+  resolveHeaderPersonaMeta,
+} from './utils/deepThinking';
+import { extractLiveArtifactFromText } from './utils/chatArtifacts';
 import {
   applyImageStyleToPrompt,
   normalizeImageStylePreset,
@@ -182,7 +193,6 @@ import {
 } from './components/JarOpeningModal';
 import {
   STORE_CHEST_OFFERS,
-  STORE_PROMO_ANTHROPIC_EXCHANGE,
   STORE_PROMO_BANANA_CHEST,
   STORE_PROMO_FREE_CHEST_LUCK_MINUS,
   type StoreBundleOfferMeta,
@@ -263,29 +273,38 @@ import {
 import {
   ATATURK_REWARD_TITLE,
   AVATAR_FRAMES,
-  EVENT_PASS_LEVELS,
-  EVENT_QUESTS,
-  WINTER_VIP_MASTER_KEY,
   createFreshWinterEventPassState,
-  formatEventCountdown,
-  getLocalEventDateKey,
-  getSocialCreditAnthropicBonus,
-  getWinterEventRemainingMs,
   getWinterEventStorageKey,
   loadWinterEventPassForProfile,
-  normalizeEventDailyQuests,
   rollChestLoot,
   type AvatarFrameId,
   type ChestTierId,
-  type EventQuestId,
   type WinterEventPassState,
 } from './utils/winterEventPass';
-import { WinterEventPassModal } from './components/WinterEventPassModal';
+import {
+  SEASON1_LEVELS,
+  SEASON1_MAX_XP,
+  SEASON1_PREMIUM_COST_TOKENS,
+  SEASON1_QUESTS,
+  createFreshSeason1PassState,
+  getSeason1ActionCount,
+  getSeason1DateKey,
+  getSeason1Progress,
+  getSeason1StorageKey,
+  loadSeason1PassForProfile,
+  normalizeSeason1DailyState,
+  saveSeason1PassForProfile,
+  type Season1PassState,
+  type Season1QuestId,
+} from './utils/season1Pass';
+import { SeasonPassModal } from './components/SeasonPassModal';
+import { CasinoDepnutModal } from './components/CasinoDepnutModal';
+import { BrokenSystemOverlay } from './components/BrokenSystemOverlay';
 import { AtaturkEasterEggModal } from './components/AtaturkEasterEggModal';
-import { AdventCalendarModal } from './components/AdventCalendarModal';
 import { IronCrateTeaserModal } from './components/IronCrateTeaserModal';
 import { FreibergRpgModal } from './components/FreibergRpgModal';
 import { freibergAudio } from './utils/freibergRpgAudio';
+import { loadFreibergRpgSave, saveFreibergRpgSave } from './utils/freibergRpgData';
 import {
   getSocialCreditTrackStorageKey,
   loadSocialCreditTrackForProfile,
@@ -294,33 +313,25 @@ import {
   type SocialCreditTrackState,
 } from './utils/socialCreditTrack';
 import {
-  ADVENT_DAYS,
-  ADVENT_PLUS_TRIAL_MS,
-  createFreshAdventState,
-  getAdventAvailableMaxDay,
-  getAdventStorageKey,
-  isAdventCalendarVisible,
-  loadAdventStateForProfile,
-  saveAdventStateForProfile,
-  type AdventCalendarState,
-} from './utils/adventCalendar';
-import {
   configureSoundEngine,
   installAudioUnlockListeners,
   playAppSound,
+  playLegendaryRewardSfx,
+  playNormalRewardSfx,
   playSocialCreditEventSound,
+  setAppMenuAmbientReason,
+  setAppMenuAmbientSuppressed,
   type SocialCreditSoundKind,
   type SoundEffectKind,
 } from './utils/soundEngine';
 import {
-  AdventBrandIcon,
-  AnthropicBrandIcon,
   ChestBrandIcon,
   CloverLuckIcon,
   FrameBrandIcon,
   GlassJarBrandIcon,
   MaterialFeatureIcon,
   OretmikBrandIcon,
+  Season1PassIcon,
   SocialCreditBrandIcon,
   TitleBrandIcon,
   TokenBrandIcon,
@@ -431,6 +442,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   aiSuperpower: 'universal',
   enabledPlugins: ['music-studio', 'live-search'],
   customPlugins: [],
+  startWithNewChat: false,
+  newChatDefaultMode: 'chat',
+  deepAnalysisMode: false,
+  artifactMode: false,
 };
 
 function createFreshUsage(now = Date.now()): UsageStats {
@@ -798,7 +813,7 @@ function loadSettingsForProfile(profileId: string): AppSettings {
           typeof parsed.openRouterModel === 'string' && parsed.openRouterModel.trim()
             ? parsed.openRouterModel.trim()
             : 'openrouter/free';
-        return m === 'google/gemini-2.0-flash-exp:free' ? 'openrouter/auto' : m;
+        return m;
       })(),
       enableGrounding: parsed.enableGrounding !== false,
       temperature,
@@ -958,6 +973,8 @@ function loadSettingsForProfile(profileId: string): AppSettings {
           ? parsed.customSocialCreditSound
           : null,
       loadingStyle: normalizeLoadingStyle(parsed.loadingStyle),
+      deepAnalysisMode: Boolean(parsed.deepAnalysisMode),
+      artifactMode: Boolean(parsed.artifactMode),
       shellStyle: normalizeShellStyle(
         parsed.shellStyle,
         normalizeDesignSystem(parsed.designSystem)
@@ -1024,6 +1041,16 @@ function loadSettingsForProfile(profileId: string): AppSettings {
               typeof p.prompt === 'string'
           )
         : [],
+      startWithNewChat: Boolean(parsed.startWithNewChat),
+      newChatDefaultMode:
+        parsed.newChatDefaultMode === 'image' ||
+        parsed.newChatDefaultMode === 'video' ||
+        parsed.newChatDefaultMode === 'map' ||
+        parsed.newChatDefaultMode === 'music' ||
+        parsed.newChatDefaultMode === 'shopping' ||
+        parsed.newChatDefaultMode === 'gif'
+          ? parsed.newChatDefaultMode
+          : 'chat',
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -1106,7 +1133,6 @@ function parseSmartCardsFromText(rawText: string): {
 }
 
 const DIRECT_DEPRECATED_OR_MODELS = new Set([
-  'google/gemini-2.0-flash-exp:free',
   'google/gemini-2.0-flash-thinking-exp:free',
   'google/gemini-exp-1206:free',
 ]);
@@ -1171,17 +1197,24 @@ function buildStandaloneSystemInstruction(payload: Record<string, unknown>): str
     const sp = AI_SUPERPOWERS.find((s) => s.id === payload.aiSuperpower);
     if (sp) parts.push(sp.systemPromptAddition);
   }
-  if (payload.oretmPersona === 'mentor') {
-    parts.push('Персона: Дружелюбный наставник — объясняй тепло, пошагово и на примерах.');
-  } else if (payload.oretmPersona === 'techno-genius') {
-    parts.push('Персона: Дерзкий техно-гений — пиши смело, плотно, с инженерными инсайтами.');
-  } else if (payload.oretmPersona === 'philosopher') {
-    parts.push('Персона: Мудрый философ — раскрывай глубокие смыслы и связи.');
+  const personaInstruction = getPersonaSystemInstruction(
+    typeof payload.oretmPersona === 'string'
+      ? (payload.oretmPersona as OretmPersonaId)
+      : 'classic'
+  );
+  if (personaInstruction) {
+    parts.push(personaInstruction);
   }
   if (payload.aiDepth === 'fast') {
     parts.push('Глубина ответа: БЫСТРО — компактно и сразу к сути.');
-  } else if (payload.aiDepth === 'deep') {
-    parts.push('Глубина ответа: ГЛУБОКИЙ АНАЛИЗ — подробный разбор, нюансы, альтернативы.');
+  } else if (payload.aiDepth === 'deep' || payload.deepAnalysis) {
+    parts.push('Глубина ответа: ГЛУБОКИЙ АНАЛИЗ — подробный разбор, таблицы, плюсы/минусы, нюансы, альтернативы.');
+  }
+  if (payload.deepAnalysis) {
+    parts.push(DEEP_ANALYSIS_SYSTEM_ADDITION);
+  }
+  if (payload.artifactMode) {
+    parts.push(LIVE_ARTIFACT_SYSTEM_ADDITION);
   }
   if (typeof payload.socialCredit === 'number' && Number.isFinite(payload.socialCredit)) {
     const sc = Math.trunc(payload.socialCredit);
@@ -1405,10 +1438,12 @@ async function fetchChatWithApkFallback(
   const candidateModels = Array.from(
     new Set([
       normalizedPrimary,
+      'google/gemini-2.0-flash-exp:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'qwen/qwen-2.5-72b-instruct:free',
       'openrouter/auto',
       'openrouter/free',
       'google/gemma-3-27b-it:free',
-      'meta-llama/llama-3.3-70b-instruct:free',
       'qwen/qwen2.5-vl-72b-instruct:free',
       'deepseek/deepseek-r1:free',
     ])
@@ -1994,8 +2029,11 @@ function AppHeader({
   const s = getSettingsI18n(language);
   const f = getFeatureI18n(language);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
   const brandMenuRef = useRef<HTMLDivElement>(null);
+  const personaMenuRef = useRef<HTMLDivElement>(null);
   const logoTapTimestampsRef = useRef<number[]>([]);
+  const activeHeaderPersona = resolveHeaderPersonaMeta(settings.oretmPersona);
 
   useEffect(() => {
     onBrandMenuOpenChange?.(brandMenuOpen);
@@ -2003,14 +2041,17 @@ function AppHeader({
 
   useEffect(() => {
     if (!brandMenuCloseRef) return;
-    brandMenuCloseRef.current = () => setBrandMenuOpen(false);
+    brandMenuCloseRef.current = () => {
+      setBrandMenuOpen(false);
+      setPersonaMenuOpen(false);
+    };
     return () => {
       brandMenuCloseRef.current = null;
     };
   }, [brandMenuCloseRef]);
 
   useEffect(() => {
-    if (!brandMenuOpen) return;
+    if (!brandMenuOpen && !personaMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (
         brandMenuRef.current &&
@@ -2018,9 +2059,18 @@ function AppHeader({
       ) {
         setBrandMenuOpen(false);
       }
+      if (
+        personaMenuRef.current &&
+        !personaMenuRef.current.contains(e.target as Node)
+      ) {
+        setPersonaMenuOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBrandMenuOpen(false);
+      if (e.key === 'Escape') {
+        setBrandMenuOpen(false);
+        setPersonaMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleEsc);
@@ -2028,7 +2078,7 @@ function AppHeader({
       document.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [brandMenuOpen]);
+  }, [brandMenuOpen, personaMenuOpen]);
 
   const culturalLang = incognitoMode ? undefined : culturalTheme?.language;
   const isKazakhHeader = culturalLang === 'kk';
@@ -2633,6 +2683,107 @@ function AppHeader({
             </AnimatePresence>
           </div>
 
+          {/* Quick AI Personality Switcher */}
+          {!incognitoMode && (
+            <div ref={personaMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setBrandMenuOpen(false);
+                  setPersonaMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={personaMenuOpen}
+                aria-haspopup="menu"
+                title="Переключить личность ORETM AI"
+                style={
+                  activeHeaderPersona.id !== 'standard'
+                    ? {
+                        backgroundColor: 'var(--m3-accent-container)',
+                        color: 'var(--m3-on-accent-container)',
+                        borderColor: 'var(--m3-accent)',
+                      }
+                    : undefined
+                }
+                className={`inline-flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-semibold border m3-transition active:scale-[0.96] ${
+                  activeHeaderPersona.id !== 'standard'
+                    ? 'shadow-2xs'
+                    : 'bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#1E212B] dark:hover:bg-[#272B38] border-black/[0.06] dark:border-white/[0.08] text-[#323746] dark:text-[#D5D9E6]'
+                }`}
+              >
+                <Sparkles className="w-3 h-3 shrink-0" style={activeHeaderPersona.id === 'standard' ? { color: 'var(--m3-accent-ink)' } : undefined} />
+                <span className="hidden min-[440px]:inline max-w-[125px] truncate">
+                  {activeHeaderPersona.shortLabel}
+                </span>
+                <ChevronDown
+                  className={`w-3 h-3 opacity-70 transition-transform duration-200 ${
+                    personaMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {personaMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                    transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
+                    className="fixed sm:absolute start-3 sm:start-0 top-[calc(3.6rem+env(safe-area-inset-top))] sm:top-full sm:mt-2 w-[276px] max-w-[calc(100vw-24px)] rounded-[22px] bg-white dark:bg-[#1E2026] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_16px_40px_rgba(15,23,42,0.18)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.62)] p-2.5 space-y-1.5 z-50"
+                  >
+                    <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#5A5F72] dark:text-[#9FA4B5]">
+                      Режимы личности ИИ
+                    </div>
+                    {CHAT_HEADER_PERSONAS.map((persona) => {
+                      const selected = activeHeaderPersona.id === persona.id;
+                      return (
+                        <button
+                          key={persona.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            playFeedback(settings.hapticsAndSound);
+                            onUpdateSettings({ oretmPersona: persona.id });
+                            setPersonaMenuOpen(false);
+                          }}
+                          style={
+                            selected
+                              ? {
+                                  backgroundColor: 'var(--m3-accent-container)',
+                                  color: 'var(--m3-on-accent-container)',
+                                }
+                              : undefined
+                          }
+                          className={`w-full px-2.5 py-2 rounded-2xl flex items-start justify-between gap-2 text-start m3-transition ${
+                            selected
+                              ? 'font-semibold shadow-2xs'
+                              : 'hover:bg-[#F3F6FB] dark:hover:bg-[#262A36] text-[#1A1C22] dark:text-[#E6E1E5]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[12.5px] leading-tight">
+                              {persona.label}
+                            </div>
+                            <div className="text-[10.5px] opacity-75 leading-snug mt-0.5">
+                              {persona.badgeDesc}
+                            </div>
+                          </div>
+                          {selected && (
+                            <Check
+                              className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                              style={{ color: 'var(--m3-accent-ink)' }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
           {incognitoMode ? (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#2B2F37] text-[#ECEEF2] border border-white/[0.12] shrink-0">
               <Ghost className="w-3 h-3 text-[#AEB5C2] shrink-0" />
@@ -2920,11 +3071,11 @@ export default function App() {
   );
   const winterEventRef = useRef<WinterEventPassState>(winterEventState);
   winterEventRef.current = winterEventState;
-  const [adventState, setAdventState] = useState<AdventCalendarState>(() =>
-    loadAdventStateForProfile(profileId)
+  const [season1PassState, setSeason1PassState] = useState<Season1PassState>(() =>
+    loadSeason1PassForProfile(profileId)
   );
-  const adventStateRef = useRef<AdventCalendarState>(adventState);
-  adventStateRef.current = adventState;
+  const season1PassRef = useRef<Season1PassState>(season1PassState);
+  season1PassRef.current = season1PassState;
   const [lootInventory, setLootInventory] = useState<LootInventoryState>(() =>
     loadLuckAndInventoryForProfile(profileId)
   );
@@ -2989,6 +3140,7 @@ export default function App() {
   const [isVoiceLiveOpen, setIsVoiceLiveOpen] = useState(false);
   const [isAiCameraOpen, setIsAiCameraOpen] = useState(false);
   const [focusInputSignal, setFocusInputSignal] = useState(0);
+  const [focusDrawerSearchSignal, setFocusDrawerSearchSignal] = useState(0);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [pendingScheduledPrompt, setPendingScheduledPrompt] = useState<string | null>(
     null
@@ -3003,8 +3155,10 @@ export default function App() {
   const [speciiEasterEggOpen, setSpeciiEasterEggOpen] = useState(false);
   const [triLobotryasaEggOpen, setTriLobotryasaEggOpen] = useState(false);
   const [ataturkEggOpen, setAtaturkEggOpen] = useState(false);
-  const [isEventPassOpen, setIsEventPassOpen] = useState(false);
-  const [isAdventOpen, setIsAdventOpen] = useState(false);
+  const [isSeason1PassOpen, setIsSeason1PassOpen] = useState(false);
+  const [isCasinoDepnutOpen, setIsCasinoDepnutOpen] = useState(false);
+  const [isBrokenSystemOpen, setIsBrokenSystemOpen] = useState(false);
+  const [isUiShattered, setIsUiShattered] = useState(false);
   const [isIronCrateTeaserOpen, setIsIronCrateTeaserOpen] = useState(false);
   const [scCatastropheOpen, setScCatastropheOpen] = useState(false);
   const [scMilestoneBanner, setScMilestoneBanner] = useState<{
@@ -3082,15 +3236,8 @@ export default function App() {
   const isHourlySocialBan =
     socialCredit.banKind === 'hourly' && socialCreditBanRemainingMs > 0;
 
-  const adventTrialRemainingMs =
-    adventState.plusTrialExpiresAt && adventState.plusTrialExpiresAt > nowTs
-      ? adventState.plusTrialExpiresAt - nowTs
-      : 0;
-
   const effectiveSubscriptionTier: SubscriptionTierId =
-    tokenEconomy.subscriptionTier === 'basic' && adventTrialRemainingMs > 0
-      ? 'plus'
-      : tokenEconomy.subscriptionTier;
+    tokenEconomy.subscriptionTier;
 
   const effectiveTokenEconomy = useMemo<TokenEconomyState>(
     () =>
@@ -3246,6 +3393,25 @@ export default function App() {
     }
   }, [extendedProfile, profileId]);
 
+  const didApplyStartupNewChatRef = useRef(false);
+  useEffect(() => {
+    if (didApplyStartupNewChatRef.current) return;
+    didApplyStartupNewChatRef.current = true;
+    if (!settings.startWithNewChat) return;
+    setInputMode(settings.newChatDefaultMode ?? 'chat');
+    setActiveView('chat');
+    if (!settings.incognitoMode && activeSession.messages.length > 0) {
+      const next = createEmptySession();
+      setSessions((prev) => [next, ...prev]);
+      setActiveSessionId(next.id);
+    }
+  }, [
+    activeSession.messages.length,
+    settings.incognitoMode,
+    settings.newChatDefaultMode,
+    settings.startWithNewChat,
+  ]);
+
   useEffect(() => {
     if (activeView !== 'chat') {
       scrollContainerRef.current?.scrollTo({ top: 0 });
@@ -3258,8 +3424,8 @@ export default function App() {
       !speciiEasterEggOpen &&
       !triLobotryasaEggOpen &&
       !ataturkEggOpen &&
-      !isEventPassOpen &&
-      !isAdventOpen &&
+      !isSeason1PassOpen &&
+      !isCasinoDepnutOpen &&
       !isIronCrateTeaserOpen &&
       !scCatastropheOpen &&
       !isGamesModalOpen &&
@@ -3296,12 +3462,12 @@ export default function App() {
         setAtaturkEggOpen(false);
         return;
       }
-      if (isAdventOpen) {
-        setIsAdventOpen(false);
+      if (isCasinoDepnutOpen) {
+        setIsCasinoDepnutOpen(false);
         return;
       }
-      if (isEventPassOpen) {
-        setIsEventPassOpen(false);
+      if (isSeason1PassOpen) {
+        setIsSeason1PassOpen(false);
         return;
       }
       if (triLobotryasaEggOpen) {
@@ -3328,8 +3494,8 @@ export default function App() {
     speciiEasterEggOpen,
     triLobotryasaEggOpen,
     ataturkEggOpen,
-    isEventPassOpen,
-    isAdventOpen,
+    isSeason1PassOpen,
+    isCasinoDepnutOpen,
     isIronCrateTeaserOpen,
     scCatastropheOpen,
     isGamesModalOpen,
@@ -3358,8 +3524,8 @@ export default function App() {
     (speciiEasterEggOpen ? 1 : 0) +
     (triLobotryasaEggOpen ? 1 : 0) +
     (ataturkEggOpen ? 1 : 0) +
-    (isEventPassOpen ? 1 : 0) +
-    (isAdventOpen ? 1 : 0) +
+    (isSeason1PassOpen ? 1 : 0) +
+    (isCasinoDepnutOpen ? 1 : 0) +
     (isIronCrateTeaserOpen ? 1 : 0) +
     (scCatastropheOpen ? 1 : 0) +
     (isGamesModalOpen ? 1 : 0) +
@@ -3423,12 +3589,12 @@ export default function App() {
       setAtaturkEggOpen(false);
       return;
     }
-    if (isAdventOpen) {
-      setIsAdventOpen(false);
+    if (isCasinoDepnutOpen) {
+      setIsCasinoDepnutOpen(false);
       return;
     }
-    if (isEventPassOpen) {
-      setIsEventPassOpen(false);
+    if (isSeason1PassOpen) {
+      setIsSeason1PassOpen(false);
       return;
     }
     if (triLobotryasaEggOpen) {
@@ -3769,7 +3935,7 @@ export default function App() {
     setBanState(loadGenerationBanState(nextId));
     setFortuneWheelState(loadFortuneWheelForProfile(nextId));
     setWinterEventState(loadWinterEventPassForProfile(nextId));
-    setAdventState(loadAdventStateForProfile(nextId));
+    setSeason1PassState(loadSeason1PassForProfile(nextId));
     setLootInventory(loadLuckAndInventoryForProfile(nextId));
     setSocialCreditTrackState(loadSocialCreditTrackForProfile(nextId));
     setFreibergRpgOpen(false);
@@ -3831,10 +3997,10 @@ export default function App() {
     }
   }, [socialCredit, profileId]);
 
-  // Persist Advent Calendar & Luck/Inventory state per profile
+  // Persist Season 1 Battle Pass & Luck/Inventory state per profile
   useEffect(() => {
-    saveAdventStateForProfile(profileId, adventState);
-  }, [adventState, profileId]);
+    saveSeason1PassForProfile(profileId, season1PassState);
+  }, [season1PassState, profileId]);
 
   useEffect(() => {
     saveLuckAndInventoryForProfile(profileId, lootInventory);
@@ -3876,6 +4042,12 @@ export default function App() {
     settings.socialCreditSoundId,
     settings.customSocialCreditSound,
   ]);
+
+  // Main app stays completely silent regarding background music:
+  // RPG music runs strictly inside ORETM: Freiberg Quest, and Music Studio plays only on user Play.
+  useEffect(() => {
+    setAppMenuAmbientSuppressed(true);
+  }, []);
 
   const processSocialCreditTransition = useCallback(
     (
@@ -4045,38 +4217,27 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Live 1-second timer while Fortune Wheel 10-min VIP or Advent 24h Plus trial is active
+  // Live 1-second timer while Fortune Wheel 10-min VIP is active
   useEffect(() => {
     const vipUntil = fortuneWheelState.vipPluginsUntil;
-    const trialUntil = adventState.plusTrialExpiresAt;
-    if (!vipUntil && !trialUntil) return;
+    if (!vipUntil) return;
     const now = Date.now();
-    if (vipUntil && vipUntil <= now) {
+    if (vipUntil <= now) {
       setFortuneWheelState((prev) =>
         prev.vipPluginsUntil ? { ...prev, vipPluginsUntil: null } : prev
       );
-    }
-    if (trialUntil && trialUntil <= now) {
-      setAdventState((prev) =>
-        prev.plusTrialExpiresAt ? { ...prev, plusTrialExpiresAt: null } : prev
-      );
-    }
-    if ((!vipUntil || vipUntil <= now) && (!trialUntil || trialUntil <= now)) {
       return;
     }
     setNowTs(now);
     const id = window.setInterval(() => {
       const tick = Date.now();
       setNowTs(tick);
-      if (vipUntil && tick >= vipUntil) {
+      if (tick >= vipUntil) {
         setFortuneWheelState((prev) => ({ ...prev, vipPluginsUntil: null }));
-      }
-      if (trialUntil && tick >= trialUntil) {
-        setAdventState((prev) => ({ ...prev, plusTrialExpiresAt: null }));
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [fortuneWheelState.vipPluginsUntil, adventState.plusTrialExpiresAt]);
+  }, [fortuneWheelState.vipPluginsUntil]);
 
   // Live 1-second timer while generation ban or social credit ban is active
   useEffect(() => {
@@ -4165,7 +4326,7 @@ export default function App() {
         localStorage.removeItem(getGenerationBanStorageKey(idToRemove));
         localStorage.removeItem(getFortuneWheelStorageKey(idToRemove));
         localStorage.removeItem(getWinterEventStorageKey(idToRemove));
-        localStorage.removeItem(getAdventStorageKey(idToRemove));
+        localStorage.removeItem(getSeason1StorageKey(idToRemove));
         localStorage.removeItem(getSocialCreditTrackStorageKey(idToRemove));
         localStorage.removeItem(getScheduledKey(idToRemove));
         localStorage.removeItem(getNotesKey(idToRemove));
@@ -4237,7 +4398,7 @@ export default function App() {
       setBanState({ violationCount: 0, bannedUntil: null, lastViolationAt: null });
       setFortuneWheelState(loadFortuneWheelForProfile('guest'));
       setWinterEventState(createFreshWinterEventPassState());
-      setAdventState(createFreshAdventState());
+      setSeason1PassState(createFreshSeason1PassState());
       setLootInventory(createFreshLootInventory());
       setSocialCreditTrackState({ claimedThresholds: [] });
       setFreibergRpgOpen(false);
@@ -4260,7 +4421,7 @@ export default function App() {
       localStorage.removeItem(getGenerationBanStorageKey(targetId));
       localStorage.removeItem(getFortuneWheelStorageKey(targetId));
       localStorage.removeItem(getWinterEventStorageKey(targetId));
-      localStorage.removeItem(getAdventStorageKey(targetId));
+      localStorage.removeItem(getSeason1StorageKey(targetId));
       localStorage.removeItem(getLuckInventoryStorageKey(targetId));
       localStorage.removeItem(getSocialCreditTrackStorageKey(targetId));
       localStorage.removeItem(getScheduledKey(targetId));
@@ -4660,6 +4821,7 @@ export default function App() {
       return { claimed: false, reward: 0 };
     }
     playFeedback(settings.hapticsAndSound, 'tokens');
+    playNormalRewardSfx(settings.soundEffectsEnabled);
     setTokenEconomy((prev) => {
       const nextBalance = prev.balance + status.rewardAmount;
       const nextOretmiki = Math.min(
@@ -4694,7 +4856,7 @@ export default function App() {
       };
     });
     return { claimed: true, reward: status.rewardAmount };
-  }, [settings.hapticsAndSound]);
+  }, [settings.hapticsAndSound, settings.soundEffectsEnabled]);
 
   const handleSelectRegion = useCallback(
     (regionId: string) => {
@@ -4783,14 +4945,6 @@ export default function App() {
         });
       }
 
-      if ((res.item.deltaAnthropics ?? 0) !== 0) {
-        const deltaAnt = res.item.deltaAnthropics ?? 0;
-        setWinterEventState((prev) => ({
-          ...prev,
-          anthropics: Math.max(0, prev.anthropics + deltaAnt),
-        }));
-      }
-
       if (res.item.unlocksKebabTheme) {
         setSettings((prev) => ({
           ...prev,
@@ -4800,6 +4954,9 @@ export default function App() {
       }
 
       playFeedback(settings.hapticsAndSound, 'promo');
+      if (res.item.deltaTokens > 0 || res.item.deltaSocialCredit >= 0) {
+        playNormalRewardSfx(settings.soundEffectsEnabled);
+      }
       showSocialCreditToast(
         res.message,
         res.item.deltaSocialCredit < 0 ? 'warning' : 'success'
@@ -4810,14 +4967,24 @@ export default function App() {
         prankPopupMessage: res.item.prankPopupMessage,
       };
     },
-    [settings.hapticsAndSound, showSocialCreditToast]
+    [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]
   );
 
   const handleAwardTokens = useCallback(
-    (amount: number, title: string, subtitle: string) => {
+    (
+      amount: number,
+      title: string,
+      subtitle: string,
+      sfxTier: 'normal' | 'legendary' | 'silent' = 'normal'
+    ) => {
       if (amount <= 0) return;
       const now = Date.now();
       playFeedback(settings.hapticsAndSound, 'tokens');
+      if (sfxTier === 'legendary') {
+        playLegendaryRewardSfx(settings.soundEffectsEnabled);
+      } else if (sfxTier === 'normal') {
+        playNormalRewardSfx(settings.soundEffectsEnabled);
+      }
       setTokenEconomy((prev) => {
         const nextBalance = prev.balance + amount;
         const planName = getPlanMeta(prev.subscriptionTier).name;
@@ -4841,7 +5008,119 @@ export default function App() {
       });
       showSocialCreditToast(`${title}: +${amount} ж.`, 'success');
     },
-    [settings.hapticsAndSound, showSocialCreditToast]
+    [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]
+  );
+
+  const grantSeason1Xp = useCallback((deltaXp: number) => {
+    if (deltaXp <= 0) return;
+    setSeason1PassState((prev) => {
+      const today = getSeason1DateKey();
+      const normalized = normalizeSeason1DailyState(prev, today);
+      const nextXp = Math.min(SEASON1_MAX_XP, normalized.xp + Math.trunc(deltaXp));
+      if (nextXp === normalized.xp && normalized === prev) return prev;
+      return { ...normalized, xp: nextXp };
+    });
+  }, []);
+
+  const incrementSeason1Quest = useCallback((questId: Season1QuestId, delta = 1) => {
+    const spec = SEASON1_QUESTS.find((q) => q.id === questId);
+    if (!spec || delta <= 0) return;
+    const today = getSeason1DateKey();
+    setSeason1PassState((prev) => {
+      const normalized = normalizeSeason1DailyState(prev, today);
+      if (spec.category === 'daily') {
+        const curr = normalized.dailyQuestProgress[questId] ?? 0;
+        const next = Math.min(spec.target, curr + delta);
+        if (next === curr && normalized === prev) return prev;
+        return {
+          ...normalized,
+          dailyQuestProgress: {
+            ...normalized.dailyQuestProgress,
+            [questId]: next,
+          },
+        };
+      }
+      const curr = normalized.seasonalQuestProgress[questId] ?? 0;
+      const next = Math.min(spec.target, curr + delta);
+      if (next === curr && normalized === prev) return prev;
+      return {
+        ...normalized,
+        seasonalQuestProgress: {
+          ...normalized.seasonalQuestProgress,
+          [questId]: next,
+        },
+      };
+    });
+  }, []);
+
+  const handleWinQuizRewards = useCallback(
+    (payload: {
+      tokens: number;
+      socialCredit: number;
+      luckDelta: number;
+      title: string;
+      subtitle: string;
+    }) => {
+      const now = Date.now();
+      playFeedback(settings.hapticsAndSound, 'tokens');
+      playLegendaryRewardSfx(settings.soundEffectsEnabled);
+
+      if (payload.tokens > 0) {
+        setTokenEconomy((prev) => {
+          const nextBalance = prev.balance + payload.tokens;
+          const planName = getPlanMeta(prev.subscriptionTier).name;
+          const tx: TokenTransactionRecord = {
+            id: createId(),
+            receiptNumber: createReceiptNumber(now),
+            type: 'gift',
+            title: payload.title,
+            subtitle: payload.subtitle,
+            deltaTokens: payload.tokens,
+            balanceAfter: nextBalance,
+            createdAt: now,
+            amountLabel: `+${payload.tokens} ж.`,
+            planName,
+          };
+          return {
+            ...prev,
+            balance: nextBalance,
+            transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+          };
+        });
+      }
+
+      if (payload.socialCredit !== 0) {
+        setSocialCredit((prev) => {
+          const nextScore = clampSocialCreditScore(prev.score + payload.socialCredit);
+          const next = { ...prev, score: nextScore };
+          socialCreditRef.current = next;
+          return next;
+        });
+      }
+
+      if (payload.luckDelta !== 0) {
+        setLootInventory((prev) => ({
+          ...prev,
+          luckPercent: clampLuck(prev.luckPercent + payload.luckDelta),
+        }));
+      }
+
+      const parts = [
+        payload.tokens > 0 ? `+${payload.tokens} ж.` : '',
+        payload.socialCredit > 0 ? `+${payload.socialCredit} Соц. Кредита` : '',
+        payload.luckDelta > 0 ? `+${payload.luckDelta}% Удачи` : '',
+      ].filter(Boolean);
+      showSocialCreditToast(`${payload.title}: ${parts.join(' · ')}`, 'success');
+      incrementSeason1Quest('quiz_win_1', 1);
+      grantSeason1Xp(25);
+    },
+    [
+      grantSeason1Xp,
+      incrementSeason1Quest,
+      settings.hapticsAndSound,
+      settings.soundEffectsEnabled,
+      showSocialCreditToast,
+    ]
   );
 
   const handleCompleteFortuneSpin = useCallback(
@@ -4893,11 +5172,6 @@ export default function App() {
           );
           return { ...prev, enabledPlugins: merged, enableGrounding: true };
         });
-      } else if (segment.kind === 'anthropic') {
-        setWinterEventState((prev) => ({
-          ...prev,
-          anthropics: prev.anthropics + segment.amount,
-        }));
       } else if (segment.kind === 'frame' && segment.frameId) {
         const wonFrameId = segment.frameId;
         setWinterEventState((prev) => ({
@@ -4950,292 +5224,280 @@ export default function App() {
     [settings.hapticsAndSound]
   );
 
-  const incrementEventQuest = useCallback((questId: EventQuestId, delta = 1) => {
-    const today = getLocalEventDateKey();
-    const spec = EVENT_QUESTS.find((q) => q.id === questId);
-    if (!spec) return;
-    setWinterEventState((prev) => {
-      const normalized = normalizeEventDailyQuests(prev, today);
-      const curr = normalized.questProgress[questId] ?? 0;
-      const next = Math.min(spec.target, curr + delta);
-      if (next === curr && normalized === prev) return prev;
+  const handleClaimSeason1DailyXp = useCallback(() => {
+    const today = getSeason1DateKey();
+    if (season1PassRef.current.lastDailyGiftDate === today) return;
+    setSeason1PassState((prev) => {
+      const norm = normalizeSeason1DailyState(prev, today);
+      if (norm.lastDailyGiftDate === today) return prev;
       return {
-        ...normalized,
-        questProgress: {
-          ...normalized.questProgress,
-          [questId]: next,
-        },
-      };
-    });
-  }, []);
-
-  const handleClaimEventDailyGift = useCallback(() => {
-    const today = getLocalEventDateKey();
-    if (winterEventRef.current.dailyGiftLastClaimDate === today) return;
-    const bonus = getSocialCreditAnthropicBonus(socialCreditRef.current.score);
-    const total = 5 + bonus;
-    setWinterEventState((prev) => {
-      if (prev.dailyGiftLastClaimDate === today) return prev;
-      return {
-        ...prev,
-        anthropics: prev.anthropics + total,
-        dailyGiftLastClaimDate: today,
+        ...norm,
+        xp: Math.min(SEASON1_MAX_XP, norm.xp + 65),
+        lastDailyGiftDate: today,
       };
     });
     playFeedback(settings.hapticsAndSound, 'done');
-    showSocialCreditToast(`Зимний подарок: +${total} Антропиков`, 'success');
-  }, [settings.hapticsAndSound, showSocialCreditToast]);
+    playNormalRewardSfx(settings.soundEffectsEnabled);
+    showSocialCreditToast('Сезон 1: получено +65 XP за ежедневный вход!', 'success');
+  }, [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]);
 
-  const handleClaimEventQuest = useCallback(
-    (questId: EventQuestId) => {
-      const today = getLocalEventDateKey();
-      const spec = EVENT_QUESTS.find((q) => q.id === questId);
+  const handleClaimSeason1Quest = useCallback(
+    (questId: Season1QuestId) => {
+      const spec = SEASON1_QUESTS.find((q) => q.id === questId);
       if (!spec) return;
-      const currentState = normalizeEventDailyQuests(winterEventRef.current, today);
-      if (
-        currentState.questClaimed[questId] ||
-        (currentState.questProgress[questId] ?? 0) < spec.target
-      ) {
-        return;
-      }
-      const bonus = getSocialCreditAnthropicBonus(socialCreditRef.current.score);
-      const reward = spec.baseRewardAnthropics + bonus;
-      setWinterEventState((prev) => {
-        const normalized = normalizeEventDailyQuests(prev, today);
-        if (normalized.questClaimed[questId]) return prev;
+      const today = getSeason1DateKey();
+      const norm = normalizeSeason1DailyState(season1PassRef.current, today);
+      const currProg =
+        spec.category === 'daily'
+          ? norm.dailyQuestProgress[questId] ?? 0
+          : norm.seasonalQuestProgress[questId] ?? 0;
+      const alreadyClaimed =
+        spec.category === 'daily'
+          ? Boolean(norm.dailyQuestClaimed[questId])
+          : Boolean(norm.seasonalQuestClaimed[questId]);
+      if (alreadyClaimed || currProg < spec.target) return;
+
+      setSeason1PassState((prev) => {
+        const latest = normalizeSeason1DailyState(prev, today);
+        const claimedMap =
+          spec.category === 'daily' ? latest.dailyQuestClaimed : latest.seasonalQuestClaimed;
+        if (claimedMap[questId]) return prev;
         return {
-          ...normalized,
-          anthropics: normalized.anthropics + reward,
-          questClaimed: {
-            ...normalized.questClaimed,
-            [questId]: true,
-          },
+          ...latest,
+          xp: Math.min(SEASON1_MAX_XP, latest.xp + spec.rewardXp),
+          ...(spec.category === 'daily'
+            ? { dailyQuestClaimed: { ...latest.dailyQuestClaimed, [questId]: true } }
+            : { seasonalQuestClaimed: { ...latest.seasonalQuestClaimed, [questId]: true } }),
         };
       });
-      if (spec.rewardLuck > 0) {
-        setLootInventory((prev) => ({
-          ...prev,
-          luckPercent: clampLuck(prev.luckPercent + spec.rewardLuck),
-        }));
+
+      if (spec.rewardTokens && spec.rewardTokens > 0) {
+        handleAwardTokens(
+          spec.rewardTokens,
+          `Сезон 1 · Квест «${spec.title}»`,
+          `+${spec.rewardXp} XP`,
+          'silent'
+        );
       }
-      playFeedback(settings.hapticsAndSound, 'luck-up');
+
+      playFeedback(settings.hapticsAndSound, 'done');
+      playLegendaryRewardSfx(settings.soundEffectsEnabled);
       showSocialCreditToast(
-        `Задание «${spec.title}»: +${reward} Ант. и +${spec.rewardLuck}% Удачи`,
+        `Сезон 1: квест «${spec.title}» (+${spec.rewardXp} XP${
+          spec.rewardTokens ? ` и +${spec.rewardTokens} ж.` : ''
+        })`,
         'success'
       );
     },
-    [settings.hapticsAndSound, showSocialCreditToast]
+    [
+      handleAwardTokens,
+      settings.hapticsAndSound,
+      settings.soundEffectsEnabled,
+      showSocialCreditToast,
+    ]
   );
 
-  const handleUnlockNextEventLevel = useCallback(() => {
-    const curr = winterEventRef.current;
-    if (curr.unlockedLevel >= EVENT_PASS_LEVELS.length) return;
-    const nextSpec = EVENT_PASS_LEVELS[curr.unlockedLevel];
-    if (!nextSpec || curr.anthropics < nextSpec.costAnthropics) return;
-    setWinterEventState((prev) => {
-      if (prev.unlockedLevel >= EVENT_PASS_LEVELS.length) return prev;
-      const spec = EVENT_PASS_LEVELS[prev.unlockedLevel];
-      if (!spec || prev.anthropics < spec.costAnthropics) return prev;
-      return {
-        ...prev,
-        anthropics: prev.anthropics - spec.costAnthropics,
-        unlockedLevel: prev.unlockedLevel + 1,
-      };
-    });
-    playFeedback(settings.hapticsAndSound, 'done');
+  const handleBuySeason1Premium = useCallback(() => {
+    if (season1PassRef.current.premiumUnlocked || effectiveSubscriptionTier !== 'basic') {
+      return;
+    }
+    if (tokenEconomyRef.current.balance < SEASON1_PREMIUM_COST_TOKENS) {
+      playFeedback(settings.hapticsAndSound, 'tap');
+      setQuotaModalKind({
+        type: 'tokens',
+        required: SEASON1_PREMIUM_COST_TOKENS,
+        balance: tokenEconomyRef.current.balance,
+        actionLabel: 'Премиум-ветка «СЕЗОН 1: ORETM Pass»',
+      });
+      return;
+    }
+    if (
+      !trySpendTokens(
+        SEASON1_PREMIUM_COST_TOKENS,
+        'Боевой Пропуск «СЕЗОН 1» — ORETM Pass'
+      )
+    ) {
+      return;
+    }
+    setSeason1PassState((prev) => ({
+      ...prev,
+      premiumUnlocked: true,
+    }));
+    playFeedback(settings.hapticsAndSound, 'purchase');
+    playLegendaryRewardSfx(settings.soundEffectsEnabled);
     showSocialCreditToast(
-      `Открыт уровень ${nextSpec.level} Ивент-пасса!`,
+      'Сезон 1: Премиум-ветка ORETM Pass активирована!',
       'success'
     );
-  }, [settings.hapticsAndSound, showSocialCreditToast]);
+  }, [
+    effectiveSubscriptionTier,
+    settings.hapticsAndSound,
+    settings.soundEffectsEnabled,
+    showSocialCreditToast,
+    trySpendTokens,
+  ]);
 
-  const handleClaimEventReward = useCallback(
-    (level: number, track: 'free' | 'vip'): ChestDropSummary | null => {
-      const curr = winterEventRef.current;
-      const spec = EVENT_PASS_LEVELS.find((l) => l.level === level);
-      if (!spec || curr.unlockedLevel < level) return null;
-      if (track === 'vip' && !curr.vipPassUnlocked) return null;
-      const already =
+  const handleClaimSeason1Reward = useCallback(
+    (level: number, track: 'free' | 'premium') => {
+      const curr = season1PassRef.current;
+      const spec = SEASON1_LEVELS.find((l) => l.level === level);
+      if (!spec) return;
+      const { level: currentLevel } = getSeason1Progress(curr.xp);
+      if (currentLevel < level) return;
+      const hasPremium = curr.premiumUnlocked || effectiveSubscriptionTier !== 'basic';
+      if (track === 'premium' && !hasPremium) return;
+      const alreadyClaimed =
         track === 'free'
           ? curr.claimedFreeLevels.includes(level)
-          : curr.claimedVipLevels.includes(level);
-      if (already) return null;
+          : curr.claimedPremiumLevels.includes(level);
+      if (alreadyClaimed) return;
 
-      const reward = track === 'free' ? spec.freeReward : spec.vipReward;
-      let chestDrop: ChestDropSummary | null = null;
-      let unlockedCrownNow = false;
+      const reward = track === 'free' ? spec.freeReward : spec.premiumReward;
+
+      setSeason1PassState((prev) => ({
+        ...prev,
+        claimedFreeLevels:
+          track === 'free'
+            ? Array.from(new Set([...prev.claimedFreeLevels, level]))
+            : prev.claimedFreeLevels,
+        claimedPremiumLevels:
+          track === 'premium'
+            ? Array.from(new Set([...prev.claimedPremiumLevels, level]))
+            : prev.claimedPremiumLevels,
+      }));
 
       if (reward.kind === 'tokens' && reward.amount) {
         handleAwardTokens(
           reward.amount,
-          `Ивент-пасс Ур. ${level}`,
+          `Сезон 1 · Уровень ${level}`,
+          reward.label,
+          'silent'
+        );
+      } else if (reward.kind === 'oretmiki' && reward.amount) {
+        awardOretmiki(
+          reward.amount,
+          `Сезон 1 · Уровень ${level}`,
           reward.label
         );
-      } else if (reward.kind === 'crown') {
-        unlockedCrownNow = true;
-        if (reward.amount && reward.amount > 0) {
-          handleAwardTokens(
-            reward.amount,
-            `Ивент-пасс Ур. ${level}`,
-            reward.label
-          );
-        }
-        setExtendedProfile((prev) => ({
-          ...prev,
-          crownEquipped: true,
-        }));
-        showSocialCreditToast('Открыта Корона над аватаркой!', 'success');
       } else if (reward.kind === 'social_credit' && reward.amount) {
+        const gain = reward.amount;
         setSocialCredit((prev) => ({
           ...prev,
-          score: clampSocialCreditScore(prev.score + (reward.amount ?? 0)),
+          score: clampSocialCreditScore(prev.score + gain),
         }));
-        showSocialCreditToast(`Награда Ур. ${level}: ${reward.label}`, 'success');
-      } else if (reward.kind === 'title' && reward.titleValue) {
-        const titleVal = reward.titleValue;
-        setFortuneWheelState((prev) => ({
+      } else if (reward.kind === 'luck' && reward.amount) {
+        const luckGain = reward.amount;
+        setLootInventory((prev) => ({
           ...prev,
-          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, titleVal])),
-          activeTitle: titleVal,
+          luckPercent: clampLuck(prev.luckPercent + luckGain),
         }));
-        showSocialCreditToast(`Получен титул: «${titleVal}»`, 'success');
+      } else if (reward.kind === 'chest' && reward.chestTier) {
+        const cTier = reward.chestTier;
+        setLootInventory((prev) => ({
+          ...prev,
+          chests: {
+            ...prev.chests,
+            [cTier]: (prev.chests[cTier] ?? 0) + 1,
+          },
+        }));
+      } else if (reward.kind === 'jar' && reward.jarTier) {
+        const jTier = reward.jarTier;
+        setLootInventory((prev) => ({
+          ...prev,
+          jars: {
+            ...prev.jars,
+            [jTier]: (prev.jars[jTier] ?? 0) + 1,
+          },
+        }));
       } else if (reward.kind === 'frame' && reward.frameId) {
         const fId = reward.frameId;
         setWinterEventState((prev) => ({
           ...prev,
           unlockedFrames: Array.from(new Set([...prev.unlockedFrames, fId])),
-          activeFrameId: prev.activeFrameId ?? fId,
+          activeFrameId: fId,
         }));
-        showSocialCreditToast(`Открыта ${reward.label}!`, 'success');
-      } else if (reward.kind === 'chest' && reward.chestTier) {
-        chestDrop = rollChestLoot(
-          reward.chestTier,
-          curr.unlockedFrames,
-          fortuneWheelRef.current.unlockedTitles,
-          lootInventoryRef.current.luckPercent
-        );
-        if (chestDrop.tokens > 0) {
+        setTokenEconomy((prev) => ({
+          ...prev,
+          ownedItemIds: Array.from(new Set([...prev.ownedItemIds, `frame:${fId}`])),
+        }));
+      } else if (reward.kind === 'title' && reward.titleValue) {
+        const tVal = reward.titleValue;
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, tVal])),
+          activeTitle: tVal,
+        }));
+      } else if (reward.kind === 'animated_bg' && reward.animatedBgId) {
+        const bgId = reward.animatedBgId;
+        setTokenEconomy((prev) => ({
+          ...prev,
+          ownedItemIds: Array.from(
+            new Set([...prev.ownedItemIds, `animatedbg:${bgId}`])
+          ),
+        }));
+        setSettings((prev) => ({
+          ...prev,
+          animatedBgId: bgId,
+          animatedBgScope: prev.animatedBgScope === 'off' ? 'system' : prev.animatedBgScope,
+        }));
+      } else if (reward.kind === 'finale_bundle') {
+        const finaleFrame = reward.frameId ?? 'season1-champion';
+        const finaleBg = reward.animatedBgId ?? 'season1-neon-grid';
+        const finaleTitle = reward.titleValue ?? 'Чемпион Сезона 1';
+        if (reward.amount && reward.amount > 0) {
           handleAwardTokens(
-            chestDrop.tokens,
-            chestDrop.chestName,
-            `Лут сундука Ур. ${level}`
+            reward.amount,
+            `Сезон 1 · Финал (Ур. 30)`,
+            reward.label,
+            'silent'
           );
         }
-        if (chestDrop.oretmiki && chestDrop.oretmiki > 0) {
-          awardOretmiki(
-            chestDrop.oretmiki,
-            chestDrop.chestName,
-            `Оретмики из сундука Ур. ${level}`
-          );
-        }
-        if (chestDrop.socialCredit > 0) {
-          setSocialCredit((prev) => ({
-            ...prev,
-            score: clampSocialCreditScore(prev.score + chestDrop!.socialCredit),
-          }));
-        }
-        if (chestDrop.luckDelta) {
-          const luckDelta = chestDrop.luckDelta;
-          setLootInventory((prev) => ({
-            ...prev,
-            luckPercent: clampLuck(prev.luckPercent + luckDelta),
-          }));
-        }
-        if (chestDrop.ornamentId) {
-          const ornId = chestDrop.ornamentId;
-          setTokenEconomy((prev) => ({
-            ...prev,
-            ownedItemIds: Array.from(
-              new Set([...prev.ownedItemIds, `ornament:${ornId}`])
-            ),
-          }));
-          setExtendedProfile((prev) => ({
-            ...prev,
-            activeOrnamentId: prev.activeOrnamentId ?? ornId,
-          }));
-        }
-        const extraTitle = chestDrop.title || reward.titleValue;
-        if (extraTitle) {
-          setFortuneWheelState((prev) => ({
-            ...prev,
-            unlockedTitles: Array.from(new Set([...prev.unlockedTitles, extraTitle])),
-            activeTitle: extraTitle,
-          }));
-        }
+        setWinterEventState((prev) => ({
+          ...prev,
+          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, finaleFrame])),
+          activeFrameId: finaleFrame,
+        }));
+        setFortuneWheelState((prev) => ({
+          ...prev,
+          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, finaleTitle])),
+          activeTitle: finaleTitle,
+        }));
+        setTokenEconomy((prev) => ({
+          ...prev,
+          ownedItemIds: Array.from(
+            new Set([
+              ...prev.ownedItemIds,
+              `frame:${finaleFrame}`,
+              `animatedbg:${finaleBg}`,
+            ])
+          ),
+        }));
+        setSettings((prev) => ({
+          ...prev,
+          animatedBgId: finaleBg,
+          animatedBgScope: 'system',
+        }));
       }
 
-      setWinterEventState((prev) => {
-        const claimedFreeLevels =
-          track === 'free'
-            ? Array.from(new Set([...prev.claimedFreeLevels, level]))
-            : prev.claimedFreeLevels;
-        const claimedVipLevels =
-          track === 'vip'
-            ? Array.from(new Set([...prev.claimedVipLevels, level]))
-            : prev.claimedVipLevels;
-        const nextAnthropics =
-          prev.anthropics + (chestDrop?.anthropics ?? 0);
-        const dropFrameId =
-          chestDrop?.frameId &&
-          AVATAR_FRAMES.some((f) => f.id === chestDrop?.frameId)
-            ? (chestDrop.frameId as AvatarFrameId)
-            : null;
-        const nextFrames: AvatarFrameId[] = dropFrameId
-          ? Array.from(new Set([...prev.unlockedFrames, dropFrameId]))
-          : prev.unlockedFrames;
-        return {
-          ...prev,
-          anthropics: nextAnthropics,
-          claimedFreeLevels,
-          claimedVipLevels,
-          unlockedFrames: nextFrames,
-          activeFrameId: prev.activeFrameId ?? dropFrameId ?? null,
-          crownUnlocked: prev.crownUnlocked || unlockedCrownNow,
-        };
-      });
-
       playFeedback(settings.hapticsAndSound, 'done');
-      return chestDrop;
+      if (level >= 15 || track === 'premium' || reward.kind === 'finale_bundle') {
+        playLegendaryRewardSfx(settings.soundEffectsEnabled);
+      } else {
+        playNormalRewardSfx(settings.soundEffectsEnabled);
+      }
+      showSocialCreditToast(
+        `Сезон 1 (Ур. ${level}): получено «${reward.label}»`,
+        'success'
+      );
     },
     [
       awardOretmiki,
+      effectiveSubscriptionTier,
       handleAwardTokens,
       settings.hapticsAndSound,
+      settings.soundEffectsEnabled,
       showSocialCreditToast,
     ]
-  );
-
-  const handleActivateEventVipKey = useCallback(
-    (rawKey: string): { ok: boolean; message: string } => {
-      const normalized = rawKey.trim().toUpperCase();
-      if (!normalized) {
-        return { ok: false, message: 'Введите VIP-ключ.' };
-      }
-      if (winterEventRef.current.vipPassUnlocked) {
-        return { ok: true, message: 'VIP-пропуск уже активирован в этом профиле.' };
-      }
-      if (normalized !== WINTER_VIP_MASTER_KEY) {
-        return {
-          ok: false,
-          message: 'Неверный VIP-ключ. Получите ключ у @ziordr_studio в Telegram.',
-        };
-      }
-      setWinterEventState((prev) => ({
-        ...prev,
-        vipPassUnlocked: true,
-        crownUnlocked: true,
-      }));
-      setExtendedProfile((prev) =>
-        prev.crownEquipped === undefined ? { ...prev, crownEquipped: true } : prev
-      );
-      playFeedback(settings.hapticsAndSound, 'done');
-      showSocialCreditToast('VIP Ивент-пасс ZIORDR активирован!', 'success');
-      return {
-        ok: true,
-        message: 'VIP-трек Зимнего Сезона и Корона профиля разблокированы!',
-      };
-    },
-    [settings.hapticsAndSound, showSocialCreditToast]
   );
 
   const handleEquipAvatarFrame = useCallback(
@@ -5362,8 +5624,11 @@ export default function App() {
           crownEquipped: drop.crownUnlocked ? true : prev.crownEquipped,
         }));
       }
+      incrementSeason1Quest('open_loot_1', 1);
+      incrementSeason1Quest('open_loot_5', 1);
+      grantSeason1Xp(18);
     },
-    [profileId]
+    [grantSeason1Xp, incrementSeason1Quest, profileId]
   );
 
   const handleChestModalReveal = useCallback(
@@ -5480,8 +5745,11 @@ export default function App() {
           crownEquipped: drop.crownUnlocked ? true : prev.crownEquipped,
         }));
       }
+      incrementSeason1Quest('open_loot_1', 1);
+      incrementSeason1Quest('open_loot_5', 1);
+      grantSeason1Xp(15);
     },
-    [profileId]
+    [grantSeason1Xp, incrementSeason1Quest, profileId]
   );
 
   const handleBuyChestWithTokens = useCallback(
@@ -5930,12 +6198,13 @@ export default function App() {
       }
 
       playFeedback(settings.hapticsAndSound, 'chest-reveal');
+      playLegendaryRewardSfx(settings.soundEffectsEnabled);
       showSocialCreditToast(
         `Награда за ${milestone.label} Соц. Кредита: ${milestone.rewardTitle}`,
         'success'
       );
     },
-    [settings.hapticsAndSound, showSocialCreditToast]
+    [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]
   );
 
   const handleFinalBossFreibergReward = useCallback(() => {
@@ -6003,10 +6272,104 @@ export default function App() {
     }));
 
     playFeedback(settings.hapticsAndSound, 'chest-reveal');
+    playLegendaryRewardSfx(settings.soundEffectsEnabled);
     showSocialCreditToast(
       'Победа над ОРЕТМ! Получены 3 Сундука, Титановая Банка, 8-Bit сет и титул THISISNOTTHEENDYET!',
       'success'
     );
+  }, [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]);
+
+  const handleDenisExeReward = useCallback(() => {
+    const alreadyGranted =
+      fortuneWheelRef.current.unlockedTitles.includes('GEOGRAPHY_SURVIVOR') &&
+      winterEventRef.current.unlockedFrames.includes('pixel-denis-exe');
+    if (alreadyGranted) {
+      return;
+    }
+
+    const now = Date.now();
+    setLootInventory((prev) => ({
+      ...prev,
+      chests: {
+        ...prev.chests,
+        silver: (prev.chests.silver ?? 0) + 1,
+      },
+    }));
+
+    setWinterEventState((prev) => ({
+      ...prev,
+      unlockedFrames: Array.from(
+        new Set([...prev.unlockedFrames, 'pixel-denis-exe' as AvatarFrameId])
+      ),
+    }));
+
+    setTokenEconomy((prev) => {
+      const planName = getPlanMeta(prev.subscriptionTier).name;
+      const tx: TokenTransactionRecord = {
+        id: createId(),
+        receiptNumber: createReceiptNumber(now),
+        type: 'gift',
+        title: 'ORETM: Freiberg Quest — Победа над Денис.EXE',
+        subtitle: 'Титул GEOGRAPHY_SURVIVOR, хоррор-рамка «Денис.EXE 8-Bit» и 1 Редкий сундук',
+        deltaTokens: 0,
+        balanceAfter: prev.balance,
+        createdAt: now,
+        amountLabel: 'Секрет EXE',
+        planName,
+      };
+      return {
+        ...prev,
+        ownedItemIds: Array.from(
+          new Set([...prev.ownedItemIds, 'frame:pixel-denis-exe'])
+        ),
+        transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+      };
+    });
+
+    setFortuneWheelState((prev) => ({
+      ...prev,
+      unlockedTitles: Array.from(
+        new Set([...prev.unlockedTitles, 'GEOGRAPHY_SURVIVOR'])
+      ),
+    }));
+
+    playFeedback(settings.hapticsAndSound, 'chest-reveal');
+    playLegendaryRewardSfx(settings.soundEffectsEnabled);
+    showSocialCreditToast(
+      'Выжил против Денис.EXE! Получен титул GEOGRAPHY_SURVIVOR, хоррор-рамка «Денис.EXE 8-Bit» и Редкий сундук!',
+      'success'
+    );
+  }, [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]);
+
+  const handleTriggerBrokenSystem = useCallback(() => {
+    if (isBrokenSystemOpen) return;
+    setIsBrokenSystemOpen(true);
+  }, [isBrokenSystemOpen]);
+
+  const handleCompleteBrokenSystem = useCallback(() => {
+    setIsBrokenSystemOpen(false);
+    setIsUiShattered(false);
+
+    const alreadyUnlocked =
+      fortuneWheelRef.current.unlockedTitles.includes('SYSTEM_BREAKER');
+
+    if (!alreadyUnlocked) {
+      setFortuneWheelState((prev) => ({
+        ...prev,
+        unlockedTitles: Array.from(
+          new Set([...prev.unlockedTitles, 'SYSTEM_BREAKER'])
+        ),
+        activeTitle: 'SYSTEM_BREAKER',
+      }));
+      playFeedback(settings.hapticsAndSound, 'done');
+      showSocialCreditToast(
+        'Система восстановлена! Открыт и надет секретный титул «SYSTEM_BREAKER»!',
+        'success'
+      );
+    } else {
+      playFeedback(settings.hapticsAndSound, 'done');
+      showSocialCreditToast('Система успешно восстановлена!', 'success');
+    }
   }, [settings.hapticsAndSound, showSocialCreditToast]);
 
   const handleClaimFreeLuckMinusPromo = useCallback(() => {
@@ -6070,41 +6433,6 @@ export default function App() {
       'warning'
     );
   }, [applyChestDropSideEffects, settings.hapticsAndSound, showSocialCreditToast]);
-
-  const handleBuyAnthropicPromo = useCallback(() => {
-    const now = Date.now();
-    if (now > lootInventoryRef.current.promoAnthropicDeadline) return;
-    const cost = STORE_PROMO_ANTHROPIC_EXCHANGE.anthropicCost;
-    if (winterEventRef.current.anthropics < cost) {
-      playFeedback(settings.hapticsAndSound, 'tap');
-      showSocialCreditToast(`Недостаточно Антропиков (нужно ${cost})`, 'warning');
-      return;
-    }
-
-    setWinterEventState((prev) => ({
-      ...prev,
-      anthropics: Math.max(0, prev.anthropics - cost),
-    }));
-
-    handleAwardTokens(
-      STORE_PROMO_ANTHROPIC_EXCHANGE.rewardTokens,
-      STORE_PROMO_ANTHROPIC_EXCHANGE.title,
-      `Обмен за ${cost} Антропика`
-    );
-
-    setSocialCredit((prev) => ({
-      ...prev,
-      score: clampSocialCreditScore(
-        prev.score + STORE_PROMO_ANTHROPIC_EXCHANGE.rewardSocialCredit
-      ),
-    }));
-
-    playFeedback(settings.hapticsAndSound, 'promo');
-    showSocialCreditToast(
-      `Обмен за ${cost} Ант.: +${STORE_PROMO_ANTHROPIC_EXCHANGE.rewardTokens} ж. и +${STORE_PROMO_ANTHROPIC_EXCHANGE.rewardSocialCredit} Соц. Кредит`,
-      'success'
-    );
-  }, [handleAwardTokens, settings.hapticsAndSound, showSocialCreditToast]);
 
   const handleBuyBananaPromoWithTokens = useCallback(() => {
     const now = Date.now();
@@ -6258,12 +6586,13 @@ export default function App() {
       });
 
       playFeedback(settings.hapticsAndSound, 'purchase');
+      playNormalRewardSfx(settings.soundEffectsEnabled);
       showSocialCreditToast(
         `Набор «${bundle.title}» зачислен в Инвентарь и на баланс!`,
         'success'
       );
     },
-    [settings.hapticsAndSound, showSocialCreditToast]
+    [settings.hapticsAndSound, settings.soundEffectsEnabled, showSocialCreditToast]
   );
 
   const handleBuyOrEquipStoreItem = useCallback(
@@ -6426,6 +6755,7 @@ export default function App() {
         });
         applyEquipped(false);
         playFeedback(settings.hapticsAndSound, 'purchase');
+        playNormalRewardSfx(settings.soundEffectsEnabled);
         showSocialCreditToast(`Куплено за Оретмики и включено: ${payload.name}`, 'success');
         return;
       }
@@ -6470,6 +6800,7 @@ export default function App() {
 
       applyEquipped(false);
       playFeedback(settings.hapticsAndSound, 'purchase');
+      playNormalRewardSfx(settings.soundEffectsEnabled);
       showSocialCreditToast(`Куплено и применено: ${payload.name}`, 'success');
     },
     [
@@ -6480,166 +6811,9 @@ export default function App() {
       settings.bubbleStyle,
       settings.chatBackgroundId,
       settings.hapticsAndSound,
+      settings.soundEffectsEnabled,
       showSocialCreditToast,
       updateSettings,
-    ]
-  );
-
-  const handleClaimAdventDay = useCallback(
-    (day: number) => {
-      const nowDate = new Date();
-      if (!isAdventCalendarVisible(nowDate)) return;
-      if (day < 1 || day > getAdventAvailableMaxDay(nowDate)) return;
-      if (adventStateRef.current.claimedDays.includes(day)) return;
-      const spec = ADVENT_DAYS.find((d) => d.day === day);
-      if (!spec) return;
-
-      const now = Date.now();
-      setAdventState((prev) => {
-        if (prev.claimedDays.includes(day)) return prev;
-        return {
-          ...prev,
-          claimedDays: [...prev.claimedDays, day].sort((a, b) => a - b),
-          plusTrialExpiresAt:
-            spec.kind === 'plus-trial'
-              ? now + (spec.trialDurationMs ?? ADVENT_PLUS_TRIAL_MS)
-              : prev.plusTrialExpiresAt,
-        };
-      });
-
-      if (spec.itemId) {
-        const ownedId = spec.itemId;
-        setTokenEconomy((prev) => ({
-          ...prev,
-          ownedItemIds: Array.from(new Set([...prev.ownedItemIds, ownedId])),
-        }));
-      }
-
-      if (spec.kind === 'tokens') {
-        const amt = spec.amount ?? 10;
-        handleAwardTokens(amt, `Адвент День ${day}`, spec.title);
-      } else if (spec.kind === 'chest') {
-        const rawDrop = rollChestLoot(
-          spec.chestTier ?? 'bronze',
-          winterEventRef.current.unlockedFrames,
-          fortuneWheelRef.current.unlockedTitles,
-          lootInventoryRef.current.luckPercent
-        );
-        // Zero Anthropics inside Advent chests
-        const drop: ChestDropSummary = { ...rawDrop, anthropics: 0 };
-
-        if (drop.tokens > 0) {
-          setTokenEconomy((prev) => {
-            const nextBalance = prev.balance + drop.tokens;
-            const planName = getPlanMeta(prev.subscriptionTier).name;
-            const tx: TokenTransactionRecord = {
-              id: createId(),
-              receiptNumber: createReceiptNumber(now),
-              type: 'gift',
-              title: `Адвент День ${day}: ${drop.chestName}`,
-              subtitle: 'Лут новогоднего сундука',
-              deltaTokens: drop.tokens,
-              balanceAfter: nextBalance,
-              createdAt: now,
-              amountLabel: `+${drop.tokens} ж.`,
-              planName,
-            };
-            const unlockedItems = [...prev.ownedItemIds];
-            if (drop.profileThemeId) unlockedItems.push(`theme:${drop.profileThemeId}`);
-            if (drop.ornamentId) unlockedItems.push(`ornament:${drop.ornamentId}`);
-            if (drop.crownUnlocked) unlockedItems.push('ornament:crown');
-            return {
-              ...prev,
-              balance: nextBalance,
-              ownedItemIds: Array.from(new Set(unlockedItems)),
-              transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
-            };
-          });
-        }
-        applyChestDropSideEffects(drop, true);
-        setActiveChestBatchTier(spec.chestTier ?? 'bronze');
-        setStoreChestDrop(drop);
-      } else if (spec.kind === 'frame' && spec.frameId) {
-        const frameId = spec.frameId;
-        setWinterEventState((prev) => ({
-          ...prev,
-          unlockedFrames: Array.from(new Set([...prev.unlockedFrames, frameId])),
-          activeFrameId: frameId,
-        }));
-      } else if (spec.kind === 'title' && spec.targetId) {
-        const titleVal = spec.targetId;
-        setFortuneWheelState((prev) => ({
-          ...prev,
-          unlockedTitles: Array.from(new Set([...prev.unlockedTitles, titleVal])),
-          activeTitle: titleVal,
-        }));
-      } else if (spec.kind === 'ornament' && spec.targetId) {
-        const ornamentId = spec.targetId;
-        setExtendedProfile((prev) => ({
-          ...prev,
-          activeOrnamentId: ornamentId,
-        }));
-      } else if (spec.kind === 'nickname-color' && spec.targetId) {
-        const colorId = spec.targetId;
-        setExtendedProfile((prev) => ({
-          ...prev,
-          nicknameColorId: colorId,
-        }));
-      } else if (spec.kind === 'profile-theme' && spec.targetId) {
-        const themeId = spec.targetId;
-        setExtendedProfile((prev) => ({
-          ...prev,
-          activeProfileThemeId: themeId,
-        }));
-      } else if (spec.kind === 'chat-bg' && spec.targetId) {
-        setSettings((prev) => ({
-          ...prev,
-          chatBackgroundId: spec.targetId ?? null,
-          specialChatTheme: null,
-          autoCountryStyle: false,
-        }));
-      } else if (spec.kind === 'bubble-style' && spec.bubbleStyle) {
-        const bStyle = spec.bubbleStyle;
-        setSettings((prev) => ({
-          ...prev,
-          bubbleStyle: bStyle,
-        }));
-      } else if (spec.kind === 'font') {
-        const fontId = spec.fontFamily ?? 'handwritten';
-        setSettings((prev) => ({
-          ...prev,
-          fontFamily: fontId,
-        }));
-        if (spec.amount && spec.amount > 0) {
-          handleAwardTokens(spec.amount, `Адвент День ${day}`, spec.title);
-        }
-      } else if (spec.kind === 'plus-trial') {
-        if (spec.amount && spec.amount > 0) {
-          handleAwardTokens(
-            spec.amount,
-            `Адвент День ${day}: ORETM Plus`,
-            spec.title
-          );
-        }
-      }
-
-      if (spec.oretmikBonus && spec.oretmikBonus > 0) {
-        awardOretmiki(
-          spec.oretmikBonus,
-          `Адвент День ${day}: Оретмики`,
-          'Праздничный бонус декабрьского календаря'
-        );
-      }
-
-      playFeedback(settings.hapticsAndSound, 'advent');
-      showSocialCreditToast(`Адвент День ${day}: ${spec.title}`, 'success');
-    },
-    [
-      applyChestDropSideEffects,
-      awardOretmiki,
-      handleAwardTokens,
-      settings.hapticsAndSound,
-      showSocialCreditToast,
     ]
   );
 
@@ -7025,6 +7199,8 @@ export default function App() {
       extraOptions?: {
         extraPluginPrompt?: string;
         sponsorOfflineFallbackQuestion?: string;
+        deepAnalysis?: boolean;
+        artifactMode?: boolean;
       }
     ) => {
       const controller = new AbortController();
@@ -7033,6 +7209,12 @@ export default function App() {
       setIsLoading(true);
       setIsGeneratingImage(false);
       shouldAutoScrollRef.current = true;
+      const effectiveDeepAnalysis =
+        extraOptions?.deepAnalysis ?? Boolean(activeSettings.deepAnalysisMode);
+      const effectiveArtifactMode =
+        extraOptions?.artifactMode ?? Boolean(activeSettings.artifactMode);
+      const showThinkingPhase = effectiveDeepAnalysis || effectiveArtifactMode;
+      const thinkingStartedAt = performance.now();
 
       let timeoutId: number | null = null;
       const resetClientTimeout = () => {
@@ -7176,6 +7358,44 @@ export default function App() {
           .filter(Boolean)
           .join('\n\n');
 
+        const thinkingStepsPlanned = showThinkingPhase
+          ? buildDeepThinkingSteps(lastUserPromptText, {
+              personaId: activeSettings.oretmPersona,
+              artifactMode: effectiveArtifactMode,
+            })
+          : [];
+        if (showThinkingPhase && thinkingStepsPlanned.length > 0) {
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMsgId
+                ? {
+                    ...msg,
+                    isThinking: true,
+                    deepAnalysis: effectiveDeepAnalysis,
+                    artifactMode: effectiveArtifactMode,
+                    personaId: activeSettings.oretmPersona,
+                    thinkingSteps: [thinkingStepsPlanned[0]],
+                  }
+                : msg
+            )
+          );
+          thinkingStepsPlanned.slice(1).forEach((stepText, idx) => {
+            window.setTimeout(() => {
+              if (controller.signal.aborted) return;
+              updateTargetMessages(target, (prev) =>
+                prev.map((msg) =>
+                  msg.id === assistantMsgId && msg.isThinking
+                    ? {
+                        ...msg,
+                        thinkingSteps: thinkingStepsPlanned.slice(0, idx + 2),
+                      }
+                    : msg
+                )
+              );
+            }, 560 * (idx + 1));
+          });
+        }
+
         const response = await fetchChatWithApkFallback(
           {
             messages: payloadMessages,
@@ -7198,14 +7418,16 @@ export default function App() {
             projectInstruction: effectiveProjectInstruction,
             responseStyle: activeSettings.responseStyle,
             responseLanguage: activeSettings.responseLanguage,
-            smarterMode: activeSettings.smarterMode,
+            smarterMode: activeSettings.smarterMode || effectiveDeepAnalysis,
             humorMode: activeSettings.humorMode,
             chatMode,
             temperature: activeSettings.temperature,
             socialCredit: socialCreditRef.current.score,
             aiSuperpower: activeSettings.aiSuperpower,
-            aiDepth: activeSettings.aiDepth,
+            aiDepth: effectiveDeepAnalysis ? 'deep' : activeSettings.aiDepth,
             oretmPersona: activeSettings.oretmPersona,
+            deepAnalysis: effectiveDeepAnalysis,
+            artifactMode: effectiveArtifactMode,
             activePluginsPrompt: activePluginsPrompt || undefined,
             userProfileContext:
               !target.ephemeral && !target.incognito
@@ -7217,6 +7439,41 @@ export default function App() {
           },
           controller.signal
         );
+
+        if (showThinkingPhase) {
+          const minThinkingMs = 2200;
+          const elapsedThinking = performance.now() - thinkingStartedAt;
+          if (elapsedThinking < minThinkingMs && !controller.signal.aborted) {
+            await new Promise<void>((resolve) => {
+              const waitTimer = window.setTimeout(resolve, minThinkingMs - elapsedThinking);
+              controller.signal.addEventListener(
+                'abort',
+                () => {
+                  window.clearTimeout(waitTimer);
+                  resolve();
+                },
+                { once: true }
+              );
+            });
+          }
+          const finalThinkingDuration = Math.max(
+            2100,
+            Math.round(performance.now() - thinkingStartedAt)
+          );
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMsgId
+                ? {
+                    ...msg,
+                    isThinking: false,
+                    thinkingSteps: thinkingStepsPlanned,
+                    thinkingDurationMs: finalThinkingDuration,
+                    thinkingSummary: `Проанализировано ${thinkingStepsPlanned.length} ключевых этапов перед формированием ответа.`,
+                  }
+                : msg
+            )
+          );
+        }
 
         if (!response.ok) {
           let errText = `HTTP ${response.status}: ошибка соединения с сервером.`;
@@ -7242,15 +7499,15 @@ export default function App() {
         let buffer = '';
         let accumulatedText = '';
         let displayedLength = 0;
-        let lastFlushTs = 0;
+        let rafId: number | null = null;
+        let streamFinished = false;
         let collectedSources: GroundingSource[] = [];
 
-        const flushTextToUi = (force = false) => {
-          const now = performance.now();
-          if (!force && now - lastFlushTs < 24) return;
-          lastFlushTs = now;
-          displayedLength = accumulatedText.length;
-          const snapshot = accumulatedText;
+        const commitDisplayedSlice = (nextLen: number) => {
+          const clampedLen = Math.min(accumulatedText.length, Math.max(0, nextLen));
+          if (clampedLen === displayedLength) return;
+          displayedLength = clampedLen;
+          const snapshot = accumulatedText.slice(0, clampedLen);
           updateTargetMessages(target, (prev) =>
             prev.map((msg) =>
               msg.id === assistantMsgId ? { ...msg, text: snapshot } : msg
@@ -7258,7 +7515,46 @@ export default function App() {
           );
         };
 
-        const processLine = async (rawLine: string) => {
+        const cancelSmoothRaf = () => {
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        };
+
+        const stepSmoothDrain = () => {
+          rafId = null;
+          if (controller.signal.aborted) {
+            commitDisplayedSlice(accumulatedText.length);
+            return;
+          }
+          const backlog = accumulatedText.length - displayedLength;
+          if (backlog <= 0) return;
+
+          // Adaptive step: glides smoothly on normal streams, catches up fast on huge bursts
+          const charsPerFrame = streamFinished
+            ? Math.max(12, Math.ceil(backlog * 0.35))
+            : backlog > 180
+            ? Math.ceil(backlog * 0.22)
+            : backlog > 60
+            ? 8
+            : backlog > 18
+            ? 4
+            : 2;
+
+          commitDisplayedSlice(displayedLength + charsPerFrame);
+          if (displayedLength < accumulatedText.length) {
+            rafId = window.requestAnimationFrame(stepSmoothDrain);
+          }
+        };
+
+        const scheduleSmoothDrain = () => {
+          if (rafId === null && displayedLength < accumulatedText.length) {
+            rafId = window.requestAnimationFrame(stepSmoothDrain);
+          }
+        };
+
+        const processLine = (rawLine: string) => {
           const line = rawLine.trim();
           if (!line.startsWith('data:')) return;
           const dataStr = line.slice(5).trim();
@@ -7280,22 +7576,8 @@ export default function App() {
             throw new Error(parsed.error);
           }
           if (parsed.text) {
-            const chunk = parsed.text;
-            if (chunk.length > 28) {
-              // Smoothly pace larger OpenRouter chunks word-by-word for live streaming cadence
-              const tokens = chunk.match(/\S+\s*/g) ?? [chunk];
-              for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
-                if (controller.signal.aborted) break;
-                accumulatedText += tokens[tIdx];
-                if (tIdx % 2 === 1 || tIdx === tokens.length - 1) {
-                  flushTextToUi(true);
-                  await new Promise((r) => window.setTimeout(r, 12));
-                }
-              }
-            } else {
-              accumulatedText += chunk;
-              flushTextToUi(accumulatedText.length - displayedLength >= 8);
-            }
+            accumulatedText += parsed.text;
+            scheduleSmoothDrain();
           }
           if (Array.isArray(parsed.sources) && parsed.sources.length > 0) {
             collectedSources = parsed.sources;
@@ -7318,25 +7600,31 @@ export default function App() {
           }
         };
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
 
-          resetClientTimeout();
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
+            resetClientTimeout();
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
 
-          for (const rawLine of lines) {
-            await processLine(rawLine);
+            for (const rawLine of lines) {
+              processLine(rawLine);
+            }
           }
+
+          if (buffer.trim()) {
+            processLine(buffer);
+          }
+          streamFinished = true;
+        } finally {
+          cancelSmoothRaf();
         }
 
-        if (buffer.trim()) {
-          await processLine(buffer);
-        }
         if (accumulatedText && displayedLength !== accumulatedText.length) {
-          flushTextToUi(true);
+          commitDisplayedSlice(accumulatedText.length);
         }
 
         clearClientTimeout();
@@ -7384,7 +7672,17 @@ export default function App() {
             }
           }
 
-          if (resolvedMapCard || parsedSmart.musicCards || parsedSmart.shoppingCards) {
+          const detectedArtifact = extractLiveArtifactFromText(accumulatedText, {
+            idSeed: assistantMsgId,
+            artifactModeHint: effectiveArtifactMode,
+          });
+
+          if (
+            resolvedMapCard ||
+            parsedSmart.musicCards ||
+            parsedSmart.shoppingCards ||
+            detectedArtifact
+          ) {
             updateTargetMessages(target, (prev) =>
               prev.map((msg) =>
                 msg.id === assistantMsgId
@@ -7394,6 +7692,7 @@ export default function App() {
                       mapCard: resolvedMapCard ?? msg.mapCard,
                       musicCards: parsedSmart.musicCards ?? msg.musicCards,
                       shoppingCards: parsedSmart.shoppingCards ?? msg.shoppingCards,
+                      artifactData: detectedArtifact ?? msg.artifactData,
                     }
                   : msg
               )
@@ -7493,10 +7792,34 @@ export default function App() {
   );
 
   const handleSendMessage = useCallback(
-    async (overrideText?: string) => {
+    async (
+      overrideText?: string,
+      sendOverrides?: { deepAnalysis?: boolean; artifactMode?: boolean }
+    ) => {
       const textToSend = (overrideText ?? input).trim();
       const activeAttachments = overrideText ? [] : attachments;
       if ((!textToSend && activeAttachments.length === 0) || isLoading) return;
+      const nextSettingsForSend: AppSettings = sendOverrides
+        ? {
+            ...settings,
+            ...(typeof sendOverrides.deepAnalysis === 'boolean'
+              ? { deepAnalysisMode: sendOverrides.deepAnalysis }
+              : {}),
+            ...(typeof sendOverrides.artifactMode === 'boolean'
+              ? { artifactMode: sendOverrides.artifactMode }
+              : {}),
+          }
+        : settings;
+      if (sendOverrides) {
+        updateSettings({
+          ...(typeof sendOverrides.deepAnalysis === 'boolean'
+            ? { deepAnalysisMode: sendOverrides.deepAnalysis }
+            : {}),
+          ...(typeof sendOverrides.artifactMode === 'boolean'
+            ? { artifactMode: sendOverrides.artifactMode }
+            : {}),
+        });
+      }
 
       if (textToSend === '/Специииии!') {
         playFeedback(settings.hapticsAndSound);
@@ -7732,6 +8055,9 @@ export default function App() {
         text: '',
         modeTag: messageModeTag,
         isVideoGenerating: shouldGenerateVideo,
+        deepAnalysis: nextSettingsForSend.deepAnalysisMode,
+        artifactMode: nextSettingsForSend.artifactMode,
+        personaId: nextSettingsForSend.oretmPersona,
         createdAt: Date.now(),
       };
 
@@ -7744,7 +8070,9 @@ export default function App() {
       };
 
       updateTargetMessages(target, () => [...nextHistory, assistantPlaceholder]);
-      incrementEventQuest('chat_3', 1);
+      incrementSeason1Quest('ai_chat_3', 1);
+      incrementSeason1Quest('ai_chat_15', 1);
+      grantSeason1Xp(12);
       if (!overrideText) {
         setInput('');
         setAttachments([]);
@@ -7763,7 +8091,7 @@ export default function App() {
             : { isCommand: false, question: '' };
 
         if (sponsorCmd.isCommand) {
-          incrementEventQuest('council_1', 1);
+          grantSeason1Xp(10);
           if (!sponsorCmd.question) {
             const councilText = buildSponsorCouncilOfflineReply('');
             updateTargetMessages(target, (prev) =>
@@ -7827,10 +8155,14 @@ export default function App() {
           await streamAssistantResponse(
             nextHistory,
             assistantPlaceholder.id,
-            settings,
+            nextSettingsForSend,
             target,
             isEphemeralMode || settings.incognitoMode ? undefined : activeProject?.instruction,
-            activeChatMode
+            activeChatMode,
+            {
+              deepAnalysis: nextSettingsForSend.deepAnalysisMode,
+              artifactMode: nextSettingsForSend.artifactMode,
+            }
           );
         }
       }
@@ -7856,9 +8188,10 @@ export default function App() {
       generateGifResponse,
       generateImageResponse,
       streamAssistantResponse,
-      incrementEventQuest,
+      incrementSeason1Quest,
       handleTriggerAtaturkEasterEgg,
       speakIfAutoEnabled,
+      updateSettings,
     ]
   );
 
@@ -8511,7 +8844,7 @@ export default function App() {
       handleStop();
       setInput('');
       setAttachments([]);
-      setInputMode('chat');
+      setInputMode(settings.newChatDefaultMode ?? 'chat');
       setShowScrollBottom(false);
       setActiveView('chat');
 
@@ -8543,6 +8876,7 @@ export default function App() {
       isEphemeralMode,
       settings.hapticsAndSound,
       settings.incognitoMode,
+      settings.newChatDefaultMode,
     ]
   );
 
@@ -8735,7 +9069,7 @@ export default function App() {
     setDailyQuota(createFreshDailyQuota());
     setTokenEconomy(createFreshTokenEconomy());
     setSocialCredit(createFreshSocialCreditState());
-    setAdventState(createFreshAdventState());
+    setSeason1PassState(createFreshSeason1PassState());
     setScCatastropheOpen(false);
     setSettings((prev) => ({
       ...prev,
@@ -8754,7 +9088,7 @@ export default function App() {
       localStorage.removeItem(getDailyQuotaKey(profileId));
       localStorage.removeItem(getTokenEconomyStorageKey(profileId));
       localStorage.removeItem(getSocialCreditStorageKey(profileId));
-      localStorage.removeItem(getAdventStorageKey(profileId));
+      localStorage.removeItem(getSeason1StorageKey(profileId));
       localStorage.removeItem(getScheduledKey(profileId));
       localStorage.removeItem(getNotesKey(profileId));
       localStorage.removeItem(getShoppingListKey(profileId));
@@ -9806,23 +10140,15 @@ export default function App() {
       playFeedback(settings.hapticsAndSound);
       setIsAiCameraOpen(true);
     },
-    winterEventAnthropics: winterEventState.anthropics,
-    winterEventCountdown: formatEventCountdown(getWinterEventRemainingMs(nowTs)),
-    winterEventHasAction:
-      winterEventState.dailyGiftLastClaimDate !== getLocalEventDateKey(new Date(nowTs)) ||
-      EVENT_QUESTS.some(
-        (q) =>
-          (winterEventState.questProgress[q.id] ?? 0) >= q.target &&
-          !winterEventState.questClaimed[q.id]
-      ),
-    onOpenWinterEvent: () => {
+    season1Level: getSeason1Progress(season1PassState.xp).level,
+    season1Actions: getSeason1ActionCount(
+      season1PassState,
+      season1PassState.premiumUnlocked || effectiveSubscriptionTier !== 'basic',
+      new Date(nowTs)
+    ),
+    onOpenSeason1Pass: () => {
       playFeedback(settings.hapticsAndSound);
-      setIsEventPassOpen(true);
-    },
-    adventState,
-    onOpenAdvent: () => {
-      playFeedback(settings.hapticsAndSound);
-      setIsAdventOpen(true);
+      setIsSeason1PassOpen(true);
     },
     onOpenStoreOretmiki: () => {
       playFeedback(settings.hapticsAndSound, 'tab');
@@ -9835,6 +10161,7 @@ export default function App() {
     },
     activeAvatarFrameId: effectiveActiveAvatarFrameId,
     showCrown: isCrownEquippedVisible,
+    focusSearchSignal: focusDrawerSearchSignal,
   };
 
   const handleConfirmClearChat = async (mode: 'full' | 'keep-topic') => {
@@ -9950,11 +10277,14 @@ export default function App() {
   return (
     <LanguageProvider language={settings.responseLanguage}>
       <div
+        data-app-shell="true"
         className={`cultural-canvas-bg h-[100dvh] w-full flex flex-col ${
           settings.desktopMode ? 'md:flex-row' : ''
         } ${
           scCatastropheOpen ? 'sc-catastrophe-shake' : ''
-        } bg-[#F7F9FD] dark:bg-[#121318] text-[#1A1C22] dark:text-[#E6E1E5] overflow-hidden transition-colors duration-250 ease-out`}
+        } ${
+          isUiShattered ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        } bg-[#F7F9FD] dark:bg-[#121318] text-[#1A1C22] dark:text-[#E6E1E5] overflow-hidden transition-[colors,opacity] duration-250 ease-out`}
       >
         {!settings.incognitoMode &&
           !settings.batterySaver60Hz &&
@@ -10029,6 +10359,8 @@ export default function App() {
           showCrown={isCrownEquippedVisible}
           onOpenFreibergRpg={() => {
             playFeedback(settings.hapticsAndSound, 'done');
+            incrementSeason1Quest('freiberg_visit_1', 1);
+            grantSeason1Xp(15);
             setFreibergRpgOpen(true);
           }}
         />
@@ -10130,7 +10462,6 @@ export default function App() {
             onBuyLuckBoosterWithTokens={handleBuyLuckBoosterWithTokens}
             onExchangeSocialCreditForLuck={handleExchangeSocialCreditForLuck}
             onClaimFreeLuckMinusPromo={handleClaimFreeLuckMinusPromo}
-            onBuyAnthropicPromo={handleBuyAnthropicPromo}
             onBuyBananaPromoWithTokens={handleBuyBananaPromoWithTokens}
             onBuyStoreBundle={handleBuyStoreBundle}
             onBuyOrEquipStoreItem={handleBuyOrEquipStoreItem}
@@ -10279,16 +10610,16 @@ export default function App() {
             onEquipProfileTheme={handleEquipProfileTheme}
             onEquipOrnament={handleEquipOrnament}
             onEquipNicknameColor={handleEquipNicknameColor}
-            onOpenWinterEvent={() => {
+            season1PassState={season1PassState}
+            onOpenSeason1Pass={() => {
               playFeedback(settings.hapticsAndSound);
-              setIsEventPassOpen(true);
+              setIsSeason1PassOpen(true);
             }}
-            adventState={adventState}
-            adventTrialRemainingMs={adventTrialRemainingMs}
-            onOpenAdvent={() => {
-              playFeedback(settings.hapticsAndSound);
-              setIsAdventOpen(true);
+            onOpenDepnutCasino={() => {
+              playFeedback(settings.hapticsAndSound, 'done');
+              setIsCasinoDepnutOpen(true);
             }}
+            onTriggerBrokenSystem={handleTriggerBrokenSystem}
             onEquipAvatarFrame={handleEquipAvatarFrame}
             onCompleteFortuneSpin={handleCompleteFortuneSpin}
             onSelectFortuneTitle={handleSelectFortuneTitle}
@@ -10335,6 +10666,8 @@ export default function App() {
             onClaimSocialCreditMilestone={handleClaimSocialCreditMilestone}
             onOpenFreibergRpg={() => {
               playFeedback(settings.hapticsAndSound, 'done');
+              incrementSeason1Quest('freiberg_visit_1', 1);
+              grantSeason1Xp(15);
               setFreibergRpgOpen(true);
             }}
             onOpenPromocodes={() => {
@@ -10389,7 +10722,9 @@ export default function App() {
             voiceModel={settings.voiceModel}
             onBackToChat={() => setActiveView('chat')}
             onAskAiTranslate={(prompt, atts) => {
-              incrementEventQuest('council_1', 1);
+              incrementSeason1Quest('ai_chat_3', 1);
+              incrementSeason1Quest('ai_chat_15', 1);
+              grantSeason1Xp(10);
               return askAiSingleTurn(prompt, atts);
             }}
             onOpenInChat={(text) => {
@@ -10427,7 +10762,7 @@ export default function App() {
               playFeedback(settings.hapticsAndSound);
               const willEnable = !settings.enabledPlugins.includes(pluginId);
               if (willEnable) {
-                incrementEventQuest('plugin_1', 1);
+                grantSeason1Xp(10);
               }
               const nextEnabled = willEnable
                 ? [...settings.enabledPlugins, pluginId]
@@ -10441,7 +10776,7 @@ export default function App() {
             }}
             onAddCustomPlugin={(draft) => {
               playFeedback(settings.hapticsAndSound, 'done');
-              incrementEventQuest('plugin_1', 1);
+              grantSeason1Xp(15);
               const item: CustomPluginItem = {
                 ...draft,
                 id: createId(),
@@ -10456,7 +10791,7 @@ export default function App() {
               playFeedback(settings.hapticsAndSound);
               const target = settings.customPlugins.find((p) => p.id === id);
               if (target && !target.enabled) {
-                incrementEventQuest('plugin_1', 1);
+                grantSeason1Xp(10);
               }
               updateSettings({
                 customPlugins: settings.customPlugins.map((p) =>
@@ -10488,9 +10823,10 @@ export default function App() {
                 lyricsPrompt
               )
             }
-            onTrackCreated={() => incrementEventQuest('music_1', 1)}
+            onTrackCreated={() => grantSeason1Xp(20)}
             oretmikBalance={tokenEconomy.oretmiki}
             musicVolume={settings.soundEffectsEnabled ? settings.musicVolume : 0}
+            onMusicVolumeChange={(nextVol) => updateSettings({ musicVolume: nextVol })}
             onOpenStore={() => {
               setStoreSubTabOverride('oretmiki');
               setActiveView('store');
@@ -10541,7 +10877,8 @@ export default function App() {
           <>
             {messages.length === 0 ? (
               <WelcomeScreen
-                onSelectPrompt={(prompt) => handleSendMessage(prompt)}
+                onSelectPrompt={(prompt, opts) => handleSendMessage(prompt, opts)}
+                activePersona={settings.oretmPersona}
                 nickname={settings.nickname}
                 isEphemeralMode={isEphemeralMode || settings.incognitoMode}
                 incognitoMode={settings.incognitoMode}
@@ -10739,6 +11076,7 @@ export default function App() {
             integrationNotesEnabled={settings.integrationNotesEnabled}
             tokenBalance={tokenEconomy.balance}
             oretmikBalance={tokenEconomy.oretmiki}
+            voiceLanguage={settings.voiceLanguage}
             onOpenStore={() => {
               setStoreSubTabOverride(null);
               setActiveView('store');
@@ -10755,6 +11093,15 @@ export default function App() {
               playFeedback(settings.hapticsAndSound);
               setIsTemplatesModalOpen(true);
             }}
+            onQuickPrompt={(prompt) => handleSendMessage(prompt)}
+            deepAnalysisEnabled={settings.deepAnalysisMode}
+            onToggleDeepAnalysis={() =>
+              updateSettings({ deepAnalysisMode: !settings.deepAnalysisMode })
+            }
+            artifactModeEnabled={settings.artifactMode}
+            onToggleArtifactMode={() =>
+              updateSettings({ artifactMode: !settings.artifactMode })
+            }
           />
         </div>
       )}
@@ -10785,14 +11132,21 @@ export default function App() {
           speciiEasterEggOpen ||
           triLobotryasaEggOpen ||
           ataturkEggOpen ||
-          isEventPassOpen ||
-          isAdventOpen ||
+          isSeason1PassOpen ||
+          isCasinoDepnutOpen ||
           isIronCrateTeaserOpen ||
           scCatastropheOpen
         }
         initialSubscreen={settingsInitialSubscreen}
         settings={settings}
         onUpdateSettings={updateSettings}
+        onStartNewChat={() => handleNewChat()}
+        onOpenChatSearch={() => {
+          setIsSettingsOpen(false);
+          setIsDrawerOpen(true);
+          setFocusDrawerSearchSignal((n) => n + 1);
+        }}
+        onSelectChatSession={handleSelectSessionWithPinCheck}
         activeProfile={activeProfile}
         extendedProfile={extendedProfile}
         onOpenProfile={() => setActiveView('profile')}
@@ -10908,6 +11262,7 @@ export default function App() {
         voiceLanguage={settings.voiceLanguage}
         voiceDictionary={settings.voiceDictionary}
         voiceAutoSendOnPause={settings.voiceAutoSendOnPause}
+        onChangeVoicePersona={(voicePersona) => updateSettings({ voicePersona })}
         onClose={() => setIsVoiceLiveOpen(false)}
         onWriteMessage={() => {
           setIsVoiceLiveOpen(false);
@@ -11196,27 +11551,36 @@ export default function App() {
         onClose={() => setAtaturkEggOpen(false)}
       />
 
-      {/* Winter Season ZIORDR Event Pass Modal */}
-      <WinterEventPassModal
-        isOpen={isEventPassOpen}
-        onClose={() => setIsEventPassOpen(false)}
-        eventState={winterEventState}
-        socialCreditScore={socialCredit.score}
-        regionId={tokenEconomy.regionId}
-        onClaimDailyGift={handleClaimEventDailyGift}
-        onClaimQuest={handleClaimEventQuest}
-        onUnlockNextLevel={handleUnlockNextEventLevel}
-        onClaimReward={handleClaimEventReward}
-        onActivateVipKey={handleActivateEventVipKey}
-        onEquipFrame={handleEquipAvatarFrame}
+      {/* Season 1: Пробуждение ORETM Battle Pass Modal */}
+      <SeasonPassModal
+        isOpen={isSeason1PassOpen}
+        onClose={() => setIsSeason1PassOpen(false)}
+        passState={season1PassState}
+        tokenBalance={tokenEconomy.balance}
+        hasPaidSubscription={effectiveSubscriptionTier !== 'basic'}
+        onClaimDailyXp={handleClaimSeason1DailyXp}
+        onClaimQuest={handleClaimSeason1Quest}
+        onClaimReward={handleClaimSeason1Reward}
+        onBuyPremiumPass={handleBuySeason1Premium}
       />
 
-      {/* December 1-25 Advent Calendar Modal */}
-      <AdventCalendarModal
-        isOpen={isAdventOpen}
-        onClose={() => setIsAdventOpen(false)}
-        adventState={adventState}
-        onClaimDay={handleClaimAdventDay}
+      {/* Secret /depnut Casino ORETM (777) Modal */}
+      <CasinoDepnutModal
+        isOpen={isCasinoDepnutOpen}
+        profileId={profileId}
+        onClose={() => setIsCasinoDepnutOpen(false)}
+        onEarnCoin={() => {
+          const currSave = loadFreibergRpgSave(profileId);
+          saveFreibergRpgSave(profileId, {
+            ...currSave,
+            coins: (currSave.coins ?? 0) + 1,
+          });
+          showSocialCreditToast(
+            '777! +1 монетка зачислена в игру ORETM: Freiberg Quest!',
+            'success'
+          );
+        }}
+        onPlaySound={(kind) => playAppSound(kind)}
       />
 
       {/* Upcoming Event Teaser Modal: Железный Ящик (15 000 HP) */}
@@ -11260,6 +11624,7 @@ export default function App() {
         }
         onClose={() => setFreibergRpgOpen(false)}
         onFinalBossDefeated={handleFinalBossFreibergReward}
+        onDenisExeDefeated={handleDenisExeReward}
       />
 
       {/* Chat Mini-Games Modal */}
@@ -11269,7 +11634,11 @@ export default function App() {
         onWinTokens={(amount, reason) =>
           handleAwardTokens(amount, `Мини-игра: ${reason}`, 'Победа в мини-игре ORETM AI')
         }
-        onPlayRound={() => incrementEventQuest('minigame_1', 1)}
+        onWinQuizRewards={handleWinQuizRewards}
+        onPlayRound={() => {
+          incrementSeason1Quest('minigame_1', 1);
+          grantSeason1Xp(15);
+        }}
       />
 
       {/* Quick Prompts Templates Modal */}
@@ -11375,14 +11744,11 @@ export default function App() {
                   if (/банан/i.test(text)) {
                     return <ChestBrandIcon tier="banana" className="w-5 h-5 shrink-0" />;
                   }
-                  if (/адвент/i.test(text)) {
-                    return <AdventBrandIcon className="w-5 h-5 shrink-0" />;
+                  if (/(сезон\s*1|боевой пропуск)/i.test(text)) {
+                    return <Season1PassIcon className="w-5 h-5 shrink-0" />;
                   }
                   if (/оретмик/i.test(text)) {
                     return <OretmikBrandIcon className="w-5 h-5 shrink-0" />;
-                  }
-                  if (/(антроп|ант\.)/i.test(text)) {
-                    return <AnthropicBrandIcon className="w-5 h-5 shrink-0" />;
                   }
                   if (/сундук/i.test(text)) {
                     return <ChestBrandIcon tier="bronze" className="w-5 h-5 shrink-0" />;
@@ -11551,6 +11917,14 @@ export default function App() {
         )}
       </AnimatePresence>
       </div>
+
+      {/* Secret /broken Interactive 3D/2D Shatter Physics Easter Egg */}
+      <BrokenSystemOverlay
+        isOpen={isBrokenSystemOpen}
+        soundEnabled={settings.soundEffectsEnabled}
+        onShatteredChange={setIsUiShattered}
+        onComplete={handleCompleteBrokenSystem}
+      />
     </LanguageProvider>
   );
 }

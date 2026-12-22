@@ -14,20 +14,49 @@ import type {
 } from './freibergRpgData';
 import { CHAR_TO_TILE, RPG_BOSSES, SOLID_TILES } from './freibergRpgData';
 import {
+  drawAnimatedDenisExe,
   drawDrivingCarSprite,
+  drawDustPuffParticle,
   drawExpansionBaseGround,
   drawExpansionNpcSprite,
   drawExpansionPortrait,
   drawExpansionTile,
   drawPolizeiCruiser,
+  drawPushCrateSprite,
   drawRocketLaunchEffect,
+  drawTrafficCarWithSpeech,
   drawZhenyaSpriteRect,
+  ensureDenisExeSpriteLoaded,
+  ensureDenisSpriteLoaded,
   ensureZhenyaSpriteLoaded,
 } from './freibergRpgExpansionArt';
+import {
+  drawFnafCctvFeed,
+  drawFlightCabinScene,
+  drawShanghaiCelebrationFx,
+  drawWorld3BaseGround,
+  drawWorld3NpcSprite,
+  drawWorld3Portrait,
+  drawWorld3Tile,
+  FNAF_CAMERAS,
+  type World3TileOpts,
+} from './freibergRpgWorld3Art';
+import {
+  drawCustomSpriteTexture,
+  drawCustomTileTexture,
+  drawTile25dElevationShadow,
+} from './freibergRpgTextures';
+export { drawFnafCctvFeed, drawFlightCabinScene, FNAF_CAMERAS };
 
 export const CANVAS_W = 384;
 export const CANVAS_H = 240;
 export const TILE_SIZE = 24;
+
+// Native 32-bit HD Overworld & Portrait dimensions
+export const OVERWORLD_W = 768;
+export const OVERWORLD_H = 480;
+export const OVERWORLD_TILE = 48;
+export const PORTRAIT_SIZE = 96;
 
 // Arena box inside battle canvas (centered horizontally, lower half)
 export const BATTLE_BOX = {
@@ -52,7 +81,9 @@ export type BattleProjectileKind =
   | 'neon_wave'
   | 'heal_spark'
   | 'sock'
-  | 'skateboard';
+  | 'skateboard'
+  | 'horror_glitch'
+  | 'horror_crescent';
 
 export interface BattleProjectile {
   id: number;
@@ -114,16 +145,28 @@ function drawOvalShadow(
   ctx.restore();
 }
 
-// Reusable offscreen buffer for OneShot dynamic darkness & radial cutouts
+// Reusable offscreen buffer for native 768x480 OneShot dynamic darkness & radial cutouts
 let cachedLightCanvas: HTMLCanvasElement | null = null;
 function getLightCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   if (!cachedLightCanvas) {
     cachedLightCanvas = document.createElement('canvas');
-    cachedLightCanvas.width = CANVAS_W;
-    cachedLightCanvas.height = CANVAS_H;
+    cachedLightCanvas.width = OVERWORLD_W;
+    cachedLightCanvas.height = OVERWORLD_H;
   }
   return cachedLightCanvas;
+}
+
+// Reusable 48x48 base buffer for crisp 2x -> 96x96 32-bit HD dialogue portraits
+let cachedPortraitBaseCanvas: HTMLCanvasElement | null = null;
+function getPortraitBaseCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (!cachedPortraitBaseCanvas) {
+    cachedPortraitBaseCanvas = document.createElement('canvas');
+    cachedPortraitBaseCanvas.width = 48;
+    cachedPortraitBaseCanvas.height = 48;
+  }
+  return cachedPortraitBaseCanvas;
 }
 
 // ============================================================================
@@ -833,14 +876,56 @@ function drawKurdWorkerSprite(
 // ============================================================================
 // EXPRESSIVE 48x48 DIALOGUE PORTRAIT RENDERER (LIVE MIMICRY: 6 MOODS + BLINK + TALK)
 // ============================================================================
+function applyHdPortraitLighting(
+  outCtx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  kind: RpgInteractable['portrait'],
+  mood: RpgMood
+) {
+  outCtx.save();
+  // Subtle 32-bit ambient vignette around portrait edges
+  const vig = outCtx.createRadialGradient(w * 0.5, h * 0.44, w * 0.18, w * 0.5, h * 0.5, w * 0.72);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(3, 6, 18, 0.36)');
+  outCtx.fillStyle = vig;
+  outCtx.fillRect(0, 0, w, h);
+
+  // Mood-reactive directional 32-bit rim light (OneShot portrait sheen)
+  const rimCol =
+    kind === 'denis_exe' || mood === 'angry'
+      ? 'rgba(244, 63, 94, 0.20)'
+      : kind === 'oretm' || kind === 'boss_server'
+      ? 'rgba(56, 189, 248, 0.22)'
+      : mood === 'happy' || mood === 'smirk'
+      ? 'rgba(253, 224, 71, 0.17)'
+      : 'rgba(147, 197, 253, 0.16)';
+  const rim = outCtx.createLinearGradient(0, 0, w * 0.85, h * 0.85);
+  rim.addColorStop(0, rimCol);
+  rim.addColorStop(0.45, 'rgba(0,0,0,0)');
+  rim.addColorStop(1, 'rgba(2, 4, 14, 0.22)');
+  outCtx.fillStyle = rim;
+  outCtx.fillRect(0, 0, w, h);
+
+  // Crisp inner portrait frame highlights at native 96x96
+  outCtx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  outCtx.lineWidth = 1;
+  outCtx.strokeRect(4.5, 4.5, w - 9, h - 9);
+  outCtx.restore();
+}
+
 export function drawPortraitToCanvas(
   canvas: HTMLCanvasElement,
   kind: RpgInteractable['portrait'],
   mood: RpgMood = 'neutral',
   anim?: { blinkClosed?: boolean; mouthOpen?: boolean }
 ) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  const outCtx = canvas.getContext('2d');
+  if (!outCtx) return;
+  const targetW = canvas.width || PORTRAIT_SIZE;
+  const targetH = canvas.height || PORTRAIT_SIZE;
+  const baseCanvas = getPortraitBaseCanvas();
+  const ctx = baseCanvas?.getContext('2d') ?? outCtx;
   ctx.imageSmoothingEnabled = false;
   const W = 48;
   const H = 48;
@@ -850,9 +935,11 @@ export function drawPortraitToCanvas(
   px(ctx, 0, 0, W, H, '#07090e');
   px(ctx, 2, 2, W - 4, H - 4, '#0f172a');
 
-  if (drawExpansionPortrait(ctx, kind, mood, blink, talking)) {
-    return;
-  }
+  const handledCustom =
+    drawExpansionPortrait(ctx, kind, mood, blink, talking) ||
+    drawWorld3Portrait(ctx, kind, mood, blink, talking);
+
+  if (!handledCustom) {
 
   const drawMoodBrows = (lx: number, rx: number, by: number, col = '#09090b') => {
     if (mood === 'angry') {
@@ -904,8 +991,13 @@ export function drawPortraitToCanvas(
     px(ctx, rx, ey, w, eyeH, '#ffffff');
     const pupilShiftY = mood === 'serious' ? 1 : 0;
     const pupilH = Math.max(2, eyeH - pupilShiftY);
-    px(ctx, lx + Math.max(1, Math.floor(w / 2) - 1), ey + pupilShiftY, 2, pupilH, irisColor);
-    px(ctx, rx + 1, ey + pupilShiftY, 2, pupilH, irisColor);
+    const lpx = lx + Math.max(1, Math.floor(w / 2) - 1);
+    const rpx = rx + 1;
+    px(ctx, lpx, ey + pupilShiftY, 2, pupilH, irisColor);
+    px(ctx, rpx, ey + pupilShiftY, 2, pupilH, irisColor);
+    // Crisp 32-bit sclera eye sparkle highlight
+    px(ctx, lpx, ey + pupilShiftY, 1, 1, '#e0f2fe');
+    px(ctx, rpx, ey + pupilShiftY, 1, 1, '#e0f2fe');
   };
 
   const drawMoodMouth = (cx: number, cy: number, col: string, teethColor = '#ffffff') => {
@@ -1155,6 +1247,14 @@ export function drawPortraitToCanvas(
     drawMoodMouth(24, 28, '#92400e');
     outlinedRect(ctx, 9, 34, 30, 12, accent, '#000000');
   }
+  } // end if (!handledCustom)
+
+  if (baseCanvas && ctx !== outCtx) {
+    outCtx.imageSmoothingEnabled = false;
+    outCtx.clearRect(0, 0, targetW, targetH);
+    outCtx.drawImage(baseCanvas, 0, 0, 48, 48, 0, 0, targetW, targetH);
+  }
+  applyHdPortraitLighting(outCtx, targetW, targetH, kind, mood);
 }
 
 // ============================================================================
@@ -1202,26 +1302,51 @@ function drawBaseGround(
   }
 
   if (kind === 'cobble' || kind === 'rail' || kind === 'fountain' || kind === 'fair_stall' || kind === 'shop' || kind === 'xmas_tree') {
-    px(ctx, pxX, pxY, s, s, '#434d60');
-    // 32-bit bevelled cobble stones + frost glints
-    px(ctx, pxX + 1, pxY + 1, 10, 6, '#758299');
-    px(ctx, pxX + 1, pxY + 1, 10, 1, '#9aa8bf');
-    px(ctx, pxX + 13, pxY + 1, 10, 6, '#677389');
-    px(ctx, pxX + 13, pxY + 1, 10, 1, '#8b98ae');
-    px(ctx, pxX + 5, pxY + 9, 11, 6, '#7f8ca3');
-    px(ctx, pxX + 5, pxY + 9, 11, 1, '#a7b4cb');
-    px(ctx, pxX + 18, pxY + 9, 5, 6, '#677389');
-    px(ctx, pxX + 1, pxY + 9, 3, 6, '#677389');
-    px(ctx, pxX + 1, pxY + 17, 9, 6, '#677389');
-    px(ctx, pxX + 12, pxY + 17, 11, 6, '#758299');
-    if (hash % 3 === 0) px(ctx, pxX + 7, pxY + 11, 3, 1, '#dbeafe'); // snow frost seam
+    px(ctx, pxX, pxY, s, s, '#364052');
+    // 32-bit beveled cobblestones with recessed mortar, warm/cool slate variation & specular edges
+    px(ctx, pxX + 1, pxY + 1, 10, 6, '#64728a');
+    px(ctx, pxX + 1, pxY + 1, 10, 1, '#94a3b8');
+    px(ctx, pxX + 1, pxY + 6, 10, 1, '#475569');
+    px(ctx, pxX + 13, pxY + 1, 10, 6, '#5c6980');
+    px(ctx, pxX + 13, pxY + 1, 10, 1, '#8595ad');
+    px(ctx, pxX + 13, pxY + 6, 10, 1, '#3f4b5e');
+
+    px(ctx, pxX + 5, pxY + 9, 11, 6, '#6f7e97');
+    px(ctx, pxX + 5, pxY + 9, 11, 1, '#a3b3ca');
+    px(ctx, pxX + 5, pxY + 14, 11, 1, '#475569');
+    px(ctx, pxX + 18, pxY + 9, 5, 6, '#59667d');
+    px(ctx, pxX + 18, pxY + 9, 5, 1, '#8494ad');
+    px(ctx, pxX + 1, pxY + 9, 3, 6, '#5c6980');
+    px(ctx, pxX + 1, pxY + 9, 3, 1, '#8494ad');
+
+    px(ctx, pxX + 1, pxY + 17, 9, 6, '#5b677d');
+    px(ctx, pxX + 1, pxY + 17, 9, 1, '#8291a8');
+    px(ctx, pxX + 12, pxY + 17, 11, 6, '#67758d');
+    px(ctx, pxX + 12, pxY + 17, 11, 1, '#94a3b8');
+    if (hash % 3 === 0) px(ctx, pxX + 7, pxY + 11, 3, 1, '#e2e8f0'); // crisp frost glint in mortar
+    if (hash % 7 === 0) px(ctx, pxX + 15, pxY + 3, 2, 1, '#cbd5e1');
+    // Wet street puddle with clean animated lamp/sky reflection
+    if (kind === 'cobble' && hash % 13 === 0) {
+      const shimmer = Math.floor(timeMs / 280 + gx) % 2 === 0;
+      px(ctx, pxX + 4, pxY + 13, 12, 6, '#0b223d');
+      px(ctx, pxX + 5, pxY + 14, 10, 4, '#1d4ed8');
+      px(ctx, pxX + (shimmer ? 6 : 8), pxY + 15, 5, 1, '#fde047');
+      px(ctx, pxX + 9, pxY + 16, 4, 1, '#7dd3fc');
+    }
     return;
   }
 
   if (kind === 'snow' || kind === 'tree' || kind === 'house' || kind === 'green_house' || kind === 'kebab_facade' || kind === 'snowman') {
-    px(ctx, pxX, pxY, s, s, '#9cb4e9');
-    if (hash % 4 === 0) px(ctx, pxX + 4, pxY + 8, 6, 2, '#c8dafe');
-    if (hash % 6 === 0) px(ctx, pxX + 14, pxY + 18, 5, 2, '#829cd8');
+    px(ctx, pxX, pxY, s, s, '#9db6ea');
+    px(ctx, pxX, pxY, s, 4, '#aec5f2');
+    if (hash % 3 === 0) {
+      px(ctx, pxX + 3, pxY + 7, 8, 2, '#cfdefe');
+      px(ctx, pxX + 4, pxY + 9, 6, 1, '#87a2dc');
+    }
+    if (hash % 5 === 0) {
+      px(ctx, pxX + 13, pxY + 17, 6, 2, '#c3d6fd');
+      px(ctx, pxX + 14, pxY + 19, 5, 1, '#809bd6');
+    }
     if (hash % 9 === 0) px(ctx, pxX + 10, pxY + 4, 2, 1, '#ffffff');
     return;
   }
@@ -1230,6 +1355,7 @@ function drawBaseGround(
     const even = (gx + gy) % 2 === 0;
     px(ctx, pxX, pxY, s, s, even ? '#e6c39c' : '#d4a373');
     px(ctx, pxX + 1, pxY + 1, s - 2, 1, even ? '#f4dfc6' : '#e0b88f');
+    if (hash % 6 === 0) px(ctx, pxX + 4, pxY + 6, 8, 2, 'rgba(255,245,220,0.35)');
     px(ctx, pxX, pxY + 23, s, 1, '#9c6644');
     px(ctx, pxX + 23, pxY, 1, s, '#9c6644');
     return;
@@ -1240,24 +1366,30 @@ function drawBaseGround(
       px(ctx, pxX, pxY, s, s, '#525b6e');
       px(ctx, pxX + 2, pxY + 2, 20, 20, '#68748a');
     } else {
-      px(ctx, pxX, pxY, s, s, '#c88044');
-      px(ctx, pxX, pxY + 1, s, 1, '#d89458');
-      px(ctx, pxX, pxY + 7, s, 1, '#8c5227');
-      px(ctx, pxX, pxY + 9, s, 1, '#d89458');
-      px(ctx, pxX, pxY + 15, s, 1, '#8c5227');
+      px(ctx, pxX, pxY, s, s, '#be763b');
+      px(ctx, pxX, pxY + 1, s, 1, '#df9c5f');
+      px(ctx, pxX, pxY + 4, s, 1, '#b36b32');
+      px(ctx, pxX, pxY + 7, s, 1, '#7c451d');
+      px(ctx, pxX, pxY + 8, s, 7, '#c88044');
+      px(ctx, pxX, pxY + 9, s, 1, '#e0a065');
+      px(ctx, pxX, pxY + 15, s, 1, '#7c451d');
+      px(ctx, pxX, pxY + 16, s, 7, '#ba7338');
       px(ctx, pxX, pxY + 17, s, 1, '#d89458');
-      px(ctx, pxX, pxY + 23, s, 1, '#8c5227');
+      px(ctx, pxX, pxY + 23, s, 1, '#7c451d');
       const jointX = (gy % 2 === 0 ? 11 : 18) + (hash % 3);
-      px(ctx, pxX + (jointX % 20), pxY, 1, 8, '#8c5227');
-      px(ctx, pxX + ((jointX + 9) % 20), pxY + 8, 1, 8, '#8c5227');
-      px(ctx, pxX + ((jointX + 4) % 20), pxY + 16, 1, 8, '#8c5227');
-      px(ctx, pxX + 3, pxY + 3, 3, 1, '#e6b17a');
-      if (hash % 4 === 0) px(ctx, pxX + 14, pxY + 11, 2, 2, '#9a5b2b');
+      px(ctx, pxX + (jointX % 20), pxY, 1, 8, '#7c451d');
+      px(ctx, pxX + ((jointX + 9) % 20), pxY + 8, 1, 8, '#7c451d');
+      px(ctx, pxX + ((jointX + 4) % 20), pxY + 16, 1, 8, '#7c451d');
+      px(ctx, pxX + 3, pxY + 3, 4, 1, '#edb982');
+      if (hash % 4 === 0) px(ctx, pxX + 14, pxY + 11, 2, 2, '#915122');
     }
     return;
   }
 
   if (drawExpansionBaseGround(ctx, kind, gx, gy, pxX, pxY, theme)) {
+    return;
+  }
+  if (drawWorld3BaseGround(ctx, kind, gx, gy, pxX, pxY, timeMs, theme)) {
     return;
   }
 
@@ -1267,10 +1399,12 @@ function drawBaseGround(
     if (hash % 3 === 0) px(ctx, pxX + 6, pxY + 14, 5, 2, '#c7d9ff');
   } else if (theme === 'office_studio') {
     px(ctx, pxX, pxY, s, s, '#cbd5e1');
+    px(ctx, pxX + 1, pxY + 1, s - 2, 1, '#e2e8f0');
     px(ctx, pxX, pxY + 23, s, 1, '#94a3b8');
     px(ctx, pxX + 23, pxY, 1, s, '#94a3b8');
   } else {
     px(ctx, pxX, pxY, s, s, '#e8bc84');
+    px(ctx, pxX + 1, pxY + 1, s - 2, 1, '#f3ce9d');
     if (hash % 5 === 0) px(ctx, pxX + 4, pxY + 6, 4, 2, '#d6a569');
     if (hash % 7 === 0) px(ctx, pxX + 14, pxY + 17, 5, 2, '#d6a569');
   }
@@ -1285,10 +1419,17 @@ export function drawTile(
   pxY: number,
   timeMs: number,
   theme: RpgMapDefinition['theme'],
-  isDarkZoneTile = false
+  isDarkZoneTile = false,
+  trafficPhase: 'red' | 'yellow' | 'green' = 'green',
+  doorUnlocked = false,
+  leverActive = false,
+  world3Opts?: World3TileOpts
 ) {
   const s = TILE_SIZE;
   drawBaseGround(ctx, kind, gx, gy, pxX, pxY, timeMs, theme, isDarkZoneTile);
+  if (drawCustomTileTexture(ctx, kind, pxX, pxY, s)) {
+    return;
+  }
 
   // Skip single-tile drawing for cohesive multi-tile objects drawn in drawMultiTileObjects()
   if (
@@ -1309,13 +1450,35 @@ export function drawTile(
     return;
   }
 
-  if (drawExpansionTile(ctx, kind, gx, gy, pxX, pxY, timeMs)) {
+  if (drawExpansionTile(ctx, kind, gx, gy, pxX, pxY, timeMs, trafficPhase, doorUnlocked, leverActive)) {
+    return;
+  }
+  if (drawWorld3Tile(ctx, kind, gx, gy, pxX, pxY, timeMs, theme, world3Opts)) {
     return;
   }
 
   if (kind === 'road') {
-    px(ctx, pxX, pxY, s, s, '#334155');
-    if (gx % 2 === 0) px(ctx, pxX + 4, pxY + 11, 14, 2, '#94a3b8');
+    px(ctx, pxX, pxY, s, s, '#293548');
+    px(ctx, pxX, pxY, s, 2, '#64748b'); // crisp stone curb top
+    px(ctx, pxX, pxY + 2, s, 1, '#1e293b'); // curb shadow edge
+    if ((gx + gy) % 5 === 0) {
+      px(ctx, pxX + 4, pxY + 6, 6, 1, '#1e293b');
+      px(ctx, pxX + 9, pxY + 7, 4, 1, '#1e293b');
+    }
+    if ((gx * 3 + gy * 7) % 11 === 0) {
+      // Wet asphalt puddle reflecting streetlights
+      px(ctx, pxX + 6, pxY + 15, 10, 4, '#0f172a');
+      px(ctx, pxX + 8, pxY + 16, 5, 1, '#38bdf8');
+    } else if ((gx + gy * 2) % 9 === 0 && gy % 2 === 1) {
+      // Storm drain grate near curb
+      px(ctx, pxX + 8, pxY + 3, 8, 4, '#0f172a');
+      px(ctx, pxX + 9, pxY + 4, 2, 2, '#475569');
+      px(ctx, pxX + 13, pxY + 4, 2, 2, '#475569');
+    }
+    if (gx % 2 === 0) {
+      px(ctx, pxX + 4, pxY + 11, 14, 2, '#cbd5e1');
+      px(ctx, pxX + 4, pxY + 13, 14, 1, '#64748b');
+    }
     return;
   }
 
@@ -1332,20 +1495,18 @@ export function drawTile(
   if (kind === 'portal') {
     if (gy === 0 && theme === 'winter_town') {
       if (gx >= 14) {
-        // Kebab Haus warm glowing doorway!
         px(ctx, pxX, pxY, s, s, '#7f1d1d');
         px(ctx, pxX, pxY, s, 7, '#b91c1c');
-        px(ctx, pxX + 2, pxY + 2, s - 4, 3, '#fde047'); // bright sign strip
+        px(ctx, pxX + 2, pxY + 2, s - 4, 3, '#fde047');
         outlinedRect(ctx, pxX + 4, pxY + 9, 16, 15, '#d97706', '#09090b');
         px(ctx, pxX + 7, pxY + 11, 10, 8, '#fef08a');
         return;
       }
-      // Green house arched doorway!
       px(ctx, pxX, pxY, s, s, '#14532d');
       px(ctx, pxX, pxY, s, 9, '#8b3a2b');
       px(ctx, pxX + 1, pxY + 1, s - 2, 3, '#e2e8f0');
       outlinedRect(ctx, pxX + 4, pxY + 9, 16, 15, '#92400e', '#09090b');
-      px(ctx, pxX + 7, pxY + 12, 10, 6, '#fde047'); // warm doorway light
+      px(ctx, pxX + 7, pxY + 12, 10, 6, '#fde047');
       return;
     }
     const glow = Math.sin(timeMs / 240) > 0;
@@ -1355,27 +1516,25 @@ export function drawTile(
   }
 
   if (kind === 'kebab_spit') {
-    // Rotating vertical döner meat rotisserie spit!
     drawOvalShadow(ctx, pxX + 12, pxY + 22, 8, 2, 0.38);
     outlinedRect(ctx, pxX + 3, pxY + 1, 18, 21, '#334155', '#09090b');
     const heatGlow = Math.floor(timeMs / 180) % 2 === 0;
-    px(ctx, pxX + 5, pxY + 4, 2, 14, heatGlow ? '#fb923c' : '#f97316'); // left heater coil
-    px(ctx, pxX + 17, pxY + 4, 2, 14, heatGlow ? '#f97316' : '#fb923c'); // right heater coil
-    px(ctx, pxX + 11, pxY + 1, 2, 20, '#cbd5e1'); // central steel skewer
+    px(ctx, pxX + 5, pxY + 4, 2, 14, heatGlow ? '#fb923c' : '#f97316');
+    px(ctx, pxX + 17, pxY + 4, 2, 14, heatGlow ? '#f97316' : '#fb923c');
+    px(ctx, pxX + 11, pxY + 1, 2, 20, '#cbd5e1');
     const rot = Math.floor(timeMs / 170) % 4;
     outlinedRect(ctx, pxX + 7, pxY + 5, 10, 11, '#78350f', '#09090b');
     px(ctx, pxX + 8, pxY + 6, 8, 3, '#9a3412');
     px(ctx, pxX + 8, pxY + 10, 8, 3, '#b45309');
-    px(ctx, pxX + 8 + rot * 2, pxY + 7, 2, 6, '#fde68a'); // rotating roast highlight
+    px(ctx, pxX + 8 + rot * 2, pxY + 7, 2, 6, '#fde68a');
     return;
   }
 
   if (kind === 'samovar') {
-    // Gleaming brass Turkish tea samovar with steam
     drawOvalShadow(ctx, pxX + 12, pxY + 21, 7, 2, 0.35);
     outlinedRect(ctx, pxX + 6, pxY + 5, 12, 16, '#d97706', '#09090b');
     px(ctx, pxX + 8, pxY + 7, 4, 10, '#fde047');
-    outlinedRect(ctx, pxX + 8, pxY + 1, 8, 5, '#b45309', '#09090b'); // teapot on top
+    outlinedRect(ctx, pxX + 8, pxY + 1, 8, 5, '#b45309', '#09090b');
     const steamY = (Math.floor(timeMs / 240) + gx) % 3;
     px(ctx, pxX + 11, pxY - steamY, 2, 2, 'rgba(248,250,252,0.85)');
     return;
@@ -1383,39 +1542,70 @@ export function drawTile(
 
   if (kind === 'wall' || kind === 'brick') {
     const isBrick = kind === 'brick';
-    px(ctx, pxX, pxY, s, s, isBrick ? '#5c2614' : '#3d281a');
-    px(ctx, pxX, pxY + 2, s, 10, isBrick ? '#8a3a1e' : '#70492e');
-    px(ctx, pxX, pxY + 13, s, 9, isBrick ? '#732e17' : '#573722');
-    px(ctx, pxX, pxY + 22, s, 2, '#1e130b');
-    px(ctx, pxX + 11, pxY + 2, 1, 10, '#2a180d');
-    px(ctx, pxX + 4, pxY + 13, 1, 9, '#2a180d');
-    // Interior warm window panes on Tschaikowsky top wall!
-    if (theme === 'interior_warm' && gy === 0 && (gx === 3 || gx === 8 || gx === 11)) {
-      outlinedRect(ctx, pxX + 4, pxY + 5, 16, 13, '#fef08a', '#1e130b');
-      px(ctx, pxX + 11, pxY + 5, 2, 13, '#4a3520');
-      px(ctx, pxX + 4, pxY + 11, 16, 2, '#4a3520');
+    // 2.5D cornice top cap, deep shaded wall face, brick courses & baseboard shadow
+    px(ctx, pxX, pxY, s, 3, isBrick ? '#4a1c0f' : '#2c1b10');
+    px(ctx, pxX, pxY + 1, s, 1, isBrick ? '#9a4326' : '#5e3c25');
+    px(ctx, pxX, pxY + 3, s, s - 3, isBrick ? '#5c2614' : '#3d281a');
+    px(ctx, pxX, pxY + 4, s, 9, isBrick ? '#943e20' : '#744b30');
+    px(ctx, pxX, pxY + 13, s, 1, isBrick ? '#4a1b0d' : '#2a180d');
+    px(ctx, pxX, pxY + 14, s, 7, isBrick ? '#7a3118' : '#573722');
+    px(ctx, pxX, pxY + 21, s, 3, '#1a1009'); // recessed 2.5D baseboard
+    px(ctx, pxX + 11, pxY + 4, 1, 9, '#2a180d');
+    px(ctx, pxX + 4, pxY + 14, 1, 7, '#2a180d');
+    if (isBrick) {
+      px(ctx, pxX + 17, pxY + 14, 1, 7, '#2a180d');
+      px(ctx, pxX + 2, pxY + 5, 7, 1, '#b55635');
+      px(ctx, pxX + 14, pxY + 5, 8, 1, '#b55635');
+    }
+    if (gx % 3 === 1) px(ctx, pxX + 18, pxY + 15, 2, 3, '#cbd5e1'); // power outlet
+    // Wall posters & glowing windows for extra location detail
+    if (gy === 0 && (theme === 'kebab_house' || theme === 'office_studio' || theme === 'school') && (gx === 4 || gx === 14)) {
+      outlinedRect(ctx, pxX + 5, pxY + 4, 14, 13, theme === 'kebab_house' ? '#dc2626' : '#0ea5e9', '#1e130b');
+      px(ctx, pxX + 7, pxY + 7, 10, 4, '#fef08a');
+    }
+    if (theme === 'interior_warm' && gy === 0 && (gx === 3 || gx === 8 || gx === 11 || gx === 17)) {
+      if (gx === 17) {
+        px(ctx, pxX + 11, pxY + 2, 2, 18, '#1e293b');
+        outlinedRect(ctx, pxX + 4, pxY + 5, 14, 12, '#312e81', '#09090b');
+        px(ctx, pxX + 6, pxY + 7, 10, 6, '#38bdf8');
+      } else {
+        outlinedRect(ctx, pxX + 4, pxY + 5, 16, 13, '#fef08a', '#1e130b');
+        px(ctx, pxX + 11, pxY + 5, 2, 13, '#4a3520');
+        px(ctx, pxX + 4, pxY + 11, 16, 2, '#4a3520');
+      }
     }
     return;
   }
 
   if (kind === 'dark_wall') {
-    px(ctx, pxX, pxY, s, s, '#070912');
-    px(ctx, pxX + 1, pxY + 2, s - 2, 18, '#0f1629');
-    px(ctx, pxX + 2, pxY + 4, s - 4, 2, '#312e81');
+    px(ctx, pxX, pxY, s, 3, '#03050a');
+    px(ctx, pxX, pxY + 3, s, s - 3, '#070912');
+    px(ctx, pxX + 1, pxY + 4, s - 2, 17, '#0f1629');
+    px(ctx, pxX + 2, pxY + 5, s - 4, 2, '#312e81');
+    px(ctx, pxX, pxY + 22, s, 2, '#020308');
+    // Hanging cyber cables & status diode along dark room wall
+    if (gx % 2 === 0) {
+      px(ctx, pxX + 6, pxY + 8, 1, 14, '#1e293b');
+      px(ctx, pxX + 16, pxY + 6, 1, 16, '#312e81');
+      px(ctx, pxX + 16, pxY + 12, 2, 2, Math.floor(timeMs / 450 + gx) % 2 === 0 ? '#38bdf8' : '#7c3aed');
+    }
     return;
   }
 
   if (kind === 'house') {
+    // 2.5D snow-capped gable roof + deep under-eave shadow
     px(ctx, pxX, pxY, s, 11, '#1a1110');
     px(ctx, pxX + 1, pxY + 1, s - 2, 9, '#8b3a2b');
     px(ctx, pxX + 2, pxY + 1, s - 4, 3, '#e2e8f0');
-    px(ctx, pxX + 1, pxY + 11, s - 2, 12, '#09090b');
+    px(ctx, pxX + 1, pxY + 10, s - 2, 2, '#09090b');
+    px(ctx, pxX + 1, pxY + 12, s - 2, 11, '#09090b');
     px(ctx, pxX + 2, pxY + 12, s - 4, 10, '#8b6f47');
+    px(ctx, pxX + 2, pxY + 12, s - 4, 2, '#5c4427'); // eave overhang shadow
     px(ctx, pxX + 11, pxY + 12, 2, 10, '#4a3520');
-    outlinedRect(ctx, pxX + 4, pxY + 14, 6, 6, '#f59e0b', '#2d1c0c');
-    px(ctx, pxX + 5, pxY + 15, 4, 4, '#fde047');
-    outlinedRect(ctx, pxX + 14, pxY + 14, 6, 6, '#f59e0b', '#2d1c0c');
-    px(ctx, pxX + 15, pxY + 15, 4, 4, '#fde047');
+    outlinedRect(ctx, pxX + 4, pxY + 15, 6, 6, '#f59e0b', '#2d1c0c');
+    px(ctx, pxX + 5, pxY + 16, 4, 4, '#fde047');
+    outlinedRect(ctx, pxX + 14, pxY + 15, 6, 6, '#f59e0b', '#2d1c0c');
+    px(ctx, pxX + 15, pxY + 16, 4, 4, '#fde047');
     return;
   }
 
@@ -1443,12 +1633,12 @@ export function drawTile(
     drawOvalShadow(ctx, pxX + 12, pxY + 21, 7, 2.5, 0.38);
     outlinedRect(ctx, pxX + 5, pxY + 12, 14, 10, '#f8fafc', '#0f172a');
     outlinedRect(ctx, pxX + 7, pxY + 5, 10, 8, '#f8fafc', '#0f172a');
-    px(ctx, pxX + 8, pxY + 12, 8, 2, '#ef4444'); // red scarf
+    px(ctx, pxX + 8, pxY + 12, 8, 2, '#ef4444');
     px(ctx, pxX + 13, pxY + 13, 3, 4, '#ef4444');
     px(ctx, pxX + 9, pxY + 7, 2, 2, '#09090b');
     px(ctx, pxX + 13, pxY + 7, 2, 2, '#09090b');
-    px(ctx, pxX + 11, pxY + 9, 4, 2, '#f97316'); // carrot nose
-    outlinedRect(ctx, pxX + 7, pxY + 1, 10, 4, '#1e293b', '#000000'); // top hat
+    px(ctx, pxX + 11, pxY + 9, 4, 2, '#f97316');
+    outlinedRect(ctx, pxX + 7, pxY + 1, 10, 4, '#1e293b', '#000000');
     px(ctx, pxX + 5, pxY + 4, 14, 1, '#09090b');
     return;
   }
@@ -1461,6 +1651,7 @@ export function drawTile(
   }
 
   if (kind === 'sink') {
+    drawOvalShadow(ctx, pxX + 12, pxY + 20, 8, 2, 0.28);
     outlinedRect(ctx, pxX + 3, pxY + 3, 18, 16, '#f8fafc', '#0f172a');
     px(ctx, pxX + 6, pxY + 7, 12, 9, '#93c5fd');
     px(ctx, pxX + 11, pxY + 4, 2, 4, '#64748b');
@@ -1468,101 +1659,122 @@ export function drawTile(
   }
 
   if (kind === 'stove') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 22, 9, 2, 0.3);
+    drawOvalShadow(ctx, pxX + 12, pxY + 22, 9, 2, 0.34);
     outlinedRect(ctx, pxX + 2, pxY + 2, 20, 20, '#94a3b8', '#09090b');
     px(ctx, pxX + 4, pxY + 4, 6, 5, '#1e293b');
     px(ctx, pxX + 14, pxY + 4, 6, 5, '#f97316');
+    px(ctx, pxX + 15, pxY + 2, 4, 3, '#e2e8f0'); // saucepan on burner
     px(ctx, pxX + 4, pxY + 12, 16, 8, '#334155');
-    px(ctx, pxX + 6, pxY + 14, 12, 4, '#fb923c'); // warm oven window!
+    px(ctx, pxX + 6, pxY + 14, 12, 4, '#fb923c');
     return;
   }
 
   if (kind === 'fridge') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 22, 8, 2, 0.35);
-    outlinedRect(ctx, pxX + 3, pxY + 1, 18, 22, '#e2e8f0', '#09090b');
-    px(ctx, pxX + 4, pxY + 9, 16, 1, '#64748b');
+    drawOvalShadow(ctx, pxX + 12, pxY + 22, 8, 2, 0.38);
+    outlinedRect(ctx, pxX + 3, pxY + 2, 18, 21, '#e2e8f0', '#09090b');
+    px(ctx, pxX + 4, pxY + 10, 16, 1, '#64748b');
     px(ctx, pxX + 16, pxY + 4, 2, 4, '#64748b');
-    px(ctx, pxX + 16, pxY + 12, 2, 6, '#64748b');
-    px(ctx, pxX + 6, pxY + 4, 3, 3, '#ef4444'); // fridge magnet
-    px(ctx, pxX + 10, pxY + 5, 2, 2, '#3b82f6');
+    px(ctx, pxX + 16, pxY + 13, 2, 6, '#64748b');
+    px(ctx, pxX + 6, pxY + 5, 3, 3, '#ef4444'); // magnets
+    px(ctx, pxX + 10, pxY + 6, 2, 2, '#3b82f6');
+    px(ctx, pxX + 6, pxY + 14, 3, 3, '#facc15');
+    // Compact microwave sitting on top of fridge!
+    outlinedRect(ctx, pxX + 5, pxY - 2, 13, 6, '#cbd5e1', '#09090b');
+    px(ctx, pxX + 7, pxY, 7, 3, '#0f172a');
     return;
   }
 
   if (kind === 'tv') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 21, 9, 2, 0.35);
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 9, 2, 0.38);
     outlinedRect(ctx, pxX + 2, pxY + 4, 20, 17, '#475569', '#09090b');
+    px(ctx, pxX + 4, pxY + 18, 16, 3, '#334155');
     const flicker = Math.sin(timeMs / 180) > 0;
-    px(ctx, pxX + 5, pxY + 7, 14, 10, flicker ? '#0ea5e9' : '#0284c7');
-    px(ctx, pxX + 7, pxY + 9, 5, 2, '#e0f2fe');
+    px(ctx, pxX + 5, pxY + 6, 14, 10, flicker ? '#0ea5e9' : '#0284c7');
+    px(ctx, pxX + 7, pxY + 8, 6, 2, '#e0f2fe');
     return;
   }
 
   if (kind === 'console') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 21, 8, 2, 0.35);
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 8, 2, 0.38);
     outlinedRect(ctx, pxX + 3, pxY + 8, 18, 12, '#4f46e5', '#09090b');
     px(ctx, pxX + 5, pxY + 10, 14, 4, '#cbd5e1');
-    px(ctx, pxX + 6, pxY + 15, 4, 2, '#22c55e'); // power LED
-    px(ctx, pxX + 12, pxY + 15, 6, 3, '#1e293b'); // controller slots
+    px(ctx, pxX + 6, pxY + 15, 4, 2, '#22c55e');
+    px(ctx, pxX + 12, pxY + 15, 6, 3, '#1e293b');
     return;
   }
 
   if (kind === 'pc' || kind === 'desk') {
-    // Detailed Writing Desk with PC Tower, Keyboard & Steaming Mug!
-    drawOvalShadow(ctx, pxX + 12, pxY + 22, 10, 2, 0.35);
-    outlinedRect(ctx, pxX + 1, pxY + 6, 22, 15, '#854d0e', '#09090b');
-    px(ctx, pxX + 2, pxY + 7, 20, 5, '#a16207'); // desk tabletop
-    // Mini PC tower on right
+    // 2.5D RGB Gaming Desk: dual/glowing monitors, RGB tower, keyboard, mouse & coffee mug
+    drawOvalShadow(ctx, pxX + 12, pxY + 22, 10, 2.5, 0.4);
+    outlinedRect(ctx, pxX + 1, pxY + 6, 22, 15, '#78350f', '#09090b');
+    px(ctx, pxX + 2, pxY + 7, 20, 5, '#a16207');
+    px(ctx, pxX + 3, pxY + 17, 18, 3, '#451a03'); // desk front bevel
+    // RGB PC Tower on right
     outlinedRect(ctx, pxX + 16, pxY + 2, 6, 11, '#1e293b', '#000000');
-    px(ctx, pxX + 18, pxY + 4, 2, 2, '#38bdf8');
+    const rgbHue = Math.floor(timeMs / 280 + gx) % 2 === 0;
+    px(ctx, pxX + 18, pxY + 4, 2, 6, rgbHue ? '#38bdf8' : '#ec4899');
     // Keyboard & mouse
     px(ctx, pxX + 4, pxY + 13, 9, 3, '#cbd5e1');
     px(ctx, pxX + 14, pxY + 14, 2, 2, '#e2e8f0');
-    // Coffee mug on left
+    // Steaming mug on left
     outlinedRect(ctx, pxX + 2, pxY + 9, 4, 4, '#f8fafc', '#09090b');
     if (kind === 'pc') {
-      // Glowing monitor
       const pulse = Math.sin(timeMs / 240) > 0;
-      outlinedRect(ctx, pxX + 4, pxY + 1, 12, 10, '#1e293b', '#000000');
-      px(ctx, pxX + 6, pxY + 3, 8, 6, pulse ? '#22d3ee' : '#a855f7');
-      px(ctx, pxX + 7, pxY + 4, 4, 2, '#e0f2fe');
+      // Wide dual-pane glowing screen
+      outlinedRect(ctx, pxX + 2, pxY + 1, 13, 10, '#1e293b', '#000000');
+      px(ctx, pxX + 3, pxY + 3, 5, 6, pulse ? '#22d3ee' : '#a855f7');
+      px(ctx, pxX + 9, pxY + 3, 5, 6, pulse ? '#a855f7' : '#38bdf8');
+      px(ctx, pxX + 4, pxY + 4, 3, 2, '#e0f2fe');
     }
     return;
   }
 
   if (kind === 'rack') {
+    drawOvalShadow(ctx, pxX + 12, pxY + 22, 8, 2, 0.45);
     outlinedRect(ctx, pxX + 4, pxY + 1, 16, 22, '#1e293b', '#000000');
+    px(ctx, pxX + 18, pxY + 2, 2, 20, '#0f172a'); // 2.5D side bevel
     const blink = Math.floor(timeMs / 260 + gx) % 2 === 0;
-    px(ctx, pxX + 6, pxY + 4, 12, 4, '#0f172a');
+    px(ctx, pxX + 6, pxY + 4, 11, 4, '#0f172a');
     px(ctx, pxX + 7, pxY + 5, 3, 2, blink ? '#22d3ee' : '#ef4444');
-    px(ctx, pxX + 12, pxY + 5, 5, 2, '#22c55e');
-    px(ctx, pxX + 6, pxY + 11, 12, 4, '#0f172a');
+    px(ctx, pxX + 12, pxY + 5, 4, 2, '#22c55e');
+    px(ctx, pxX + 6, pxY + 11, 11, 4, '#0f172a');
     px(ctx, pxX + 7, pxY + 12, 4, 2, blink ? '#f59e0b' : '#38bdf8');
+    // Server floor cables
+    px(ctx, pxX + 8, pxY + 21, 8, 2, '#312e81');
     return;
   }
 
   if (kind === 'bench') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 19, 10, 2.5, 0.38);
+    drawOvalShadow(ctx, pxX + 12, pxY + 19, 10, 2.5, 0.4);
     outlinedRect(ctx, pxX + 2, pxY + 6, 20, 11, '#92400e', '#09090b');
     px(ctx, pxX + 3, pxY + 8, 18, 2, '#d97706');
     px(ctx, pxX + 3, pxY + 12, 18, 2, '#b45309');
-    px(ctx, pxX + 4, pxY + 6, 16, 1, '#e2e8f0'); // snow dust on bench
+    px(ctx, pxX + 4, pxY + 6, 16, 1, '#e2e8f0');
     return;
   }
 
   if (kind === 'lamp') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 21, 5, 2, 0.4);
-    outlinedRect(ctx, pxX + 10, pxY + 7, 4, 15, '#334155', '#09090b');
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 5, 2, 0.42);
+    outlinedRect(ctx, pxX + 9, pxY + 18, 6, 4, '#1e293b', '#09090b'); // cast-iron base
+    outlinedRect(ctx, pxX + 10, pxY + 7, 4, 12, '#334155', '#09090b');
     outlinedRect(ctx, pxX + 6, pxY + 2, 12, 7, '#fde047', '#09090b');
     px(ctx, pxX + 8, pxY + 3, 8, 4, '#fef9c3');
+    // Fluttering lamp moth!
+    const mx = Math.round(pxX + 12 + Math.sin(timeMs / 180 + gx) * 7);
+    const my = Math.round(pxY + 4 + Math.cos(timeMs / 140 + gy) * 3);
+    px(ctx, mx, my, 2, 1, '#fef9c3');
     return;
   }
 
   if (kind === 'bin') {
-    drawOvalShadow(ctx, pxX + 12, pxY + 21, 6, 2, 0.35);
-    outlinedRect(ctx, pxX + 6, pxY + 4, 12, 17, '#64748b', '#09090b');
-    px(ctx, pxX + 5, pxY + 3, 14, 3, '#94a3b8');
-    px(ctx, pxX + 9, pxY + 9, 2, 9, '#334155');
-    px(ctx, pxX + 13, pxY + 9, 2, 9, '#334155');
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 6, 2, 0.38);
+    outlinedRect(ctx, pxX + 6, pxY + 5, 12, 16, '#64748b', '#09090b');
+    // Overflowing wrapper + soda can peeking out
+    px(ctx, pxX + 8, pxY + 2, 4, 3, '#ef4444');
+    px(ctx, pxX + 13, pxY + 1, 3, 4, '#f8fafc');
+    px(ctx, pxX + 5, pxY + 4, 14, 3, '#94a3b8');
+    px(ctx, pxX + 9, pxY + 10, 2, 8, '#334155');
+    px(ctx, pxX + 13, pxY + 10, 2, 8, '#334155');
     return;
   }
 
@@ -1570,11 +1782,9 @@ export function drawTile(
     const isFair = kind === 'fair_stall';
     drawOvalShadow(ctx, pxX + 12, pxY + 22, 10, 2.5, 0.4);
     outlinedRect(ctx, pxX + 2, pxY + 2, 20, 20, '#78350f', '#09090b');
-    // Striped market awning
     px(ctx, pxX + 2, pxY + 2, 20, 7, isFair ? '#b91c1c' : '#dc2626');
     px(ctx, pxX + 6, pxY + 2, 4, 7, '#fef3c7');
     px(ctx, pxX + 14, pxY + 2, 4, 7, '#fef3c7');
-    // Fairy string lights along awning edge!
     const twinkle = Math.floor(timeMs / 250 + gx) % 2 === 0;
     px(ctx, pxX + 4, pxY + 8, 2, 2, twinkle ? '#facc15' : '#38bdf8');
     px(ctx, pxX + 11, pxY + 8, 2, 2, twinkle ? '#ef4444' : '#22c55e');
@@ -1698,8 +1908,11 @@ function drawMultiTileObjects(
         px(ctx, rx + Math.round(rw / 2), ry + 9, 1, rh - 11, '#7f1d1d');
         outlinedRect(ctx, rx + 1, ry + 5, 5, rh - 6, '#b91c1c', '#09090b');
         outlinedRect(ctx, rx + rw - 6, ry + 5, 5, rh - 6, '#b91c1c', '#09090b');
-        // Cozy accent throw pillow
+        // Cozy accent throw pillows + wooden legs for 2.5D depth
         outlinedRect(ctx, rx + 7, ry + 8, 6, 5, '#fef08a', '#92400e');
+        outlinedRect(ctx, rx + rw - 14, ry + 8, 6, 5, '#7dd3fc', '#1e3a8a');
+        px(ctx, rx + 2, ry + rh, 3, 2, '#451a03');
+        px(ctx, rx + rw - 5, ry + rh, 3, 2, '#451a03');
       } else if (ch === 'b') {
         // 1x2 Cohesive Bed with Headboard, Pillow & Folded Blanket
         const r = findRectCluster(gx, gy, 'b');
@@ -1708,11 +1921,11 @@ function drawMultiTileObjects(
         const rw = r.w * s - 4;
         const rh = r.h * s - 4;
         drawOvalShadow(ctx, rx + rw / 2, ry + rh, rw / 2, 3, 0.4);
-        outlinedRect(ctx, rx, ry, rw, rh, '#78350f', '#09090b'); // wood frame
-        outlinedRect(ctx, rx + 2, ry + 2, rw - 4, 4, '#92400e', '#09090b'); // headboard
-        outlinedRect(ctx, rx + 3, ry + 7, rw - 6, 9, '#f8fafc', '#1e3a8a'); // pillow
-        outlinedRect(ctx, rx + 2, ry + 16, rw - 4, rh - 18, '#2563eb', '#09090b'); // duvet
-        px(ctx, rx + 2, ry + 16, rw - 4, 4, '#93c5fd'); // folded top blanket
+        outlinedRect(ctx, rx, ry, rw, rh, '#78350f', '#09090b');
+        outlinedRect(ctx, rx + 2, ry + 2, rw - 4, 4, '#92400e', '#09090b');
+        outlinedRect(ctx, rx + 3, ry + 7, rw - 6, 9, '#f8fafc', '#1e3a8a');
+        outlinedRect(ctx, rx + 2, ry + 16, rw - 4, rh - 18, '#2563eb', '#09090b');
+        px(ctx, rx + 2, ry + 16, rw - 4, 4, '#93c5fd');
       } else if (ch === 'a') {
         // Unified 2-Tile Bathtub with Faucet & Rippling Water
         const r = findRectCluster(gx, gy, 'a');
@@ -1725,23 +1938,30 @@ function drawMultiTileObjects(
         const shimmer = Math.floor(timeMs / 280) % 2 === 0;
         px(ctx, rx + 7, ry + 7, 8, 3, shimmer ? '#e0f2fe' : '#bae6fd');
         px(ctx, rx + 24, ry + 11, 10, 3, shimmer ? '#bae6fd' : '#e0f2fe');
-        outlinedRect(ctx, rx + rw - 7, ry + 7, 5, 4, '#facc15', '#78350f'); // brass faucet
+        outlinedRect(ctx, rx + rw - 7, ry + 7, 5, 4, '#facc15', '#78350f');
       } else if (ch === 'S') {
-        // Unified Multi-Tile Library Bookcase (Zero individual box breaks!)
+        // Unified Multi-Tile 2.5D Bookcase + potted plant & golden globe on top
         const r = findRectCluster(gx, gy, 'S');
         const rx = r.x * s - camX + 1;
         const ry = r.y * s - camY + 1;
         const rw = r.w * s - 2;
         const rh = r.h * s - 2;
-        drawOvalShadow(ctx, rx + rw / 2, ry + rh, rw / 2, 2.5, 0.35);
+        drawOvalShadow(ctx, rx + rw / 2, ry + rh, rw / 2, 2.5, 0.38);
         outlinedRect(ctx, rx, ry, rw, rh, '#9c5a2c', '#1a0f07');
+        px(ctx, rx + 1, ry + 1, rw - 2, 2, '#b46e3c');
         px(ctx, rx + 2, ry + 4, rw - 4, 7, '#1a0f07');
         px(ctx, rx + 2, ry + 13, rw - 4, 7, '#1a0f07');
         const cols = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ec4899'];
         for (let bx = rx + 3, i = 0; bx < rx + rw - 5; bx += 3, i++) {
-          if (i % 7 === 0) continue; // divider gap
+          if (i % 7 === 0) continue;
           px(ctx, bx, ry + 5, 2, 6, cols[(i + gx) % cols.length]);
           px(ctx, bx, ry + 14, 2, 6, cols[(i + gy + 2) % cols.length]);
+        }
+        // Small 2.5D potted plant on bookcase corner
+        outlinedRect(ctx, rx + 2, ry - 3, 5, 4, '#b45309', '#09090b');
+        px(ctx, rx + 1, ry - 6, 7, 3, '#22c55e');
+        if (rw > 30) {
+          outlinedRect(ctx, rx + rw - 9, ry - 4, 6, 5, '#38bdf8', '#78350f'); // mini globe
         }
       } else if (ch === 'X') {
         // GRAND 2x2 CHRISTMAS TREE IN FREIBERG CENTER (48x48px!)
@@ -1789,7 +2009,7 @@ function drawMultiTileObjects(
           px(ctx, cx + ox, ry + oy, 3, 3, on ? col : '#fef9c3');
         });
       } else if (ch === 'F') {
-        // Unified 2-Tile Stone Fountain
+        // Unified 2-Tile Stone Fountain with animated sky/tree/lamp water reflection!
         const r = findRectCluster(gx, gy, 'F');
         const rx = r.x * s - camX + 2;
         const ry = r.y * s - camY + 2;
@@ -1799,8 +2019,13 @@ function drawMultiTileObjects(
         outlinedRect(ctx, rx, ry, rw, rh, '#64748b', '#09090b');
         outlinedRect(ctx, rx + 3, ry + 3, rw - 6, rh - 6, '#0284c7', '#0c4a6e');
         const ripple = Math.floor(timeMs / 220) % 2 === 0;
-        px(ctx, rx + 7, ry + 6, rw - 14, rh - 12, ripple ? '#38bdf8' : '#7dd3fc');
+        const waveShift = Math.round(Math.sin(timeMs / 260) * 2);
+        px(ctx, rx + 6, ry + 5, rw - 12, rh - 10, ripple ? '#0ea5e9' : '#0284c7');
+        // Shimmering reflection of Xmas tree & warm lamps inside fountain water
+        px(ctx, rx + 8 + waveShift, ry + 7, 6, 3, 'rgba(250,204,21,0.55)');
+        px(ctx, rx + rw - 15 - waveShift, ry + rh - 11, 7, 3, 'rgba(186,230,253,0.75)');
         px(ctx, rx + rw / 2 - 4, ry + 6, 8, 8, '#e0f2fe');
+        px(ctx, rx + rw / 2 - 2, ry + (ripple ? 4 : 5), 4, 3, '#ffffff');
       } else if (ch === 'G') {
         // Unified Green Fachwerk House (Tschaikowsky 6 exterior)
         const r = findRectCluster(gx, gy, 'G');
@@ -1891,8 +2116,55 @@ export function drawInteractableSprite(
   item: RpgInteractable,
   pxX: number,
   pxY: number,
-  timeMs: number
+  timeMs: number,
+  shanghaiMusicActive = false,
+  tvOffIds?: string[]
 ) {
+  if (item.kind === 'tv' && tvOffIds?.includes(`${item.id}`)) {
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 9, 2, 0.35);
+    outlinedRect(ctx, pxX + 2, pxY + 4, 20, 17, '#334155', '#09090b');
+    px(ctx, pxX + 5, pxY + 7, 14, 10, '#090d16');
+    px(ctx, pxX + 16, pxY + 18, 2, 2, '#ef4444');
+    return;
+  }
+  if (item.kind === 'china_boombox') {
+    const bounce = shanghaiMusicActive ? Math.round(Math.abs(Math.sin(timeMs / 130)) * -2) : 0;
+    drawOvalShadow(ctx, pxX + 12, pxY + 21, 8, 2, 0.38);
+    outlinedRect(ctx, pxX + 3, pxY + 7 + bounce, 18, 12, '#dc2626', '#09090b');
+    px(ctx, pxX + 5, pxY + 10 + bounce, 5, 5, '#09090b');
+    px(ctx, pxX + 14, pxY + 10 + bounce, 5, 5, '#09090b');
+    px(ctx, pxX + 10, pxY + 4 + bounce, 4, 3, '#facc15');
+    return;
+  }
+  if (item.kind === 'horror_door') {
+    outlinedRect(ctx, pxX + 4, pxY + 1, 16, 22, '#78350f', '#09090b');
+    px(ctx, pxX + 7, pxY + 4, 10, 5, '#facc15');
+    px(ctx, pxX + 16, pxY + 12, 2, 3, '#fbbf24');
+    return;
+  }
+  if (item.kind === 'horror_drawer') {
+    outlinedRect(ctx, pxX + 4, pxY + 6, 16, 15, '#5c3317', '#09090b');
+    px(ctx, pxX + 6, pxY + 8, 12, 4, '#78350f');
+    px(ctx, pxX + 11, pxY + 9, 2, 2, '#facc15');
+    px(ctx, pxX + 6, pxY + 14, 12, 4, '#78350f');
+    px(ctx, pxX + 11, pxY + 15, 2, 2, '#facc15');
+    return;
+  }
+  if (
+    item.kind === 'closet' ||
+    item.kind === 'vending' ||
+    item.kind === 'coffee_machine' ||
+    item.kind === 'arcade_cabinet' ||
+    item.kind === 'cctv_monitor' ||
+    item.kind === 'hotel_desk' ||
+    item.kind === 'plane_gate' ||
+    item.kind === 'light_switch'
+  ) {
+    return;
+  }
+  if (drawCustomSpriteTexture(ctx, item.spriteVariant, pxX, pxY)) {
+    return;
+  }
   if (item.spriteVariant === 'puffer') {
     drawPufferNpcSprite(ctx, pxX, pxY, timeMs);
     return;
@@ -1934,6 +2206,19 @@ export function drawInteractableSprite(
   if (drawExpansionNpcSprite(ctx, item.spriteVariant, item.spriteColor, pxX, pxY, timeMs)) {
     return;
   }
+  if (
+    drawWorld3NpcSprite(
+      ctx,
+      item.spriteVariant,
+      item.spriteColor,
+      pxX,
+      pxY,
+      timeMs,
+      shanghaiMusicActive
+    )
+  ) {
+    return;
+  }
 
   if (item.kind === 'car') {
     drawOvalShadow(ctx, pxX + 12, pxY + 21, 10, 2.5, 0.42);
@@ -1944,6 +2229,17 @@ export function drawInteractableSprite(
     px(ctx, pxX + 19, pxY + 11, 3, 3, '#fef08a');
     outlinedRect(ctx, pxX + 3, pxY + 17, 5, 5, '#1e293b', '#000000');
     outlinedRect(ctx, pxX + 16, pxY + 17, 5, 5, '#1e293b', '#000000');
+    return;
+  }
+
+  if (item.kind === 'lore_note') {
+    const pulse = Math.sin(timeMs / 220 + pxX) > 0;
+    drawOvalShadow(ctx, pxX + 12, pxY + 20, 6, 2, 0.42);
+    outlinedRect(ctx, pxX + 5, pxY + 6, 14, 12, '#fef3c7', '#450a0a');
+    px(ctx, pxX + 7, pxY + 9, 9, 2, '#991b1b');
+    px(ctx, pxX + 7, pxY + 12, 7, 1, '#78350f');
+    px(ctx, pxX + 7, pxY + 14, 10, 1, '#78350f');
+    px(ctx, pxX + 15, pxY + 4, 3, 3, pulse ? '#f43f5e' : '#fbbf24');
     return;
   }
 
@@ -2029,7 +2325,164 @@ export function drawInteractableSprite(
 }
 
 // ============================================================================
-// ONESHOT ATMOSPHERIC DYNAMIC LIGHTING, SHADOWS & FLOATING PARTICLES
+// NATIVE 768x480 HD MICRO-DETAIL TEXTURE & MATERIAL PASS (CRISP 1PX DETAILS!)
+// ============================================================================
+function drawHdTileMicroDetails(
+  ctx: CanvasRenderingContext2D,
+  map: RpgMapDefinition,
+  camX2: number,
+  camY2: number,
+  timeMs: number,
+  startCol: number,
+  endCol: number,
+  startRow: number,
+  endRow: number
+) {
+  const s48 = OVERWORLD_TILE;
+  ctx.save();
+
+  for (let gy = startRow; gy <= endRow; gy++) {
+    const row = map.grid[gy] ?? '';
+    for (let gx = startCol; gx <= endCol; gx++) {
+      const ch = row[gx] ?? '#';
+      const tile = CHAR_TO_TILE[ch] ?? 'floor';
+      const x = gx * s48 - camX2;
+      const y = gy * s48 - camY2;
+      const hash = ((gx * 73856093) ^ (gy * 19349663)) >>> 0;
+
+      if (tile === 'wood') {
+        // Fine 32-bit parquet wood grain highlights & plank bevels at native 48x48
+        ctx.fillStyle = 'rgba(255, 234, 198, 0.16)';
+        ctx.fillRect(x + 3, y + 4, 16, 1);
+        ctx.fillRect(x + 25, y + 20, 14, 1);
+        ctx.fillRect(x + 8, y + 36, 19, 1);
+        ctx.fillStyle = 'rgba(56, 28, 10, 0.24)';
+        ctx.fillRect(x, y + 15, s48, 1);
+        ctx.fillRect(x, y + 31, s48, 1);
+        ctx.fillRect(x, y + 47, s48, 1);
+        if (hash % 5 === 0) {
+          ctx.fillStyle = 'rgba(104, 52, 18, 0.28)';
+          ctx.fillRect(x + 18, y + 24, 4, 2);
+        }
+      } else if (tile === 'wall' || tile === 'brick') {
+        // Crisp brick mortar & 2.5D overhang shadow under top cornice
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.fillRect(x, y + 6, s48, 2);
+        ctx.fillRect(x, y + 43, s48, 5);
+        ctx.fillStyle = 'rgba(255, 224, 194, 0.14)';
+        ctx.fillRect(x + 2, y + 9, 19, 1);
+        ctx.fillRect(x + 26, y + 9, 18, 1);
+        ctx.fillRect(x + 11, y + 29, 22, 1);
+      } else if (tile === 'dark_wall') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+        ctx.fillRect(x + 2, y + 10, s48 - 4, 1);
+        ctx.fillStyle = 'rgba(139, 92, 246, 0.14)';
+        ctx.fillRect(x + 6, y + 24, 12, 1);
+        ctx.fillStyle = 'rgba(2, 4, 12, 0.58)';
+        ctx.fillRect(x, y + 43, s48, 5);
+      } else if (tile === 'cobble' || tile === 'platform') {
+        // Chiseled cobblestone edge sheen & frost speckles
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+        ctx.fillRect(x + 3, y + 3, 17, 1);
+        ctx.fillRect(x + 27, y + 3, 16, 1);
+        ctx.fillRect(x + 11, y + 19, 19, 1);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.fillRect(x + 2, y + 14, 18, 1);
+        ctx.fillRect(x + 26, y + 14, 18, 1);
+        ctx.fillRect(x + 10, y + 30, 20, 1);
+        if (tile === 'platform') {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+          ctx.fillRect(x + 2, y + 44, s48 - 4, 2);
+        }
+      } else if (tile === 'road' || tile === 'crosswalk') {
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.fillRect(x + 2, y + 4, s48 - 4, 1);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.fillRect(x, y + 46, s48, 2);
+      } else if (tile === 'water' || tile === 'pool_water') {
+        const wave = Math.round(Math.sin(timeMs / 340 + gx + gy * 0.7) * 4);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.34)';
+        ctx.fillRect(x + 10 + wave, y + 14, 12, 1);
+        ctx.fillRect(x + 22 - wave, y + 32, 14, 1);
+      } else if (tile === 'carpet' || tile === 'dark_carpet') {
+        // Woven fiber thread micro-texture
+        ctx.fillStyle = tile === 'dark_carpet' ? 'rgba(168, 85, 247, 0.15)' : 'rgba(253, 224, 71, 0.14)';
+        for (let ty = 8; ty < s48 - 6; ty += 8) {
+          ctx.fillRect(x + 6 + ((ty + hash) % 5), y + ty, 3, 1);
+          ctx.fillRect(x + 28 + ((ty * 2 + hash) % 7), y + ty + 2, 4, 1);
+        }
+      } else if (tile === 'pc' || tile === 'desk') {
+        // Ultra-sharp dual-screen code lines & subtle OLED screen glass gleam
+        const tick = Math.floor(timeMs / 240 + gx) % 3;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+        ctx.fillRect(x + 7, y + 7 + tick, 6, 1);
+        ctx.fillRect(x + 7, y + 10, 4, 1);
+        ctx.fillRect(x + 19, y + 7, 7, 1);
+        ctx.fillRect(x + 19, y + 11 - tick, 5, 1);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.fillRect(x + 5, y + 3, 22, 2);
+      } else if (tile === 'sofa' || tile === 'bed') {
+        // Soft stitched cushion fold lines at native 48x48
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillRect(x + 6, y + 12, s48 - 12, 1);
+        ctx.fillRect(x + 6, y + 34, s48 - 12, 1);
+      } else if (tile === 'puddle') {
+        // Shimmering sky & neon reflection inside wet street puddle
+        const wave = Math.sin(timeMs / 290 + gx * 1.4 + gy) * 3;
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
+        ctx.fillRect(x + 9, y + 17, 30, 14);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
+        ctx.fillRect(Math.round(x + 15 + wave), y + 21, 9, 1);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.65)';
+        ctx.fillRect(Math.round(x + 21 - wave * 0.7), y + 25, 11, 1);
+      } else if (tile === 'poster') {
+        // Framed wall poster glass diagonal glint
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(x + 12, y + 10, 6, 1);
+        ctx.fillRect(x + 14, y + 12, 5, 1);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.35)';
+        ctx.fillRect(x + 10, y + 38, 28, 2);
+      }
+
+      // 2.5D ambient-occlusion shadows cast southward/eastward onto walkable floor tiles
+      if (!SOLID_TILES.has(tile)) {
+        const northChar = gy > 0 ? map.grid[gy - 1]?.[gx] ?? '' : '';
+        const westChar = gx > 0 ? row[gx - 1] ?? '' : '';
+        const northTile = northChar ? CHAR_TO_TILE[northChar] ?? 'floor' : null;
+        const westTile = westChar ? CHAR_TO_TILE[westChar] ?? 'floor' : null;
+        const northElevated = Boolean(
+          northTile &&
+            (northTile === 'wall' ||
+              northTile === 'brick' ||
+              northTile === 'dark_wall' ||
+              northTile === 'house' ||
+              northTile === 'green_house' ||
+              northTile === 'kebab_facade' ||
+              northTile === 'shelf' ||
+              northTile === 'arcade_cabinet' ||
+              northTile === 'vending' ||
+              northTile === 'rack')
+        );
+        const westElevated = Boolean(
+          westTile &&
+            (westTile === 'wall' ||
+              westTile === 'brick' ||
+              westTile === 'dark_wall' ||
+              westTile === 'house' ||
+              westTile === 'green_house')
+        );
+        if (northElevated || westElevated) {
+          drawTile25dElevationShadow(ctx, x, y, s48, northElevated, westElevated);
+        }
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// ONESHOT ATMOSPHERIC DYNAMIC LIGHTING, SHADOWS & FLOATING PARTICLES (768x480)
 // ============================================================================
 function drawOneShotAtmosphere(
   ctx: CanvasRenderingContext2D,
@@ -2039,52 +2492,81 @@ function drawOneShotAtmosphere(
   heroX: number,
   heroY: number,
   timeMs: number,
-  timeOfDay: RpgTimeOfDay = 'evening'
+  timeOfDay: RpgTimeOfDay = 'evening',
+  facing: RpgDirection = 'down',
+  extra?: OverworldExtraFx
 ) {
   const lightCanvas = getLightCanvas();
-  const s = TILE_SIZE;
-  const heroScreenX = heroX * s - camX + 12;
-  const heroScreenY = heroY * s - camY + 8;
+  const s = OVERWORLD_TILE; // 48px native HD tile!
+  const camX2 = camX * 2;
+  const camY2 = camY * 2;
+  const heroScreenX = heroX * s - camX2 + 24;
+  const heroScreenY = heroY * s - camY2 + 16;
   const isNightNeon = timeOfDay === 'night_neon';
+  const isArchives = map.theme === 'archives' || map.theme === 'horror_hotel' || Boolean(extra?.lightsOff);
+  const flashlightActive = Boolean(extra?.flashlightOn);
+  const rushFlicker = Boolean(extra?.rushFlicker);
 
   type LightSource = { x: number; y: number; r: number; tint: string; alpha: number };
   const lights: LightSource[] = [
-    // Subtle personal aura around hero so exploration stays readable
     {
       x: heroScreenX,
       y: heroScreenY,
-      r: isNightNeon ? 64 : 58,
-      tint: isNightNeon ? 'rgba(196, 181, 253, 0.12)' : 'rgba(255, 232, 190, 0.08)',
-      alpha: 0.92,
+      r: isArchives ? (flashlightActive ? 92 : 52) : isNightNeon ? 128 : 116,
+      tint: isArchives
+        ? flashlightActive
+          ? 'rgba(254, 240, 138, 0.18)'
+          : 'rgba(139, 92, 246, 0.09)'
+        : isNightNeon
+        ? 'rgba(196, 181, 253, 0.14)'
+        : 'rgba(255, 232, 190, 0.09)',
+      alpha: isArchives && !flashlightActive ? 0.68 : 0.92,
     },
   ];
 
   // Scan visible tiles for lights (windows, street lamps, Christmas Tree, fair stalls, TV, dark room PC)
-  const startCol = Math.max(0, Math.floor(camX / s));
-  const endCol = Math.min(map.width - 1, Math.ceil((camX + CANVAS_W) / s));
-  const startRow = Math.max(0, Math.floor(camY / s));
-  const endRow = Math.min(map.height - 1, Math.ceil((camY + CANVAS_H) / s));
+  const startCol = Math.max(0, Math.floor(camX2 / s));
+  const endCol = Math.min(map.width - 1, Math.ceil((camX2 + OVERWORLD_W) / s));
+  const startRow = Math.max(0, Math.floor(camY2 / s));
+  const endRow = Math.min(map.height - 1, Math.ceil((camY2 + OVERWORLD_H) / s));
 
   for (let gy = startRow; gy <= endRow; gy++) {
     for (let gx = startCol; gx <= endCol; gx++) {
       const ch = map.grid[gy]?.[gx] ?? '#';
-      const lx = gx * s - camX + 12;
-      const ly = gy * s - camY + 12;
+      const lx = gx * s - camX2 + 24;
+      const ly = gy * s - camY2 + 24;
+
+      if (rushFlicker && Math.floor(timeMs / 65 + gx) % 2 === 0) {
+        continue;
+      }
 
       if (ch === 'l') {
         const lampPulse = 0.94 + Math.sin(timeMs / 420 + gx) * 0.06;
         lights.push({
           x: lx,
           y: ly,
-          r: (isNightNeon ? 74 : 64) * lampPulse,
+          r: (isNightNeon ? 148 : 128) * lampPulse,
           tint: isNightNeon ? 'rgba(253, 210, 98, 0.30)' : 'rgba(253, 210, 98, 0.24)',
           alpha: 1,
+        });
+      } else if (ch === '1' || ch === '3' || ch === '(' || ch === '<') {
+        lights.push({
+          x: lx,
+          y: ly,
+          r: ch === '<' ? 152 : 108,
+          tint:
+            ch === '('
+              ? 'rgba(34, 197, 94, 0.25)'
+              : ch === '<'
+              ? 'rgba(236, 72, 153, 0.28)'
+              : 'rgba(56, 189, 248, 0.24)',
+          alpha: 0.9,
         });
       } else if (ch === 'H' || ch === 'G') {
         lights.push({
           x: lx,
-          y: ly + 6,
-          r: isNightNeon ? 52 : 44,
+          y: ly + 12,
+          r: isNightNeon ? 104 : 88,
           tint: isNightNeon ? 'rgba(251, 191, 36, 0.22)' : 'rgba(251, 191, 36, 0.16)',
           alpha: isNightNeon ? 0.88 : 0.78,
         });
@@ -2092,8 +2574,8 @@ function drawOneShotAtmosphere(
         const signFlicker = 0.9 + Math.sin(timeMs / 170 + gx) * 0.1;
         lights.push({
           x: lx,
-          y: ly + 6,
-          r: (isNightNeon ? 62 : 54) * signFlicker,
+          y: ly + 12,
+          r: (isNightNeon ? 124 : 108) * signFlicker,
           tint: isNightNeon ? 'rgba(249, 115, 22, 0.30)' : 'rgba(249, 115, 22, 0.22)',
           alpha: 0.95,
         });
@@ -2101,8 +2583,8 @@ function drawOneShotAtmosphere(
         const neonSignPulse = 0.92 + Math.sin(timeMs / 160 + gx) * 0.08;
         lights.push({
           x: lx,
-          y: ly + 12,
-          r: (isNightNeon ? 72 : 64) * neonSignPulse,
+          y: ly + 24,
+          r: (isNightNeon ? 144 : 128) * neonSignPulse,
           tint: isNightNeon ? 'rgba(239, 68, 68, 0.32)' : 'rgba(239, 68, 68, 0.24)',
           alpha: 0.98,
         });
@@ -2111,7 +2593,7 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: (isNightNeon ? 70 : 62) * grillPulse,
+          r: (isNightNeon ? 140 : 124) * grillPulse,
           tint: isNightNeon ? 'rgba(251, 146, 60, 0.32)' : 'rgba(251, 146, 60, 0.26)',
           alpha: 1,
         });
@@ -2119,7 +2601,7 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: isNightNeon ? 56 : 50,
+          r: isNightNeon ? 112 : 100,
           tint: isNightNeon ? 'rgba(251, 146, 60, 0.25)' : 'rgba(251, 146, 60, 0.20)',
           alpha: 0.92,
         });
@@ -2128,7 +2610,7 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: (isNightNeon ? 72 : 62) * pulse,
+          r: (isNightNeon ? 144 : 124) * pulse,
           tint: isNightNeon ? 'rgba(250, 204, 21, 0.26)' : 'rgba(250, 204, 21, 0.18)',
           alpha: 0.98,
         });
@@ -2136,17 +2618,16 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: isNightNeon ? 52 : 44,
+          r: isNightNeon ? 104 : 88,
           tint: isNightNeon ? 'rgba(56, 189, 248, 0.24)' : 'rgba(56, 189, 248, 0.16)',
           alpha: 0.88,
         });
       } else if (ch === 'p') {
-        // Blue-violet neon PC monitor glow (Dark Room signature OneShot vibe)
         const neonPulse = 0.9 + Math.sin(timeMs / 320) * 0.1;
         lights.push({
           x: lx,
           y: ly,
-          r: (isNightNeon ? 88 : 78) * neonPulse,
+          r: (isNightNeon ? 176 : 156) * neonPulse,
           tint: isNightNeon ? 'rgba(139, 92, 246, 0.36)' : 'rgba(139, 92, 246, 0.28)',
           alpha: 1,
         });
@@ -2154,15 +2635,15 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: isNightNeon ? 48 : 42,
+          r: isNightNeon ? 96 : 84,
           tint: isNightNeon ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.16)',
           alpha: 0.84,
         });
       } else if (ch === '8') {
         lights.push({
           x: lx,
-          y: ly - 2,
-          r: 68,
+          y: ly - 4,
+          r: 136,
           tint: 'rgba(239, 68, 68, 0.28)',
           alpha: 0.96,
         });
@@ -2170,16 +2651,40 @@ function drawOneShotAtmosphere(
         lights.push({
           x: lx,
           y: ly,
-          r: 72,
+          r: 144,
           tint: 'rgba(250, 204, 21, 0.28)',
           alpha: 0.96,
         });
-      } else if (map.theme === 'interior_warm' && gy === 0 && (gx === 3 || gx === 8 || gx === 11)) {
-        // Warm light beam from apartment windows
+      } else if (ch === '2' || ch === '4' || ch === '7' || ch === 'P' || ch === '0') {
+        const colTint =
+          ch === '2' || ch === '4'
+            ? 'rgba(34, 197, 94, 0.24)'
+            : ch === '7' || ch === 'P'
+            ? 'rgba(56, 189, 248, 0.26)'
+            : 'rgba(236, 72, 153, 0.26)';
         lights.push({
           x: lx,
-          y: ly + 22,
-          r: isNightNeon ? 64 : 58,
+          y: ly,
+          r: ch === '0' ? 152 : 112,
+          tint: colTint,
+          alpha: 0.92,
+        });
+      } else if (ch === ':') {
+        const flickerOn = Math.floor(timeMs / 170 + gx * 3) % 7 !== 0;
+        if (flickerOn) {
+          lights.push({
+            x: lx,
+            y: ly,
+            r: 96,
+            tint: 'rgba(253, 224, 71, 0.22)',
+            alpha: 0.85,
+          });
+        }
+      } else if (map.theme === 'interior_warm' && gy === 0 && (gx === 3 || gx === 8 || gx === 11)) {
+        lights.push({
+          x: lx,
+          y: ly + 44,
+          r: isNightNeon ? 128 : 116,
           tint: isNightNeon ? 'rgba(147, 197, 253, 0.22)' : 'rgba(254, 240, 138, 0.18)',
           alpha: 0.95,
         });
@@ -2189,55 +2694,66 @@ function drawOneShotAtmosphere(
 
   // Oretm Boss eerie cyan-violet aura in Dark Room
   if (map.id === 'tschaikowsky') {
-    const oretmX = 17 * s - camX + 12;
-    const oretmY = 4 * s - camY + 12;
+    const oretmX = 17 * s - camX2 + 24;
+    const oretmY = 4 * s - camY2 + 24;
     lights.push({
       x: oretmX,
       y: oretmY,
-      r: isNightNeon ? 82 : 72,
+      r: isNightNeon ? 164 : 144,
       tint: isNightNeon ? 'rgba(56, 189, 248, 0.30)' : 'rgba(56, 189, 248, 0.22)',
       alpha: 0.96,
     });
   }
 
-  // Darkness mask layer with soft light cutouts (OneShot atmosphere)
+  // Native 768x480 Darkness mask layer with smooth radial light cutouts
   if (lightCanvas) {
     const lctx = lightCanvas.getContext('2d');
     if (lctx) {
-      lctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-      const baseDarkAlpha = isNightNeon
-        ? map.theme === 'winter_town' || map.theme === 'zhenya_yard' || map.theme === 'skate_park'
-          ? 0.50
-          : map.theme === 'kaufland' || map.theme === 'school' || map.theme === 'pool'
-          ? 0.24
+      lctx.imageSmoothingEnabled = false;
+      lctx.clearRect(0, 0, OVERWORLD_W, OVERWORLD_H);
+      const baseDarkAlpha = extra?.lightsOff
+        ? 0.88
+        : map.theme === 'horror_hotel'
+        ? rushFlicker
+          ? 0.92
+          : 0.72
+        : map.theme === 'archives'
+        ? 0.86
+        : map.theme === 'stairwell'
+        ? 0.42
+        : isNightNeon
+        ? map.theme === 'winter_town' || map.theme === 'zhenya_yard' || map.theme === 'skate_park' || map.theme === 'station' || map.theme === 'shanghai' || map.theme === 'newyork'
+          ? 0.48
+          : map.theme === 'kaufland' || map.theme === 'school' || map.theme === 'pool' || map.theme === 'dresden_mall' || map.theme === 'dresden_airport'
+          ? 0.2
           : 0.44
-        : map.theme === 'winter_town' || map.theme === 'zhenya_yard' || map.theme === 'skate_park'
-        ? 0.26
-        : map.theme === 'kaufland' || map.theme === 'school' || map.theme === 'pool'
-        ? 0.12
+        : map.theme === 'winter_town' || map.theme === 'zhenya_yard' || map.theme === 'skate_park' || map.theme === 'station' || map.theme === 'dresden_center'
+        ? 0.22
+        : map.theme === 'kaufland' || map.theme === 'school' || map.theme === 'pool' || map.theme === 'dresden_mall' || map.theme === 'dresden_airport' || map.theme === 'madrid' || map.theme === 'istanbul' || map.theme === 'almaty'
+        ? 0.1
         : 0.24;
 
       lctx.globalCompositeOperation = 'source-over';
-      lctx.fillStyle = isNightNeon
+      lctx.fillStyle = isArchives
+        ? `rgba(2, 3, 10, ${baseDarkAlpha})`
+        : isNightNeon
         ? `rgba(8, 7, 28, ${baseDarkAlpha})`
         : `rgba(8, 11, 26, ${baseDarkAlpha})`;
-      lctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      lctx.fillRect(0, 0, OVERWORLD_W, OVERWORLD_H);
 
-      // Deepen shadow inside Dark Room of Чайковского 6
       if (map.darkZone) {
         const dz = map.darkZone;
-        const dx1 = dz.x1 * s - camX;
-        const dy1 = dz.y1 * s - camY;
+        const dx1 = dz.x1 * s - camX2;
+        const dy1 = dz.y1 * s - camY2;
         const dw = (dz.x2 - dz.x1 + 1) * s;
         const dh = (dz.y2 - dz.y1 + 1) * s;
         lctx.fillStyle = isNightNeon ? 'rgba(3, 2, 18, 0.54)' : 'rgba(2, 3, 12, 0.45)';
         lctx.fillRect(dx1, dy1, dw, dh);
       }
 
-      // Soft radial cutouts for every light source
       lctx.globalCompositeOperation = 'destination-out';
       for (const ls of lights) {
-        const g = lctx.createRadialGradient(ls.x, ls.y, 4, ls.x, ls.y, ls.r);
+        const g = lctx.createRadialGradient(ls.x, ls.y, 8, ls.x, ls.y, ls.r);
         g.addColorStop(0, `rgba(0,0,0,${ls.alpha})`);
         g.addColorStop(0.55, `rgba(0,0,0,${ls.alpha * 0.48})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -2247,53 +2763,236 @@ function drawOneShotAtmosphere(
         lctx.fill();
       }
 
+      if (flashlightActive) {
+        const angle =
+          facing === 'right'
+            ? 0
+            : facing === 'down'
+            ? Math.PI / 2
+            : facing === 'left'
+            ? Math.PI
+            : -Math.PI / 2;
+        const coneLen = 264;
+        const spread = 0.48;
+        const coneGrad = lctx.createRadialGradient(heroScreenX, heroScreenY, 16, heroScreenX, heroScreenY, coneLen);
+        coneGrad.addColorStop(0, 'rgba(0,0,0,0.98)');
+        coneGrad.addColorStop(0.7, 'rgba(0,0,0,0.75)');
+        coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = coneGrad;
+        lctx.beginPath();
+        lctx.moveTo(heroScreenX, heroScreenY);
+        lctx.arc(heroScreenX, heroScreenY, coneLen, angle - spread, angle + spread);
+        lctx.closePath();
+        lctx.fill();
+      }
+
       ctx.drawImage(lightCanvas, 0, 0);
     }
   }
 
-  // Soft additive warm/neon glow blooms on top
+  // Native 768x480 Volumetric diagonal window light rays & warm lamp cones
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  for (let gy = startRow; gy <= endRow; gy++) {
+    for (let gx = startCol; gx <= endCol; gx++) {
+      const ch = map.grid[gy]?.[gx] ?? '#';
+      const lx = gx * s - camX2 + 24;
+      const ly = gy * s - camY2 + 24;
+      if (map.theme === 'interior_warm' && gy === 0 && (gx === 3 || gx === 8 || gx === 11)) {
+        const beamGrad = ctx.createLinearGradient(lx, ly, lx + 52, ly + 124);
+        beamGrad.addColorStop(0, isNightNeon ? 'rgba(147,197,253,0.16)' : 'rgba(254,240,138,0.20)');
+        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(lx - 14, ly + 12);
+        ctx.lineTo(lx + 14, ly + 12);
+        ctx.lineTo(lx + 68, ly + 128);
+        ctx.lineTo(lx + 20, ly + 128);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ch === 'l') {
+        const coneGrad = ctx.createLinearGradient(lx, ly - 8, lx, ly + 84);
+        coneGrad.addColorStop(0, 'rgba(253,224,71,0.18)');
+        coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(lx - 10, ly - 4);
+        ctx.lineTo(lx + 10, ly - 4);
+        ctx.lineTo(lx + 48, ly + 84);
+        ctx.lineTo(lx - 48, ly + 84);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ch === '8') {
+        const lanternGlow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 92);
+        lanternGlow.addColorStop(0, 'rgba(239,68,68,0.22)');
+        lanternGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = lanternGlow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 92, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ch === '@') {
+        const neonGraffiti = ctx.createRadialGradient(lx, ly + 20, 4, lx, ly + 20, 88);
+        neonGraffiti.addColorStop(0, 'rgba(236,72,153,0.14)');
+        neonGraffiti.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = neonGraffiti;
+        ctx.beginPath();
+        ctx.arc(lx, ly + 20, 88, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   for (const ls of lights) {
-    const g = ctx.createRadialGradient(ls.x, ls.y, 2, ls.x, ls.y, ls.r * 0.88);
+    const g = ctx.createRadialGradient(ls.x, ls.y, 4, ls.x, ls.y, ls.r * 0.92);
     g.addColorStop(0, ls.tint);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(ls.x, ls.y, ls.r * 0.88, 0, Math.PI * 2);
+    ctx.arc(ls.x, ls.y, ls.r * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (flashlightActive) {
+    const angle =
+      facing === 'right'
+        ? 0
+        : facing === 'down'
+        ? Math.PI / 2
+        : facing === 'left'
+        ? Math.PI
+        : -Math.PI / 2;
+    const coneLen = 256;
+    const g = ctx.createRadialGradient(heroScreenX, heroScreenY, 12, heroScreenX, heroScreenY, coneLen);
+    g.addColorStop(0, 'rgba(254, 240, 138, 0.24)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(heroScreenX, heroScreenY);
+    ctx.arc(heroScreenX, heroScreenY, coneLen, angle - 0.44, angle + 0.44);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
 
-  // Floating particles: Snowflakes outside, gentle dust/light motes indoors
+  // Exterior multi-layer parallax twilight skyline, 2.5D abyss edge depth & winter stars
+  if (
+    map.theme === 'winter_town' ||
+    map.theme === 'zhenya_yard' ||
+    map.theme === 'skate_park' ||
+    map.theme === 'station' ||
+    map.theme === 'dresden_center' ||
+    map.theme === 'shanghai' ||
+    map.theme === 'newyork'
+  ) {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 96);
+    skyGrad.addColorStop(0, isNightNeon ? 'rgba(30, 27, 75, 0.38)' : 'rgba(56, 189, 248, 0.16)');
+    skyGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, OVERWORLD_W, 96);
+    for (let st = 0; st < 24; st++) {
+      const starX = Math.round(((st * 67 - camX2 * 0.18) % OVERWORLD_W + OVERWORLD_W) % OVERWORLD_W);
+      const starY = ((st * 19) % 42) + 4;
+      const twinkle = 0.28 + Math.abs(Math.sin(timeMs / 700 + st)) * 0.52;
+      ctx.fillStyle = `rgba(224, 242, 254, ${twinkle})`;
+      ctx.fillRect(starX, starY, st % 3 === 0 ? 2 : 1, st % 3 === 0 ? 2 : 1);
+    }
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+    ctx.lineWidth = 1.5;
+    for (let wire = 0; wire < 2; wire++) {
+      ctx.beginPath();
+      const wy = 34 + wire * 14;
+      ctx.moveTo(0, wy);
+      ctx.quadraticCurveTo(OVERWORLD_W * 0.5, wy + 24, OVERWORLD_W, wy - 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 2.5D abyssal edge gradient for deep / cliffside / rooftop / Archive levels
+  if (map.theme === 'archives' || map.theme === 'stairwell' || map.theme === 'horror_hotel' || extra?.lookoutLabel) {
+    const abyssBot = ctx.createLinearGradient(0, OVERWORLD_H - 84, 0, OVERWORLD_H);
+    abyssBot.addColorStop(0, 'rgba(0,0,0,0)');
+    abyssBot.addColorStop(1, 'rgba(2, 4, 14, 0.74)');
+    ctx.fillStyle = abyssBot;
+    ctx.fillRect(0, OVERWORLD_H - 84, OVERWORLD_W, 84);
+  }
+
+  // Floating glowing particles (OneShot bloom fireflies / cyber-motes / winter snow at 768x480)
+  ctx.save();
   if (map.theme === 'winter_town' || map.theme === 'zhenya_yard' || map.theme === 'skate_park') {
-    for (let i = 0; i < 46; i++) {
-      const speed = 18 + (i % 4) * 7;
-      const sx = ((i * 59 + timeMs * (0.012 + (i % 3) * 0.004) + Math.sin(timeMs / 900 + i) * 14) % (CANVAS_W + 16)) - 8;
-      const sy = ((i * 37 + (timeMs / 1000) * speed) % (CANVAS_H + 12)) - 6;
-      const sz = i % 5 === 0 ? 2 : 1;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.9)' : 'rgba(203, 213, 225, 0.74)';
+    for (let i = 0; i < 64; i++) {
+      const speed = 34 + (i % 4) * 14;
+      const sx = ((i * 97 + timeMs * (0.022 + (i % 3) * 0.008) + Math.sin(timeMs / 900 + i) * 24) % (OVERWORLD_W + 24)) - 12;
+      const sy = ((i * 57 + (timeMs / 1000) * speed) % (OVERWORLD_H + 18)) - 9;
+      const sz = i % 5 === 0 ? 3 : 2;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(203, 213, 225, 0.78)';
       ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
     }
   } else {
-    for (let i = 0; i < 26; i++) {
-      const pxPos = ((i * 67 + Math.sin(timeMs / 1400 + i * 2) * 18) % (CANVAS_W - 8)) + 4;
-      const pyPos = ((i * 41 - (timeMs / 1000) * (7 + (i % 3) * 3)) % CANVAS_H + CANVAS_H) % CANVAS_H;
-      const inDark = map.darkZone && (pxPos + camX) / s >= map.darkZone.x1;
-      const pulse = 0.32 + Math.abs(Math.sin(timeMs / 650 + i)) * 0.45;
-      ctx.fillStyle = inDark || isNightNeon
-        ? `rgba(139, 92, 246, ${pulse})`
-        : `rgba(254, 240, 138, ${pulse * 0.85})`;
-      ctx.fillRect(Math.round(pxPos), Math.round(pyPos), i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+    for (let i = 0; i < 36; i++) {
+      const pxPos = ((i * 117 + Math.sin(timeMs / 1400 + i * 2) * 32) % (OVERWORLD_W - 16)) + 8;
+      const pyPos = ((i * 73 - (timeMs / 1000) * (14 + (i % 3) * 6)) % OVERWORLD_H + OVERWORLD_H) % OVERWORLD_H;
+      const inDark = map.darkZone && (pxPos + camX2) / s >= map.darkZone.x1;
+      const pulse = 0.36 + Math.abs(Math.sin(timeMs / 650 + i)) * 0.5;
+      const isCyan = map.theme === 'archives' || map.theme === 'shanghai' || inDark;
+      const glowColor = isCyan ? '#22d3ee' : isNightNeon ? '#c084fc' : '#fde047';
+      ctx.shadowBlur = i % 3 === 0 ? 10 : 4;
+      ctx.shadowColor = glowColor;
+      ctx.fillStyle = isCyan
+        ? `rgba(34, 211, 238, ${pulse})`
+        : isNightNeon
+        ? `rgba(192, 132, 252, ${pulse})`
+        : `rgba(254, 240, 138, ${pulse * 0.88})`;
+      const dotSz = i % 4 === 0 ? 3 : 2;
+      ctx.fillRect(Math.round(pxPos), Math.round(pyPos), dotSz, dotSz);
     }
+  }
+  ctx.restore();
+
+  // Subtle screen-edge radial vignette (OneShot atmospheric framing)
+  const vig = ctx.createRadialGradient(
+    OVERWORLD_W * 0.5,
+    OVERWORLD_H * 0.5,
+    OVERWORLD_W * 0.28,
+    OVERWORLD_W * 0.5,
+    OVERWORLD_H * 0.5,
+    OVERWORLD_W * 0.68
+  );
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, isArchives ? 'rgba(2, 3, 12, 0.56)' : 'rgba(4, 6, 18, 0.32)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, OVERWORLD_W, OVERWORLD_H);
+
+  // Crisp OneShot digital cyber corner frame in dark/cyber zones
+  if (map.theme === 'archives' || map.theme === 'shanghai' || map.theme === 'office_studio' || Boolean(map.darkZone)) {
+    ctx.save();
+    ctx.strokeStyle = map.theme === 'shanghai' ? 'rgba(236, 72, 153, 0.42)' : 'rgba(56, 189, 248, 0.38)';
+    ctx.lineWidth = 1.5;
+    const m = 10;
+    const arm = 28;
+    ctx.beginPath();
+    ctx.moveTo(m, m + arm); ctx.lineTo(m, m); ctx.lineTo(m + arm, m);
+    ctx.moveTo(OVERWORLD_W - m - arm, m); ctx.lineTo(OVERWORLD_W - m, m); ctx.lineTo(OVERWORLD_W - m, m + arm);
+    ctx.moveTo(m, OVERWORLD_H - m - arm); ctx.lineTo(m, OVERWORLD_H - m); ctx.lineTo(m + arm, OVERWORLD_H - m);
+    ctx.moveTo(OVERWORLD_W - m - arm, OVERWORLD_H - m); ctx.lineTo(OVERWORLD_W - m, OVERWORLD_H - m); ctx.lineTo(OVERWORLD_W - m, OVERWORLD_H - m - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (map.theme === 'shanghai' && extra?.shanghaiMusicActive) {
+    drawShanghaiCelebrationFx(ctx, OVERWORLD_W, OVERWORLD_H, timeMs);
   }
 }
 
 // ============================================================================
-// OVERWORLD FULL SCENE RENDERER
+// OVERWORLD FULL SCENE RENDERER (NATIVE 768x480 16/32-BIT HYBRID ENGINE)
 // ============================================================================
 export interface OverworldExtraFx {
   camOverride?: { x: number; y: number } | null;
+  camZoom?: number;
+  shakeX?: number;
+  shakeY?: number;
+  fadeAlpha?: number;
   drivingCar?: { x: number; y: number; dir: RpgDirection; color: string } | null;
   polizeiCar?: { active: boolean; x: number; y: number } | null;
   rocketAnim?: {
@@ -2304,6 +3003,30 @@ export interface OverworldExtraFx {
     targetY: number;
     progress: number;
   } | null;
+  trafficLightPhase?: 'red' | 'yellow' | 'green';
+  trafficCars?: Array<{
+    id: string;
+    x: number;
+    y: number;
+    dir: 'left' | 'right';
+    color: string;
+    braking: boolean;
+    bubbleText?: string;
+  }>;
+  dustParticles?: Array<{ x: number; y: number; lifeRatio: number }>;
+  cratePositions?: Array<{ id: string; x: number; y: number }>;
+  solvedPuzzles?: string[];
+  flashlightOn?: boolean;
+  archiveShadow?: { x: number; y: number } | null;
+  lightsOff?: boolean;
+  tvOffIds?: string[];
+  isHidingInCloset?: boolean;
+  rushFlicker?: boolean;
+  rushEntity?: { active: boolean; x: number; y: number } | null;
+  screechEntity?: { active: boolean; x: number; y: number } | null;
+  horrorDoorNumber?: number;
+  shanghaiMusicActive?: boolean;
+  lookoutLabel?: string | null;
 }
 
 export function drawOverworldScene(
@@ -2320,8 +3043,21 @@ export function drawOverworldScene(
   extra?: OverworldExtraFx
 ) {
   ensureZhenyaSpriteLoaded();
+  ensureDenisSpriteLoaded();
+  ensureDenisExeSpriteLoaded();
   ctx.imageSmoothingEnabled = false;
-  px(ctx, 0, 0, CANVAS_W, CANVAS_H, '#07090e');
+  px(ctx, 0, 0, OVERWORLD_W, OVERWORLD_H, '#07090e');
+
+  const zoom = extra?.camZoom && Number.isFinite(extra.camZoom) ? Math.max(0.85, Math.min(1.6, extra.camZoom)) : 1;
+  const shakeX = (extra?.shakeX ?? 0) * 2;
+  const shakeY = (extra?.shakeY ?? 0) * 2;
+
+  ctx.save();
+  if (zoom !== 1 || shakeX !== 0 || shakeY !== 0) {
+    ctx.translate(OVERWORLD_W / 2 + shakeX, OVERWORLD_H / 2 + shakeY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-OVERWORLD_W / 2, -OVERWORLD_H / 2);
+  }
 
   const worldW = map.width * TILE_SIZE;
   const worldH = map.height * TILE_SIZE;
@@ -2341,6 +3077,14 @@ export function drawOverworldScene(
   const endCol = Math.min(map.width - 1, Math.ceil((camX + CANVAS_W) / TILE_SIZE));
   const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
   const endRow = Math.min(map.height - 1, Math.ceil((camY + CANVAS_H) / TILE_SIZE));
+  const solvedList = extra?.solvedPuzzles ?? [];
+  const doorUnlocked = solvedList.includes('archive_door_unlocked') || solvedList.includes('archives_crates_solved');
+  const leverActive = solvedList.includes('archive_lever_on');
+
+  // Layer 1: Crisp 2x-scaled 16-bit base tiles & multi-tile architecture/furniture
+  ctx.save();
+  ctx.scale(2, 2);
+  ctx.imageSmoothingEnabled = false;
 
   for (let gy = startRow; gy <= endRow; gy++) {
     const row = map.grid[gy] ?? '';
@@ -2363,21 +3107,55 @@ export function drawOverworldScene(
         gy * TILE_SIZE - camY,
         timeMs,
         map.theme,
-        isDark
+        isDark,
+        extra?.trafficLightPhase ?? 'green',
+        doorUnlocked,
+        leverActive,
+        {
+          tvOffIds: extra?.tvOffIds,
+          lightsOff: extra?.lightsOff,
+          isHidingInCloset: extra?.isHidingInCloset,
+          horrorDoorNumber: extra?.horrorDoorNumber,
+          shanghaiMusicActive: extra?.shanghaiMusicActive,
+        }
       );
     }
   }
 
-  // Cohesive Multi-Tile Furniture, Rugs with Fringe, Christmas Tree, Green House
   drawMultiTileObjects(ctx, map, camX, camY, timeMs);
+  ctx.restore();
 
-  // Depth-sorted Entities + Hero
+  // Layer 2: Native 768x480 HD micro-detail textures (grain, mortar, posters, puddles, OLED monitors)
+  drawHdTileMicroDetails(ctx, map, camX * 2, camY * 2, timeMs, startCol, endCol, startRow, endRow);
+
+  // Layer 3: Crisp 2x-scaled Y-sorted characters, crates, dust & town vehicles
+  ctx.save();
+  ctx.scale(2, 2);
+  ctx.imageSmoothingEnabled = false;
+
+  if (extra?.cratePositions?.length) {
+    for (const c of extra.cratePositions) {
+      const chUnder = map.grid[Math.round(c.y)]?.[Math.round(c.x)] ?? '.';
+      const onPlate = CHAR_TO_TILE[chUnder] === 'pressure_plate';
+      drawPushCrateSprite(ctx, c.x * TILE_SIZE - camX, c.y * TILE_SIZE - camY, onPlate);
+    }
+  }
+
+  if (extra?.dustParticles?.length) {
+    for (const p of extra.dustParticles) {
+      drawDustPuffParticle(ctx, p.x * TILE_SIZE - camX, p.y * TILE_SIZE - camY, p.lifeRatio);
+    }
+  }
+
   const visibleEntities = map.interactables.filter((item) => {
     if (item.bossId) {
       const bSpec = RPG_BOSSES[item.bossId];
       if (!bSpec.isRepeatable && defeatedBosses.includes(item.bossId)) {
         return false;
       }
+    }
+    if (item.kind === 'flashlight_pickup' && solvedList.includes('picked_up_flashlight')) {
+      return false;
     }
     return true;
   });
@@ -2398,6 +3176,9 @@ export function drawOverworldScene(
 
   for (const entry of queue) {
     if (entry.type === 'hero') {
+      if (extra?.isHidingInCloset) {
+        continue;
+      }
       if (extra?.drivingCar) {
         drawDrivingCarSprite(
           ctx,
@@ -2411,7 +3192,60 @@ export function drawOverworldScene(
       }
     } else {
       const e = entry.entity;
-      drawInteractableSprite(ctx, e, e.x * TILE_SIZE - camX, e.y * TILE_SIZE - camY, timeMs);
+      drawInteractableSprite(
+        ctx,
+        e,
+        e.x * TILE_SIZE - camX,
+        e.y * TILE_SIZE - camY,
+        timeMs,
+        Boolean(extra?.shanghaiMusicActive),
+        extra?.tvOffIds
+      );
+    }
+  }
+
+  if (extra?.archiveShadow) {
+    drawExpansionNpcSprite(
+      ctx,
+      'shadow_entity',
+      '#050208',
+      extra.archiveShadow.x * TILE_SIZE - camX,
+      extra.archiveShadow.y * TILE_SIZE - camY,
+      timeMs
+    );
+  }
+  if (extra?.rushEntity?.active) {
+    drawWorld3NpcSprite(
+      ctx,
+      'rush_entity',
+      '#18181b',
+      extra.rushEntity.x * TILE_SIZE - camX,
+      extra.rushEntity.y * TILE_SIZE - camY,
+      timeMs
+    );
+  }
+  if (extra?.screechEntity?.active) {
+    drawWorld3NpcSprite(
+      ctx,
+      'screech_entity',
+      '#09090b',
+      extra.screechEntity.x * TILE_SIZE - camX,
+      extra.screechEntity.y * TILE_SIZE - camY,
+      timeMs
+    );
+  }
+
+  if (extra?.trafficCars?.length) {
+    for (const tc of extra.trafficCars) {
+      drawTrafficCarWithSpeech(
+        ctx,
+        tc.x * TILE_SIZE - camX,
+        tc.y * TILE_SIZE - camY,
+        tc.dir,
+        tc.color,
+        tc.braking,
+        tc.bubbleText
+      );
     }
   }
 
@@ -2423,11 +3257,14 @@ export function drawOverworldScene(
       timeMs
     );
   }
+  ctx.restore();
 
-  // OneShot dynamic lighting, shadows & snow/dust motes
-  drawOneShotAtmosphere(ctx, map, camX, camY, heroX, heroY, timeMs, timeOfDay);
+  // Layer 4: Native 768x480 32-bit OneShot volumetric lighting, cuts, neon bloom & particles
+  drawOneShotAtmosphere(ctx, map, camX, camY, heroX, heroY, timeMs, timeOfDay, facing, extra);
 
   if (extra?.rocketAnim?.active) {
+    ctx.save();
+    ctx.scale(2, 2);
     drawRocketLaunchEffect(
       ctx,
       extra.rocketAnim.startX * TILE_SIZE - camX + 12,
@@ -2437,6 +3274,27 @@ export function drawOverworldScene(
       extra.rocketAnim.progress,
       timeMs
     );
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  if (extra?.lookoutLabel) {
+    ctx.save();
+    // Crisp native 768x480 2.5D lookout framing bars & caption
+    ctx.fillStyle = 'rgba(4, 6, 14, 0.74)';
+    ctx.fillRect(0, 0, OVERWORLD_W, 34);
+    ctx.fillRect(0, OVERWORLD_H - 34, OVERWORLD_W, 34);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`✦ 2.5D СМОТРОВАЯ: ${extra.lookoutLabel} ✦`, OVERWORLD_W / 2, 22);
+    ctx.restore();
+  }
+
+  if (extra?.fadeAlpha && extra.fadeAlpha > 0.01) {
+    ctx.fillStyle = `rgba(3, 4, 9, ${Math.min(1, extra.fadeAlpha)})`;
+    ctx.fillRect(0, 0, OVERWORLD_W, OVERWORLD_H);
   }
 }
 
@@ -2476,16 +3334,22 @@ export function drawRpgMinimapToCanvas(
         gy <= map.darkZone!.y2;
 
       let color = '#243047';
-      if (tile === 'wall' || tile === 'dark_wall' || tile === 'brick') color = '#334155';
+      if (tile === 'wall' || tile === 'dark_wall' || tile === 'brick' || tile === 'archive_shelf') color = '#334155';
       else if (tile === 'house' || tile === 'green_house' || tile === 'kebab_facade') color = '#166534';
-      else if (tile === 'kebab_sign' || tile === 'kebab_spit') color = '#b91c1c';
+      else if (tile === 'kebab_sign' || tile === 'kebab_spit' || tile === 'train_car') color = '#b91c1c';
       else if (tile === 'tree' || tile === 'xmas_tree') color = '#15803d';
       else if (tile === 'snow') color = '#cbd5e1';
-      else if (tile === 'cobble' || tile === 'road') color = '#475569';
-      else if (tile === 'rail') color = '#64748b';
-      else if (tile === 'water' || tile === 'fountain') color = '#0284c7';
+      else if (tile === 'cobble' || tile === 'road' || tile === 'crosswalk' || tile === 'platform') color = '#475569';
+      else if (tile === 'rail' || tile === 'train_track') color = '#64748b';
+      else if (tile === 'water' || tile === 'fountain' || tile === 'pool_water') color = '#0284c7';
+      else if (tile === 'pressure_plate') color = '#22d3ee';
+      else if (tile === 'locked_door') color = '#ef4444';
       else if (tile === 'carpet' || tile === 'dark_carpet') color = inDark ? '#4c1d95' : '#9a3412';
-      else if (inDark) color = '#1e1b4b';
+      else if (tile === 'closet') color = '#92400e';
+      else if (tile === 'vending' || tile === 'arcade_cabinet') color = '#0284c7';
+      else if (tile === 'plane_gate' || tile === 'neon_sign') color = '#ec4899';
+      else if (tile === 'city_monument') color = '#f59e0b';
+      else if (inDark || map.theme === 'archives' || map.theme === 'horror_hotel') color = '#1e1b4b';
       else if (SOLID_TILES.has(tile)) color = '#4b5563';
       else color = '#1e293b';
 
@@ -2510,6 +3374,8 @@ export function drawRpgMinimapToCanvas(
       ctx.fillStyle = '#34d399';
     } else if (item.kind === 'npc') {
       ctx.fillStyle = '#fbbf24';
+    } else if (item.kind === 'lore_note') {
+      ctx.fillStyle = '#fb7185';
     } else {
       continue;
     }
@@ -2610,6 +3476,12 @@ function drawBattleBossSprite(
 
   if (bossId === 'boss_zhenya') {
     drawZhenyaSpriteRect(ctx, cx - 23 + shakeX, cy - 30 + floatY, 46, 62, hitFlash);
+    return;
+  }
+
+  if (bossId === 'denis_exe') {
+    // Fallback if called outside drawBossBattleScene without heart tracking
+    drawAnimatedDenisExe(ctx, cx + shakeX, cy + 2, 92, 74, timeMs, { hitFlash });
     return;
   }
 
@@ -2731,6 +3603,19 @@ function drawProjectile(
       px(ctx, bx + 4, by + 3, 3, 2, '#cbd5e1');
       break;
     }
+    case 'horror_crescent': {
+      outlinedRect(ctx, bx - 7, by - 7, 14, 14, '#dc2626', '#000000');
+      px(ctx, bx - 4, by - 4, 6, 8, '#ffffff');
+      px(ctx, bx - 1, by - 3, 5, 6, '#dc2626');
+      px(ctx, bx + 2, by - 1, 2, 2, '#ffffff');
+      break;
+    }
+    case 'horror_glitch': {
+      const flicker = Math.floor(timeMs / 75 + b.id) % 2 === 0;
+      outlinedRect(ctx, bx - 8, by - 4, 16, 8, flicker ? '#ef4444' : '#7f1d1d', '#000000');
+      px(ctx, bx - 6, by - 1, 12, 2, '#fef08a');
+      break;
+    }
     case 'neon_orb':
     default: {
       outlinedRect(ctx, bx - 5, by - 5, 10, 10, '#f43f5e', '#000000');
@@ -2781,6 +3666,7 @@ export interface BattleCanvasState {
   attackBarPos: number;
   waveRemainingMs: number;
   waveTotalMs: number;
+  denisExeScreaming?: boolean;
 }
 
 export function drawBossBattleScene(
@@ -2789,10 +3675,24 @@ export function drawBossBattleScene(
   timeMs: number
 ) {
   ctx.imageSmoothingEnabled = false;
-  px(ctx, 0, 0, CANVAS_W, CANVAS_H, '#05060b');
+  const isExe = state.bossId === 'denis_exe';
+  px(ctx, 0, 0, CANVAS_W, CANVAS_H, isExe ? '#090204' : '#05060b');
+
+  // Parallax retro skyline + twilight horizon strip in battle stage
+  const skylineScroll = Math.floor(timeMs / 160);
+  for (let b = 0; b < 12; b++) {
+    const bx = ((b * 42 - (skylineScroll % 42)) + 42) % (CANVAS_W + 42) - 21;
+    const bh = 22 + ((b * 17) % 28);
+    px(ctx, bx, 104 - bh, 26, bh, isExe ? '#180408' : '#0b1020');
+    if (b % 2 === 0) {
+      px(ctx, bx + 6, 104 - bh + 6, 4, 4, isExe ? '#7f1d1d' : '#1e3a8a');
+    }
+  }
 
   const gridCol =
-    state.bossId === 'oretm_final'
+    isExe
+      ? '#450a0a'
+      : state.bossId === 'oretm_final'
       ? state.oretmPhase === 3
         ? '#3f0f26'
         : state.oretmPhase === 2
@@ -2804,7 +3704,7 @@ export function drawBossBattleScene(
       ? '#0a2926'
       : '#1e1b2e';
 
-  const scroll = Math.floor(timeMs / 80) % 24;
+  const scroll = Math.floor(timeMs / (isExe ? 55 : 80)) % 24;
   for (let x = 0; x < CANVAS_W; x += 24) {
     px(ctx, x, 0, 1, 104, gridCol);
   }
@@ -2814,26 +3714,39 @@ export function drawBossBattleScene(
 
   // Subtle OneShot battle stage vignette glow behind boss
   const glowCol =
-    state.bossId === 'oretm_final'
+    isExe
+      ? 'rgba(220, 38, 38, 0.34)'
+      : state.bossId === 'oretm_final'
       ? 'rgba(139, 92, 246, 0.24)'
       : state.bossId === 'overheated_server'
       ? 'rgba(244, 63, 94, 0.22)'
       : 'rgba(56, 189, 248, 0.16)';
-  const g = ctx.createRadialGradient(CANVAS_W / 2, 56, 6, CANVAS_W / 2, 56, 86);
+  const g = ctx.createRadialGradient(CANVAS_W / 2, 56, 6, CANVAS_W / 2, 56, 94);
   g.addColorStop(0, glowCol);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CANVAS_W, 110);
 
-  drawBattleBossSprite(
-    ctx,
-    state.bossId,
-    CANVAS_W / 2,
-    56,
-    timeMs,
-    state.hitFlash,
-    state.oretmPhase
-  );
+  if (isExe) {
+    const trackNormX = (state.heartX - BATTLE_BOX.w / 2) / (BATTLE_BOX.w / 2);
+    const trackNormY = (state.heartY - BATTLE_BOX.h / 2) / (BATTLE_BOX.h / 2);
+    drawAnimatedDenisExe(ctx, CANVAS_W / 2, 56, 96, 76, timeMs, {
+      hitFlash: state.hitFlash,
+      screaming: Boolean(state.denisExeScreaming) || state.phase === 'enemy_turn',
+      trackNormX,
+      trackNormY,
+    });
+  } else {
+    drawBattleBossSprite(
+      ctx,
+      state.bossId,
+      CANVAS_W / 2,
+      56,
+      timeMs,
+      state.hitFlash,
+      state.oretmPhase
+    );
+  }
 
   const hpRatio = Math.max(0, Math.min(1, state.enemyHp / Math.max(1, state.enemyMaxHp)));
   outlinedRect(ctx, 92, 6, 200, 10, '#1e293b', '#ffffff');
@@ -2844,7 +3757,7 @@ export function drawBossBattleScene(
       8,
       Math.max(2, Math.round(196 * hpRatio)),
       6,
-      state.bossId === 'oretm_final' ? '#facc15' : '#22c55e'
+      isExe ? '#ef4444' : state.bossId === 'oretm_final' ? '#facc15' : '#22c55e'
     );
   }
 
@@ -2857,11 +3770,11 @@ export function drawBossBattleScene(
       BATTLE_BOX.y - 7,
       Math.round((BATTLE_BOX.w - 2) * tRatio),
       2,
-      '#38bdf8'
+      isExe ? '#ef4444' : '#38bdf8'
     );
   }
 
-  px(ctx, BATTLE_BOX.x - 3, BATTLE_BOX.y - 3, BATTLE_BOX.w + 6, BATTLE_BOX.h + 6, '#ffffff');
+  px(ctx, BATTLE_BOX.x - 3, BATTLE_BOX.y - 3, BATTLE_BOX.w + 6, BATTLE_BOX.h + 6, isExe ? '#fecaca' : '#ffffff');
   px(ctx, BATTLE_BOX.x, BATTLE_BOX.y, BATTLE_BOX.w, BATTLE_BOX.h, '#05070e');
 
   if (state.phase === 'enemy_turn') {
@@ -2888,15 +3801,21 @@ export function drawBossBattleScene(
     outlinedRect(ctx, cursorX, barY - 4, 6, barH + 8, '#ffffff', '#000000');
   }
 
-  if (state.bossId === 'oretm_final' && state.oretmPhase >= 2) {
-    const intensity = state.oretmPhase === 3 ? 4 : 2;
-    const tick = Math.floor(timeMs / 95);
+  if ((state.bossId === 'oretm_final' && state.oretmPhase >= 2) || isExe) {
+    const intensity = isExe ? 5 : state.oretmPhase === 3 ? 4 : 2;
+    const tick = Math.floor(timeMs / (isExe ? 75 : 95));
     for (let gIdx = 0; gIdx < intensity; gIdx++) {
-      if ((tick + gIdx * 3) % 5 === 0) {
+      if ((tick + gIdx * 3) % 4 === 0) {
         const sliceY = ((tick * 47 + gIdx * 59) % (CANVAS_H - 12)) + 2;
         const sliceW = 40 + ((tick * 31 + gIdx * 19) % 120);
         const sliceX = (tick * 67 + gIdx * 83) % (CANVAS_W - sliceW);
-        ctx.fillStyle = gIdx % 2 === 0 ? 'rgba(56, 189, 248, 0.28)' : 'rgba(244, 63, 94, 0.26)';
+        ctx.fillStyle = isExe
+          ? gIdx % 2 === 0
+            ? 'rgba(239, 68, 68, 0.34)'
+            : 'rgba(127, 29, 29, 0.32)'
+          : gIdx % 2 === 0
+          ? 'rgba(56, 189, 248, 0.28)'
+          : 'rgba(244, 63, 94, 0.26)';
         ctx.fillRect(sliceX, sliceY, sliceW, 3);
       }
     }

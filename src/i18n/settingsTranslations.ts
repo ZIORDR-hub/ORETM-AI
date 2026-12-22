@@ -490,7 +490,7 @@ const RU_SETTINGS: SettingsI18n = {
       badge: 'Промокод',
       title: 'Промокод в Новостях: alpha_oretm_2',
       summary:
-        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +1 Жетон ORETM, +1 Социальный Кредит и +1 Антропик!',
+        'Для читателей ленты новостей ZIORDR Studio доступен новый промокод alpha_oretm_2. Активируйте его во вкладке «Промокоды» и получите +2 Жетона ORETM и +2 Социального Кредита!',
     },
     {
       id: 'social-credit-system',
@@ -919,7 +919,7 @@ const EN_SETTINGS: SettingsI18n = {
       badge: 'Promocode',
       title: 'News Exclusive Promocode: alpha_oretm_2',
       summary:
-        'A fresh ZIORDR Studio promocode alpha_oretm_2 is live for News readers. Redeem it in the Promocodes tab for +1 ORETM Token, +1 Social Credit, and +1 Anthropic!',
+        'A fresh ZIORDR Studio promocode alpha_oretm_2 is live for News readers. Redeem it in the Promocodes tab for +2 ORETM Tokens and +2 Social Credit!',
     },
     {
       id: 'social-credit-system',

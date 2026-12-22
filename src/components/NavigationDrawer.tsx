@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   CalendarClock,
+  ChevronDown,
   Code2,
   Crown,
   Eraser,
@@ -57,22 +58,16 @@ import {
 import {
   type AvatarFrameId,
 } from '../utils/winterEventPass';
-import {
-  getAdventAvailableMaxDay,
-  isAdventCalendarVisible,
-  type AdventCalendarState,
-} from '../utils/adventCalendar';
 import { getNicknameRenderProps } from '../utils/storeCatalog';
 import { UserAvatarDisplay } from './ProfileView';
 import { LensIcon } from './LensIcon';
 import { OretmLogo } from './OretmLogo';
 import { PWAInstallButton } from './PWAInstallBanner';
 import {
-  AdventBrandIcon,
-  AnthropicBrandIcon,
   IronCrateBrandIcon,
   OretmikBrandIcon,
   PlansBrandIcon,
+  Season1PassIcon,
   SocialCreditBrandIcon,
   StoreBrandIcon,
   TokenBrandIcon,
@@ -130,16 +125,14 @@ interface NavigationDrawerProps {
   dailyGiftReward?: number;
   onClaimDailyGift?: () => void;
   onOpenAiCamera?: () => void;
-  winterEventAnthropics?: number;
-  winterEventCountdown?: string;
-  winterEventHasAction?: boolean;
-  onOpenWinterEvent?: () => void;
-  adventState?: AdventCalendarState;
-  onOpenAdvent?: () => void;
+  season1Level?: number;
+  season1Actions?: number;
+  onOpenSeason1Pass?: () => void;
   onOpenStoreOretmiki?: () => void;
   onOpenIronCrateTeaser?: () => void;
   activeAvatarFrameId?: AvatarFrameId | null;
   showCrown?: boolean;
+  focusSearchSignal?: number;
 }
 
 function formatSessionDate(ts: number, locale = 'ru-RU'): string {
@@ -216,16 +209,14 @@ export function NavigationDrawer({
   dailyGiftReward = 5,
   onClaimDailyGift,
   onOpenAiCamera,
-  winterEventAnthropics = 0,
-  winterEventCountdown,
-  winterEventHasAction = false,
-  onOpenWinterEvent,
-  adventState,
-  onOpenAdvent,
+  season1Level = 1,
+  season1Actions = 0,
+  onOpenSeason1Pass,
   onOpenStoreOretmiki,
   onOpenIronCrateTeaser,
   activeAvatarFrameId = null,
   showCrown = false,
+  focusSearchSignal = 0,
 }: NavigationDrawerProps) {
   const { language, t, isRtl, languageMeta } = useI18n();
   const f = getFeatureI18n(language);
@@ -234,7 +225,21 @@ export function NavigationDrawer({
   const drawerEase = getMotionEaseTuple(animationEffect, refreshRateHz);
   const activePlan = getPlanMeta(subscriptionTier);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [eventsExpanded, setEventsExpanded] = useState(false);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
+  const [smartExpanded, setSmartExpanded] = useState(false);
+  const [navExpanded, setNavExpanded] = useState(true);
+
+  useEffect(() => {
+    if (!focusSearchSignal) return;
+    setToolsExpanded(false);
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusSearchSignal]);
 
   const closeIfOverlay = () => {
     if (!docked) onClose();
@@ -550,104 +555,108 @@ export function NavigationDrawer({
             </div>
           </div>
 
-          {isAdventCalendarVisible() && onOpenAdvent && (() => {
-            const claimedCount = adventState?.claimedDays.length ?? 0;
-            const maxDay = getAdventAvailableMaxDay();
-            const hasNewGift = claimedCount < maxDay;
-            return (
+          {(dailyGiftAvailable || onOpenSeason1Pass || onOpenIronCrateTeaser) && (
+            <div className="pt-0.5">
               <button
                 type="button"
-                onClick={() => {
-                  closeIfOverlay();
-                  onOpenAdvent();
-                }}
-                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#059669] via-[#0D9488] to-[#E11D48] text-white flex items-center justify-between gap-2 text-start shadow-sm active:scale-[0.98] m3-transition"
+                onClick={() => setEventsExpanded((v) => !v)}
+                className="w-full min-h-[34px] px-2.5 py-1 rounded-xl bg-[#F4F7FC] hover:bg-[#EAF0FA] dark:bg-[#1B1E28] dark:hover:bg-[#242836] flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#1A1C22] dark:text-[#E6E1E5] m3-transition"
               >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                    <AdventBrandIcon className="w-4 h-4 text-white" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[11.5px] font-bold leading-tight truncate">
-                      Адвент-календарь {hasNewGift ? '• Подарок!' : ''}
-                    </span>
-                    <span className="block text-[10px] text-white/90 leading-tight truncate">
-                      1–25 декабря · ORETM Plus 25-го
-                    </span>
-                  </span>
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <Gift className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
+                  <span className="truncate">События и бонусы</span>
+                  {(dailyGiftAvailable || season1Actions > 0) && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  )}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-mono font-bold tabular-nums shrink-0">
-                  {claimedCount}/25
-                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 shrink-0 ${
+                    eventsExpanded ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
-            );
-          })()}
 
-          {dailyGiftAvailable && onClaimDailyGift && (
-            <button
-              type="button"
-              onClick={onClaimDailyGift}
-              style={{
-                backgroundColor: 'var(--m3-accent)',
-                color: 'var(--m3-on-accent)',
-              }}
-              className="w-full min-h-[34px] px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] m3-transition"
-            >
-              <TokenBrandIcon className="w-4 h-4" />
-              <span>Ежедневный подарок: +{dailyGiftReward} ж. и +1 Ор.</span>
-            </button>
-          )}
+              <AnimatePresence initial={false}>
+                {eventsExpanded && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                    className="overflow-hidden pt-1.5 space-y-1.5"
+                  >
+                    {onOpenSeason1Pass && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeIfOverlay();
+                          onOpenSeason1Pass();
+                        }}
+                        className="w-full min-h-[42px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#312E81] via-[#7C3AED] to-[#DB2777] text-white flex items-center justify-between gap-2 text-start shadow-sm active:scale-[0.98] m3-transition"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="w-7 h-7 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                            <Season1PassIcon className="w-4 h-4" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-[11.5px] font-bold leading-tight truncate">
+                              СЕЗОН 1 · БП {season1Actions > 0 ? `(${season1Actions})` : ''}
+                            </span>
+                            <span className="block text-[10px] text-white/90 leading-tight truncate">
+                              Пробуждение ORETM · 30 уровней
+                            </span>
+                          </span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-black/30 text-[11px] font-mono font-bold tabular-nums shrink-0">
+                          Ур. {season1Level}
+                        </span>
+                      </button>
+                    )}
 
-          {onOpenWinterEvent && (
-            <button
-              type="button"
-              onClick={() => {
-                closeIfOverlay();
-                onOpenWinterEvent();
-              }}
-              className="w-full min-h-[42px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#9A3412] via-[#C2410C] to-[#1E3A8A] text-white flex items-center justify-between gap-2 text-start shadow-xs active:scale-[0.98] m3-transition"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <AnthropicBrandIcon className="w-6 h-6 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block text-[11.5px] font-bold leading-tight truncate">
-                    Зимний Сезон {winterEventHasAction ? '• Бонус!' : ''}
-                  </span>
-                  <span className="block text-[10px] text-white/80 leading-tight truncate tabular-nums">
-                    {winterEventCountdown || '30 ноя – 7 дек'}
-                  </span>
-                </span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-mono font-bold tabular-nums shrink-0">
-                {winterEventAnthropics}
-              </span>
-            </button>
-          )}
+                    {dailyGiftAvailable && onClaimDailyGift && (
+                      <button
+                        type="button"
+                        onClick={onClaimDailyGift}
+                        style={{
+                          backgroundColor: 'var(--m3-accent)',
+                          color: 'var(--m3-on-accent)',
+                        }}
+                        className="w-full min-h-[34px] px-3 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] m3-transition"
+                      >
+                        <TokenBrandIcon className="w-4 h-4" />
+                        <span>Ежедневный подарок: +{dailyGiftReward} ж. и +1 Ор.</span>
+                      </button>
+                    )}
 
-          {onOpenIronCrateTeaser && (
-            <button
-              type="button"
-              onClick={() => {
-                closeIfOverlay();
-                onOpenIronCrateTeaser();
-              }}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#2A2D37] via-[#3A352E] to-[#1C212C] border border-amber-400/25 text-white flex items-center justify-between gap-2 text-start shadow-2xs active:scale-[0.98] m3-transition"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <IronCrateBrandIcon className="w-6 h-6 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block text-[11.5px] font-bold leading-tight truncate">
-                    Железный Ящик (15 000 HP)
-                  </span>
-                  <span className="block text-[10px] text-amber-200/85 leading-tight truncate">
-                    Тизер события · через ~1 месяц
-                  </span>
-                </span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 shrink-0">
-                Скоро
-              </span>
-            </button>
+                    {onOpenIronCrateTeaser && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeIfOverlay();
+                          onOpenIronCrateTeaser();
+                        }}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#2A2D37] via-[#3A352E] to-[#1C212C] border border-amber-400/25 text-white flex items-center justify-between gap-2 text-start shadow-2xs active:scale-[0.98] m3-transition"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <IronCrateBrandIcon className="w-6 h-6 shrink-0" />
+                          <span className="min-w-0">
+                            <span className="block text-[11.5px] font-bold leading-tight truncate">
+                              Железный Ящик (15 000 HP)
+                            </span>
+                            <span className="block text-[10px] text-amber-200/85 leading-tight truncate">
+                              Тизер события · через ~1 месяц
+                            </span>
+                          </span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 shrink-0">
+                          Скоро
+                        </span>
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           )}
         </div>
 
@@ -713,6 +722,7 @@ export function NavigationDrawer({
                   }`}
                 />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -737,204 +747,267 @@ export function NavigationDrawer({
               </div>
             </div>
 
-            {/* Scrollable Tools, Sections & Chat History */}
-            <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-3.5 chat-scroll">
-              {/* Workspace Tools */}
-              <div>
-                <div className="px-3 mb-1 text-[11px] font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5]">
-                  {t.toolsSection}
-                </div>
-                <nav aria-label={t.toolsSection} className="space-y-1">
-                  {toolsItems.map((tool) => {
-                    const Icon = tool.icon;
-                    const isActive = activeView === tool.id;
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectView(tool.id);
-                          onClose();
-                        }}
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: 'var(--m3-accent)',
-                                color: 'var(--m3-on-accent)',
-                              }
-                            : undefined
-                        }
-                        className={`w-full min-h-[44px] px-3.5 rounded-full flex items-center justify-between gap-3 text-start text-[14px] font-medium m3-transition active:scale-[0.98] ${
-                          isActive
-                            ? 'shadow-xs font-semibold'
-                            : 'text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-3 min-w-0">
-                          <Icon
-                            className="w-[18px] h-[18px] shrink-0"
-                            style={!isActive ? { color: 'var(--m3-accent-ink)' } : undefined}
-                          />
-                          <span className="truncate">{tool.label}</span>
-                        </span>
-                        {typeof tool.count === 'number' && (
-                          <span className="text-xs font-mono tabular-nums opacity-70 shrink-0">
-                            {tool.count}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-
-              {onActivateSmartMode && (
-                <>
-                  <div className="h-px bg-black/[0.06] dark:bg-white/[0.07] mx-2" />
-
-                  <div>
-                    <div className="px-3 mb-1 text-[11px] font-semibold tracking-wide text-[#5A5F72] dark:text-[#9FA4B5]">
-                      {f.smartToolsHeader}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 px-1">
-                      {onOpenAiCamera && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenAiCamera();
-                          }}
-                          className="min-h-[44px] px-3 rounded-2xl flex items-center gap-2 text-start text-[13px] font-medium border bg-white/75 dark:bg-[#21242F] border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#272B38] m3-transition active:scale-[0.97]"
-                        >
-                          <LensIcon
-                            className="w-4 h-4 shrink-0"
-                            style={{ color: 'var(--m3-accent-ink)' }}
-                          />
-                          <span className="truncate">{f.aiCameraBtnLabel}</span>
-                        </button>
-                      )}
-                      {smartModeItems.map((item) => {
-                        const Icon = item.icon;
-                        const active =
-                          activeView === 'chat' && activeInputMode === item.mode;
+            {/* Scrollable Compact Gemini Sidebar: History first, collapsible Sections */}
+            <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-2.5 chat-scroll">
+              {/* Collapsible Workspace Studios & Tools */}
+              <div className="rounded-[20px] bg-white/60 dark:bg-[#1E212B]/70 border border-black/[0.05] dark:border-white/[0.06] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setToolsExpanded((v) => !v)}
+                  aria-expanded={toolsExpanded}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#3C4152] dark:text-[#C8CDD9] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] m3-transition"
+                >
+                  <span>{t.toolsSection}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 opacity-70 transition-transform duration-200 ${
+                      toolsExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {toolsExpanded && (
+                    <motion.nav
+                      aria-label={t.toolsSection}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                      className="overflow-hidden px-1.5 pb-2 space-y-0.5"
+                    >
+                      {toolsItems.map((tool) => {
+                        const Icon = tool.icon;
+                        const isActive = activeView === tool.id;
                         return (
                           <button
-                            key={item.mode}
+                            key={tool.id}
                             type="button"
                             onClick={() => {
-                              onActivateSmartMode(item.mode);
-                              onClose();
+                              onSelectView(tool.id);
+                              closeIfOverlay();
                             }}
                             style={
-                              active
+                              isActive
                                 ? {
-                                    backgroundColor: 'var(--m3-accent-container)',
-                                    color: 'var(--m3-on-accent-container)',
+                                    backgroundColor: 'var(--m3-accent)',
+                                    color: 'var(--m3-on-accent)',
                                   }
                                 : undefined
                             }
-                            className={`min-h-[44px] px-3 rounded-2xl flex items-center gap-2 text-start text-[13px] font-medium border m3-transition active:scale-[0.97] ${
-                              active
-                                ? 'border-[var(--m3-accent)]/40 font-semibold shadow-2xs'
-                                : 'bg-white/75 dark:bg-[#21242F] border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#272B38]'
+                            className={`w-full min-h-[40px] px-3 rounded-full flex items-center justify-between gap-3 text-start text-[13.5px] font-medium m3-transition active:scale-[0.98] ${
+                              isActive
+                                ? 'shadow-xs font-semibold'
+                                : 'text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
                             }`}
                           >
-                            <Icon
-                              className="w-4 h-4 shrink-0"
-                              style={!active ? { color: 'var(--m3-accent-ink)' } : undefined}
-                            />
-                            <span className="truncate">{item.label}</span>
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon
+                                className="w-4 h-4 shrink-0"
+                                style={!isActive ? { color: 'var(--m3-accent-ink)' } : undefined}
+                              />
+                              <span className="truncate">{tool.label}</span>
+                            </span>
+                            {typeof tool.count === 'number' && (
+                              <span className="text-xs font-mono tabular-nums opacity-70 shrink-0">
+                                {tool.count}
+                              </span>
+                            )}
                           </button>
                         );
                       })}
-                    </div>
+                    </motion.nav>
+                  )}
+                </AnimatePresence>
+              </div>
 
-                    {(onOpenImageStyles || onOpenAnimations) && (
-                      <div className="grid grid-cols-2 gap-1.5 px-1 mt-1.5">
-                        {onOpenImageStyles && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenImageStyles();
-                            }}
-                            className="min-h-[44px] px-3 rounded-2xl flex items-center gap-2 text-start text-[12.5px] font-medium bg-white/75 dark:bg-[#21242F] border border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#272B38] active:scale-[0.97] m3-transition"
-                          >
-                            <Palette
-                              className="w-4 h-4 shrink-0"
-                              style={{ color: 'var(--m3-accent-ink)' }}
-                            />
-                            <span className="truncate">{f.imageStylesNavTitle}</span>
-                          </button>
+              {onActivateSmartMode && (
+                <div className="rounded-[20px] bg-white/60 dark:bg-[#1E212B]/70 border border-black/[0.05] dark:border-white/[0.06] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setSmartExpanded((v) => !v)}
+                    aria-expanded={smartExpanded}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#3C4152] dark:text-[#C8CDD9] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] m3-transition"
+                  >
+                    <span>{f.smartToolsHeader}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 opacity-70 transition-transform duration-200 ${
+                        smartExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {smartExpanded && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                        className="overflow-hidden px-2 pb-2.5 space-y-1.5"
+                      >
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {onOpenAiCamera && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                closeIfOverlay();
+                                onOpenAiCamera();
+                              }}
+                              className="min-h-[40px] px-2.5 rounded-2xl flex items-center gap-2 text-start text-[12.5px] font-medium border bg-white/80 dark:bg-[#242836] border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#2B3040] m3-transition active:scale-[0.97]"
+                            >
+                              <LensIcon
+                                className="w-4 h-4 shrink-0"
+                                style={{ color: 'var(--m3-accent-ink)' }}
+                              />
+                              <span className="truncate">{f.aiCameraBtnLabel}</span>
+                            </button>
+                          )}
+                          {smartModeItems.map((item) => {
+                            const Icon = item.icon;
+                            const active =
+                              activeView === 'chat' && activeInputMode === item.mode;
+                            return (
+                              <button
+                                key={item.mode}
+                                type="button"
+                                onClick={() => {
+                                  onActivateSmartMode(item.mode);
+                                  closeIfOverlay();
+                                }}
+                                style={
+                                  active
+                                    ? {
+                                        backgroundColor: 'var(--m3-accent-container)',
+                                        color: 'var(--m3-on-accent-container)',
+                                      }
+                                    : undefined
+                                }
+                                className={`min-h-[40px] px-2.5 rounded-2xl flex items-center gap-2 text-start text-[12.5px] font-medium border m3-transition active:scale-[0.97] ${
+                                  active
+                                    ? 'border-[var(--m3-accent)]/40 font-semibold shadow-2xs'
+                                    : 'bg-white/80 dark:bg-[#242836] border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#2B3040]'
+                                }`}
+                              >
+                                <Icon
+                                  className="w-4 h-4 shrink-0"
+                                  style={!active ? { color: 'var(--m3-accent-ink)' } : undefined}
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {(onOpenImageStyles || onOpenAnimations) && (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {onOpenImageStyles && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  closeIfOverlay();
+                                  onOpenImageStyles();
+                                }}
+                                className="min-h-[40px] px-2.5 rounded-2xl flex items-center gap-2 text-start text-[12px] font-medium bg-white/80 dark:bg-[#242836] border border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#2B3040] active:scale-[0.97] m3-transition"
+                              >
+                                <Palette
+                                  className="w-4 h-4 shrink-0"
+                                  style={{ color: 'var(--m3-accent-ink)' }}
+                                />
+                                <span className="truncate">{f.imageStylesNavTitle}</span>
+                              </button>
+                            )}
+                            {onOpenAnimations && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  closeIfOverlay();
+                                  onOpenAnimations();
+                                }}
+                                className="min-h-[40px] px-2.5 rounded-2xl flex items-center gap-2 text-start text-[12px] font-medium bg-white/80 dark:bg-[#242836] border border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#2B3040] active:scale-[0.97] m3-transition"
+                              >
+                                <Sparkles
+                                  className="w-4 h-4 shrink-0"
+                                  style={{ color: 'var(--m3-accent-ink)' }}
+                                />
+                                <span className="truncate">{f.animationsNavTitle}</span>
+                              </button>
+                            )}
+                          </div>
                         )}
-                        {onOpenAnimations && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenAnimations();
-                            }}
-                            className="min-h-[44px] px-3 rounded-2xl flex items-center gap-2 text-start text-[12.5px] font-medium bg-white/75 dark:bg-[#21242F] border border-black/[0.06] dark:border-white/[0.07] text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-white dark:hover:bg-[#272B38] active:scale-[0.97] m3-transition"
-                          >
-                            <Sparkles
-                              className="w-4 h-4 shrink-0"
-                              style={{ color: 'var(--m3-accent-ink)' }}
-                            />
-                            <span className="truncate">{f.animationsNavTitle}</span>
-                          </button>
-                        )}
-                      </div>
+                      </motion.div>
                     )}
-                  </div>
-                </>
+                  </AnimatePresence>
+                </div>
               )}
 
-              <div className="h-px bg-black/[0.06] dark:bg-white/[0.07] mx-2" />
-
-              {/* Main Sections */}
-              <nav aria-label={t.settings} className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const CustomBrandIcon = item.customIcon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={item.onClick}
-                      style={
-                        item.active
-                          ? {
-                              backgroundColor: 'var(--m3-accent)',
-                              color: 'var(--m3-on-accent)',
-                            }
-                          : undefined
-                      }
-                      className={`w-full min-h-[44px] px-3.5 rounded-full flex items-center justify-between gap-3 text-start text-[14px] font-medium m3-transition active:scale-[0.98] ${
-                        item.active
-                          ? 'shadow-xs font-semibold'
-                          : 'text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
-                      }`}
+              {/* Collapsible Main Sections */}
+              <div className="rounded-[20px] bg-white/60 dark:bg-[#1E212B]/70 border border-black/[0.05] dark:border-white/[0.06] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setNavExpanded((v) => !v)}
+                  aria-expanded={navExpanded}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#3C4152] dark:text-[#C8CDD9] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] m3-transition"
+                >
+                  <span>Навигация и Магазин</span>
+                  <ChevronDown
+                    className={`w-4 h-4 opacity-70 transition-transform duration-200 ${
+                      navExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {navExpanded && (
+                    <motion.nav
+                      aria-label={t.settings}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                      className="overflow-hidden px-1.5 pb-2 space-y-0.5"
                     >
-                      <span className="flex items-center gap-3 min-w-0">
-                        {CustomBrandIcon ? (
-                          <CustomBrandIcon className="w-[18px] h-[18px] shrink-0" />
-                        ) : (
-                          <Icon
-                            className="w-[18px] h-[18px] shrink-0"
-                            style={!item.active ? { color: 'var(--m3-accent-ink)' } : undefined}
-                          />
-                        )}
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {typeof item.count === 'number' && (
-                        <span className="text-xs font-mono tabular-nums opacity-70 shrink-0">
-                          {item.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
+                      {navItems.map((item) => {
+                        const Icon = item.icon;
+                        const CustomBrandIcon = item.customIcon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={item.onClick}
+                            style={
+                              item.active
+                                ? {
+                                    backgroundColor: 'var(--m3-accent)',
+                                    color: 'var(--m3-on-accent)',
+                                  }
+                                : undefined
+                            }
+                            className={`w-full min-h-[40px] px-3 rounded-full flex items-center justify-between gap-3 text-start text-[13.5px] font-medium m3-transition active:scale-[0.98] ${
+                              item.active
+                                ? 'shadow-xs font-semibold'
+                                : 'text-[#1A1C22] dark:text-[#E3E5EC] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              {CustomBrandIcon ? (
+                                <CustomBrandIcon className="w-[18px] h-[18px] shrink-0" />
+                              ) : (
+                                <Icon
+                                  className="w-[18px] h-[18px] shrink-0"
+                                  style={!item.active ? { color: 'var(--m3-accent-ink)' } : undefined}
+                                />
+                              )}
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            {typeof item.count === 'number' && (
+                              <span className="text-xs font-mono tabular-nums opacity-70 shrink-0">
+                                {item.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </motion.nav>
+                  )}
+                </AnimatePresence>
+              </div>
 
               <div className="h-px bg-black/[0.06] dark:bg-white/[0.07] mx-2" />
 

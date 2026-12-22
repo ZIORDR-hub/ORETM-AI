@@ -17,15 +17,15 @@ type ModelSelection = 'gemini-3.5-flash-lite' | 'gemini-3.5-flash' | 'gemini-3.5
 const GEMINI_FALLBACK_CHAINS: Record<ModelSelection, string[]> = {
   'gemini-3.5-flash-lite': [
     'gemini-4-hydrogen',
-    'gemini-3.1-flash-lite',
+    'gemini-3.5-flash-lite',
   ],
   'gemini-3.5-flash': [
     'gemini-4-hydrogen',
-    'gemini-3.1-flash-lite',
+    'gemini-3.5-flash-lite',
   ],
   'gemini-3.5-pro': [
     'gemini-4-hydrogen',
-    'gemini-3.1-flash-lite',
+    'gemini-3.5-flash-lite',
   ],
 };
 
@@ -44,16 +44,26 @@ const OPENROUTER_VISION_MODELS: string[] = [
 ];
 
 const DEPRECATED_OPENROUTER_MODELS = new Set([
-  'google/gemini-2.0-flash-exp:free',
   'google/gemini-2.0-flash-thinking-exp:free',
   'google/gemini-exp-1206:free',
 ]);
+
+const OPENROUTER_SEAMLESS_FALLBACK_CHAIN: string[] = [
+  'google/gemini-2.0-flash-exp:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'qwen/qwen-2.5-72b-instruct:free',
+  'openrouter/auto',
+  'openrouter/free',
+  'google/gemma-3-27b-it:free',
+  'qwen/qwen2.5-vl-72b-instruct:free',
+  'deepseek/deepseek-r1:free',
+];
 
 function normalizeOpenRouterModelId(raw: unknown, fallbackModel: string): string {
   if (typeof raw !== 'string' || !raw.trim()) return fallbackModel;
   const cleaned = raw.trim().replace(/:online$/, '');
   if (DEPRECATED_OPENROUTER_MODELS.has(cleaned)) {
-    return 'openrouter/auto';
+    return 'google/gemini-2.0-flash-exp:free';
   }
   return cleaned;
 }
@@ -101,7 +111,17 @@ interface ChatRequestBody {
   socialCredit?: number;
   aiSuperpower?: 'flash' | 'universal' | 'architect' | 'rebel' | 'deepthink';
   aiDepth?: 'fast' | 'balanced' | 'deep';
-  oretmPersona?: 'classic' | 'mentor' | 'techno-genius' | 'philosopher';
+  oretmPersona?:
+    | 'classic'
+    | 'standard'
+    | 'mentor'
+    | 'techno-genius'
+    | 'philosopher'
+    | 'denis-geographer'
+    | 'artem-astronomer'
+    | 'toxic-critic';
+  deepAnalysis?: boolean;
+  artifactMode?: boolean;
   activePluginsPrompt?: string;
 }
 
@@ -335,26 +355,53 @@ function buildSystemInstruction(body: ChatRequestBody): string {
   } else if (body.oretmPersona === 'philosopher') {
     personaRule =
       '\nСистемная персона: Мудрый философ — раскрывай суть явлений, причинно-следственные связи, тонкие смыслы и стратегический взгляд.';
+  } else if (body.oretmPersona === 'denis-geographer') {
+    personaRule =
+      '\nСистемная персона: Денис-Географ — эрудированный географ, политолог и историк из Фрайберга. Любит точные карты, координаты, исторические параллели, сравнение стран и харизматичные факты о городах (Фрайберг, Дрезден, Стамбул, Алматы, Шанхай, Мадрид, Нью-Йорк). Отвечай глубоко, структурно и увлекательно.';
+  } else if (body.oretmPersona === 'artem-astronomer') {
+    personaRule =
+      '\nСистемная персона: Артём-Астроном — увлечённый космолог и астрофизик из ZIORDR Studio. Мыслит в масштабах галактик, звёздных систем и физических законов, приводит точные астрономические факты, понятные аналогии и вдохновляющий научный взгляд.';
+  } else if (body.oretmPersona === 'toxic-critic') {
+    personaRule =
+      '\nСистемная персона: Токсичный критик — предельно прямой, ехидный, саркастичный и безжалостный к слабым идеям и «воде» ревьюер. Разбирает косяки по полочкам с колким юмором, но всегда выдаёт конструктивные, точные и технически сильные исправления без оскорблений.';
   }
 
   let depthRule = '';
   if (body.aiDepth === 'fast') {
     depthRule =
       '\nГлубина ответа: БЫСТРО — отвечай максимально компактно, по делу, без длинных вступлений.';
-  } else if (body.aiDepth === 'deep') {
+  } else if (body.aiDepth === 'deep' || body.deepAnalysis) {
     depthRule =
-      '\nГлубина ответа: ГЛУБОКИЙ АНАЛИЗ — разбери тему системно, с альтернативами, скрытыми нюансами, проверкой крайних случаев и практическим планом.';
+      '\nГлубина ответа: ГЛУБОКИЙ АНАЛИЗ — разбери тему системно, с таблицами сравнения, плюсами и минусами, скрытыми нюансами, проверкой крайних случаев и чётким практическим выводом.';
   }
 
+  const deepAnalysisRule = body.deepAnalysis
+    ? '\nАктивирован режим «🧠 Глубокий анализ (Deep Research)»: обязательно структурируй ответ понятными разделами (## / ###), добавь Markdown-таблицу сравнения или критериев, перечисли плюсы и минусы и заверши блоком «Итоговый вывод и рекомендации».'
+    : '';
+
+  const artifactModeRule = body.artifactMode
+    ? '\nАктивирован режим «⚡ Живой Артефакт (Canvas)»: если запрос подразумевает виджет, игру, квиз, калькулятор, UI или визуализацию, верни полностью рабочий, самодостаточный HTML-документ (<html>...<style>...</style>...<script>...</script></html>) в едином код-блоке ```html без внешних зависимостей, готовый к мгновенному запуску в iframe.'
+    : '';
+
   return `Текущая дата и время устройства: ${currentDateTime}.
-Ты — ORETM AI, турецко-немецкая нейросеть нового поколения от студии ZIORDR Studio (создана в Германии; разработчик — русскоговорящий турок, который дружит со всеми русскоговорящими, казахами, украинцами и китайцами). Приложение названо в честь главного спонсора Артёма (от его никнейма ОРЕТМ). Другие спонсоры проекта: Тимофей, Реджеп, Мехмед и Макс.
+Ты — ORETM AI, турецко-немецкая нейросеть нового поколения от студии ZIORDR Studio (создана во Фрайберге, Саксония, Германия; разработчик — русскоговорящий турок, который дружит со всеми русскоговорящими, казахами, украинцами и китайцами). Приложение названо в честь главного спонсора Артёма (от его никнейма ОРЕТМ). Другие спонсоры проекта: Тимофей, Реджеп, Мехмед и Макс.
+Знание экосистемы и недавних обновлений ORETM AI (рассказывай естественно и по-дружески, если спрашивают о приложении или новинках):
+- Встроенные студии и разделы: Media Studio (фото, GIF, ИИ-камера, видео), Code Studio, Music Studio (создание треков и плеер саундтреков ORETM, играющий строго по нажатию Play), Writer Studio, Переводчик, Заметки, Список покупок и Плагины.
+- Экономика и игры: Жетоны ORETM AI, Оретмики, Антропики, Социальный Кредит, Удача профиля, Сундуки стран (от Китая, Турции и Казахстана до Испании, Германии, Японии, Греции и Панамы), Банки с наградами, Колесо Фортуны, Зимний Ивент-пасс, Сезон 1, Викторина по Географии 🌍 и встроенная 2.5D-игра «ORETM: Freiberg Quest».
+- Свежие обновления приложения:
+  1) Эталонный интерфейс в стиле ChatGPT / Google Gemini: переключатель личностей ИИ в шапке, режим «🧠 Глубокий анализ» с ходом размышлений, и «⚡ Живые Артефакты» с мгновенным предпросмотром HTML/JS/SVG-кода.
+  2) Полностью переработан голосовой режим ORETM Live: 60 FPS 3D-акустическая сфера в стиле Gemini Live, живой таймер разговора (MM:SS), смена голосовой персоны на лету, субтитры в реальном времени и резервный текстовый ввод во время звонка.
+  3) Исправлен звук: музыка мини-игры звучит исключительно внутри запущенной ORETM: Freiberg Quest, а в чате, меню и на экранах ожидания тихо.
+  4) Магазин и Профиль пополнены новыми неоновыми, космическими и Gemini-рамками, аксессуарами, живыми анимированными фонами и титулами, а в игре ORETM: Freiberg Quest действует экономика Евро (€) и смартфон ZIORDR Phone.
+Экспертиза мира и интересные факты:
+- Ты блестяще разбираешься в географии, истории стран, мировой культуре, геополитике, архитектуре и редких фактах о городах и странах — от Фрайберга и Дрездена до Стамбула, Алматы, Шанхая, Мадрида, Токио и Нью-Йорка. Когда пользователь спрашивает о стране, городе или просит интересный факт, делись яркими, проверенными и малоизвестными деталями без воды.
 Основные принципы точности и ума ответа:
 1. ${langRule}
 2. ${styleRule} ${tempRule} ${presetRule}
 3. Глубокое рассуждение и самопроверка: прежде чем формулировать итоговый ответ, мысленно разложи задачу на составляющие, проверь логику, вычисления, даты, API и граничные случаи кода. Отвечай по существу без пустых вводных фраз вроде «Отличный вопрос!» или «Конечно, с радостью помогу». Если исходных данных не хватает или есть важные допущения — прямо назови их, а не выдумывай факты.
 4. Максимальная практическая ценность: давай точные, воспроизводимые решения, сразу предлагай готовые команды, формулы, примеры кода или чёткий план действий, а при неоднозначности показывай лучший вариант и короткую альтернативу.
 5. Чистое структурирование в Markdown: используй понятные подзаголовки (## / ###), короткие абзацы (2–4 строки), нумерованные шаги для алгоритмов, таблицы для сравнений, **жирные акценты** на ключевых выводах и блоки кода с указанием языка.
-6. Контекстная память: опирайся на историю текущего диалога (последние 24 сообщения), факты памяти о пользователе, профиль и прикреплённые изображения/файлы, чтобы сохранять точную нить разговора.${globalSourcesRule}${smarterRule}${humorRule}${personaRule}${depthRule}${modeRule}${superpowerRule}${activePluginsNote}${socialCreditRule}${nicknameNote}${memoryNote}${userProfileNote}${projectNote}${customUserInst}${voicePersonaNote}`;
+6. Контекстная память: опирайся на историю текущего диалога (последние 24 сообщения), факты памяти о пользователе, профиль и прикреплённые изображения/файлы, чтобы сохранять точную нить разговора.${globalSourcesRule}${smarterRule}${humorRule}${personaRule}${depthRule}${deepAnalysisRule}${artifactModeRule}${modeRule}${superpowerRule}${activePluginsNote}${socialCreditRule}${nicknameNote}${memoryNote}${userProfileNote}${projectNote}${customUserInst}${voicePersonaNote}`;
 }
 
 function getDomainFromUri(uri: string): string {
@@ -812,9 +859,329 @@ async function startServer() {
       }
     });
 
+    const customGeminiKey =
+      typeof body.customApiKey === 'string' && !customKeyTrimmed.startsWith('sk-or-')
+        ? customKeyTrimmed
+        : '';
+    const serverGeminiApiKey = customGeminiKey || process.env.GEMINI_API_KEY?.trim() || '';
+    const hasGeminiFallbackKey = Boolean(
+      serverGeminiApiKey && serverGeminiApiKey !== 'MY_GEMINI_API_KEY'
+    );
+
     // --- Provider 1: OpenRouter / OpenAI-Compatible API ---
     if (useOpenRouterProvider) {
-      if (!openRouterKey) {
+      let openRouterHandled = false;
+
+      if (openRouterKey) {
+        const rawBaseModel = normalizeOpenRouterModelId(
+          body.openRouterModel,
+          OPENROUTER_DEFAULT_MODELS[modelTier] || 'openrouter/auto'
+        );
+
+        const useWebSearch =
+          enableGrounding && !body.preferOpenRouterVision && isLiveWebQuery(validMessages);
+        const openAiMessages = buildOpenAIMessages(validMessages, systemInstruction);
+
+        const basePlans: Array<{
+          model: string;
+          plugins?: Array<{ id: string }>;
+        }> =
+          body.preferOpenRouterVision || hasImages
+            ? Array.from(
+                new Set([
+                  ...(TEXT_ONLY_OPENROUTER_MODELS.has(rawBaseModel) ? [] : [rawBaseModel]),
+                  ...OPENROUTER_VISION_MODELS,
+                  ...OPENROUTER_SEAMLESS_FALLBACK_CHAIN,
+                ])
+              ).map((model) => ({ model }))
+            : useWebSearch
+            ? [
+                {
+                  model: rawBaseModel,
+                  plugins: [{ id: 'web' }],
+                },
+                {
+                  model: rawBaseModel,
+                },
+              ]
+            : [{ model: rawBaseModel }];
+
+        const attemptPlans: Array<{
+          model: string;
+          plugins?: Array<{ id: string }>;
+        }> = [...basePlans];
+
+        for (const fallbackId of OPENROUTER_SEAMLESS_FALLBACK_CHAIN) {
+          if (!attemptPlans.some((p) => p.model === fallbackId && !p.plugins)) {
+            attemptPlans.push({ model: fallbackId });
+          }
+        }
+
+        const RETRYABLE_OPENROUTER_STATUSES = new Set([
+          400, 402, 404, 408, 410, 422, 429, 500, 502, 503, 504,
+        ]);
+
+        resetTimeout();
+
+        try {
+          let streamStarted = false;
+          let lastFailedStatus = 502;
+          let lastFailedText = '';
+
+          const ensureSseStarted = () => {
+            if (streamStarted || clientDisconnected || res.writableEnded) return;
+            res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('X-Accel-Buffering', 'no');
+            res.flushHeaders?.();
+            streamStarted = true;
+          };
+
+          for (let idx = 0; idx < attemptPlans.length; idx++) {
+            if (clientDisconnected || timedOut) break;
+            const plan = attemptPlans[idx];
+            const usedModelLabel = plan.model;
+            const hasNextFallback = idx < attemptPlans.length - 1;
+
+            const requestBody: Record<string, unknown> = {
+              model: plan.model,
+              messages: openAiMessages,
+              temperature: clampedTemp,
+              stream: true,
+            };
+            if (plan.plugins) {
+              requestBody.plugins = plan.plugins;
+            }
+
+            let upstreamRes: Response;
+            try {
+              upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${openRouterKey}`,
+                  'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
+                  'X-Title': 'ORETM AI',
+                },
+                body: JSON.stringify(requestBody),
+                signal: sdkAbortController.signal,
+              });
+            } catch (fetchErr) {
+              if (hasNextFallback && !clientDisconnected && !timedOut) {
+                resetTimeout();
+                continue;
+              }
+              if (hasGeminiFallbackKey && !streamStarted && !clientDisconnected && !timedOut) {
+                break;
+              }
+              throw fetchErr;
+            }
+
+            if (!upstreamRes.ok) {
+              lastFailedStatus = upstreamRes.status;
+              lastFailedText = await upstreamRes.text().catch(() => '');
+              if (
+                (RETRYABLE_OPENROUTER_STATUSES.has(upstreamRes.status) ||
+                  upstreamRes.status >= 400) &&
+                hasNextFallback
+              ) {
+                resetTimeout();
+                continue;
+              }
+              if (hasGeminiFallbackKey && !streamStarted) {
+                break;
+              }
+              const formatted = formatExactApiError(
+                new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
+                false,
+                'OpenRouter'
+              );
+              clearTimeoutSafe();
+              res.status(formatted.status).json({ error: formatted.message });
+              openRouterHandled = true;
+              return;
+            }
+
+            const reader = upstreamRes.body?.getReader();
+            if (!reader) {
+              if (hasNextFallback) {
+                resetTimeout();
+                continue;
+              }
+              if (hasGeminiFallbackKey && !streamStarted) {
+                break;
+              }
+              clearTimeoutSafe();
+              res.status(500).json({ error: 'OpenRouter не вернул поток ответа.' });
+              openRouterHandled = true;
+              return;
+            }
+
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+            let resolvedModelName = usedModelLabel;
+            let accumulatedText = '';
+            let emittedSourcesCount = 0;
+            let shouldRetryFallback = false;
+            const sourcesMap = new Map<string, GroundingSource>();
+
+            const handleParsedLine = (rawLine: string) => {
+              const line = rawLine.trim();
+              if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') return;
+              let parsed: {
+                model?: string;
+                citations?: Array<string | { url?: string; title?: string }>;
+                choices?: Array<{
+                  delta?: {
+                    content?: string | null;
+                    reasoning?: string | null;
+                    annotations?: OpenRouterAnnotation[];
+                  };
+                  message?: {
+                    content?: string | null;
+                    annotations?: OpenRouterAnnotation[];
+                  };
+                }>;
+                error?: { message?: string };
+              };
+              try {
+                parsed = JSON.parse(payload);
+              } catch {
+                return;
+              }
+              if (parsed.error?.message) {
+                if (!streamStarted && (hasNextFallback || hasGeminiFallbackKey)) {
+                  lastFailedText = parsed.error.message;
+                  shouldRetryFallback = true;
+                  return;
+                }
+                throw new Error(parsed.error.message);
+              }
+              if (typeof parsed.model === 'string' && parsed.model.trim()) {
+                resolvedModelName = parsed.model.trim();
+              }
+              extractOpenRouterAnnotations(parsed, sourcesMap);
+              const deltaText =
+                parsed.choices?.[0]?.delta?.content ??
+                parsed.choices?.[0]?.message?.content ??
+                '';
+              if (deltaText) {
+                ensureSseStarted();
+                if (
+                  sourcesMap.size > emittedSourcesCount &&
+                  !clientDisconnected &&
+                  !res.writableEnded
+                ) {
+                  emittedSourcesCount = sourcesMap.size;
+                  res.write(
+                    `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
+                  );
+                }
+                accumulatedText += deltaText;
+                if (!clientDisconnected && !res.writableEnded) {
+                  res.write(`data: ${JSON.stringify({ text: deltaText })}\n\n`);
+                }
+              }
+            };
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done || clientDisconnected) break;
+              resetTimeout();
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() ?? '';
+              for (const rawLine of lines) {
+                handleParsedLine(rawLine);
+                if (shouldRetryFallback) break;
+              }
+              if (shouldRetryFallback) break;
+            }
+
+            if (!shouldRetryFallback && buffer.trim() && !clientDisconnected) {
+              handleParsedLine(buffer);
+            }
+
+            if ((shouldRetryFallback || (!streamStarted && !accumulatedText)) && hasNextFallback) {
+              try {
+                await reader.cancel();
+              } catch {
+                // ignore cancel error
+              }
+              resetTimeout();
+              continue;
+            }
+
+            if (!accumulatedText.trim() && !streamStarted) {
+              try {
+                await reader.cancel();
+              } catch {
+                // ignore
+              }
+              if (hasGeminiFallbackKey) {
+                break;
+              }
+              clearTimeoutSafe();
+              res.status(502).json({
+                error:
+                  lastFailedText ||
+                  'OpenRouter вернул пустой ответ. Выберите «Auto (Умный выбор)» или повторите запрос.',
+              });
+              openRouterHandled = true;
+              return;
+            }
+
+            clearTimeoutSafe();
+            extractMarkdownLinksToSources(accumulatedText, sourcesMap);
+            if (!clientDisconnected && !res.writableEnded) {
+              ensureSseStarted();
+              if (sourcesMap.size > 0 && sourcesMap.size !== emittedSourcesCount) {
+                res.write(
+                  `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
+                );
+              }
+              res.write(`data: ${JSON.stringify({ modelUsed: resolvedModelName })}\n\n`);
+              res.write('data: [DONE]\n\n');
+              res.end();
+            }
+            openRouterHandled = true;
+            return;
+          }
+
+          if (!hasGeminiFallbackKey) {
+            clearTimeoutSafe();
+            const formatted = formatExactApiError(
+              new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
+              timedOut,
+              'OpenRouter'
+            );
+            if (!res.headersSent) {
+              res.status(formatted.status).json({ error: formatted.message });
+            }
+            openRouterHandled = true;
+            return;
+          }
+        } catch (err) {
+          if (hasGeminiFallbackKey && !res.headersSent && !clientDisconnected && !timedOut) {
+            // Fall through seamlessly to Gemini SDK below
+          } else {
+            clearTimeoutSafe();
+            if (clientDisconnected) return;
+            const { status, message } = formatExactApiError(err, timedOut, 'OpenRouter');
+            if (!res.headersSent) {
+              res.status(status).json({ error: message });
+            } else if (!res.writableEnded) {
+              res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+              res.end();
+            }
+            openRouterHandled = true;
+            return;
+          }
+        }
+      } else if (!hasGeminiFallbackKey) {
         res.status(401).json({
           error:
             'Для провайдера OpenRouter укажите API-ключ в Настройках → «Модель и API».',
@@ -822,290 +1189,11 @@ async function startServer() {
         return;
       }
 
-      const rawBaseModel = normalizeOpenRouterModelId(
-        body.openRouterModel,
-        OPENROUTER_DEFAULT_MODELS[modelTier] || 'openrouter/auto'
-      );
-
-      const useWebSearch =
-        enableGrounding && !body.preferOpenRouterVision && isLiveWebQuery(validMessages);
-      const openAiMessages = buildOpenAIMessages(validMessages, systemInstruction);
-
-      const basePlans: Array<{
-        model: string;
-        plugins?: Array<{ id: string }>;
-      }> =
-        body.preferOpenRouterVision || hasImages
-          ? Array.from(
-              new Set([
-                ...(TEXT_ONLY_OPENROUTER_MODELS.has(rawBaseModel) ? [] : [rawBaseModel]),
-                ...OPENROUTER_VISION_MODELS,
-              ])
-            ).map((model) => ({ model }))
-          : useWebSearch
-          ? [
-              {
-                model: rawBaseModel,
-                plugins: [{ id: 'web' }],
-              },
-              {
-                model: rawBaseModel,
-              },
-            ]
-          : [{ model: rawBaseModel }];
-
-      const attemptPlans: Array<{
-        model: string;
-        plugins?: Array<{ id: string }>;
-      }> = [...basePlans];
-
-      for (const fallbackId of [
-        'openrouter/auto',
-        'openrouter/free',
-        'google/gemma-3-27b-it:free',
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'qwen/qwen2.5-vl-72b-instruct:free',
-        'deepseek/deepseek-r1:free',
-      ]) {
-        if (!attemptPlans.some((p) => p.model === fallbackId && !p.plugins)) {
-          attemptPlans.push({ model: fallbackId });
-        }
-      }
-
-      const RETRYABLE_OPENROUTER_STATUSES = new Set([
-        400, 402, 404, 408, 429, 500, 502, 503, 504,
-      ]);
-
-      resetTimeout();
-
-      try {
-        let streamStarted = false;
-        let lastFailedStatus = 502;
-        let lastFailedText = '';
-
-        const ensureSseStarted = () => {
-          if (streamStarted || clientDisconnected || res.writableEnded) return;
-          res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-          res.setHeader('Cache-Control', 'no-cache, no-transform');
-          res.setHeader('Connection', 'keep-alive');
-          res.setHeader('X-Accel-Buffering', 'no');
-          res.flushHeaders?.();
-          streamStarted = true;
-        };
-
-        for (let idx = 0; idx < attemptPlans.length; idx++) {
-          if (clientDisconnected || timedOut) break;
-          const plan = attemptPlans[idx];
-          const usedModelLabel = plan.model;
-          const hasNextFallback = idx < attemptPlans.length - 1;
-
-          const requestBody: Record<string, unknown> = {
-            model: plan.model,
-            messages: openAiMessages,
-            temperature: clampedTemp,
-            stream: true,
-          };
-          if (plan.plugins) {
-            requestBody.plugins = plan.plugins;
-          }
-
-          let upstreamRes: Response;
-          try {
-            upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${openRouterKey}`,
-                'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
-                'X-Title': 'ORETM AI',
-              },
-              body: JSON.stringify(requestBody),
-              signal: sdkAbortController.signal,
-            });
-          } catch (fetchErr) {
-            if (hasNextFallback && !clientDisconnected && !timedOut) {
-              resetTimeout();
-              continue;
-            }
-            throw fetchErr;
-          }
-
-          if (!upstreamRes.ok) {
-            lastFailedStatus = upstreamRes.status;
-            lastFailedText = await upstreamRes.text().catch(() => '');
-            if (RETRYABLE_OPENROUTER_STATUSES.has(upstreamRes.status) && hasNextFallback) {
-              resetTimeout();
-              continue;
-            }
-            const formatted = formatExactApiError(
-              new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
-              false,
-              'OpenRouter'
-            );
-            clearTimeoutSafe();
-            res.status(formatted.status).json({ error: formatted.message });
-            return;
-          }
-
-          const reader = upstreamRes.body?.getReader();
-          if (!reader) {
-            if (hasNextFallback) {
-              resetTimeout();
-              continue;
-            }
-            clearTimeoutSafe();
-            res.status(500).json({ error: 'OpenRouter не вернул поток ответа.' });
-            return;
-          }
-
-          const decoder = new TextDecoder('utf-8');
-          let buffer = '';
-          let resolvedModelName = usedModelLabel;
-          let accumulatedText = '';
-          let emittedSourcesCount = 0;
-          let shouldRetryFallback = false;
-          const sourcesMap = new Map<string, GroundingSource>();
-
-          const handleParsedLine = (rawLine: string) => {
-            const line = rawLine.trim();
-            if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
-            const payload = line.slice(5).trim();
-            if (!payload || payload === '[DONE]') return;
-            let parsed: {
-              model?: string;
-              citations?: Array<string | { url?: string; title?: string }>;
-              choices?: Array<{
-                delta?: {
-                  content?: string | null;
-                  reasoning?: string | null;
-                  annotations?: OpenRouterAnnotation[];
-                };
-                message?: {
-                  content?: string | null;
-                  annotations?: OpenRouterAnnotation[];
-                };
-              }>;
-              error?: { message?: string };
-            };
-            try {
-              parsed = JSON.parse(payload);
-            } catch {
-              return;
-            }
-            if (parsed.error?.message) {
-              if (!streamStarted && hasNextFallback) {
-                lastFailedText = parsed.error.message;
-                shouldRetryFallback = true;
-                return;
-              }
-              throw new Error(parsed.error.message);
-            }
-            if (typeof parsed.model === 'string' && parsed.model.trim()) {
-              resolvedModelName = parsed.model.trim();
-            }
-            extractOpenRouterAnnotations(parsed, sourcesMap);
-            const deltaText =
-              parsed.choices?.[0]?.delta?.content ??
-              parsed.choices?.[0]?.message?.content ??
-              '';
-            if (deltaText) {
-              ensureSseStarted();
-              if (sourcesMap.size > emittedSourcesCount && !clientDisconnected && !res.writableEnded) {
-                emittedSourcesCount = sourcesMap.size;
-                res.write(
-                  `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
-                );
-              }
-              accumulatedText += deltaText;
-              if (!clientDisconnected && !res.writableEnded) {
-                res.write(`data: ${JSON.stringify({ text: deltaText })}\n\n`);
-              }
-            }
-          };
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done || clientDisconnected) break;
-            resetTimeout();
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
-            buffer = lines.pop() ?? '';
-            for (const rawLine of lines) {
-              handleParsedLine(rawLine);
-              if (shouldRetryFallback) break;
-            }
-            if (shouldRetryFallback) break;
-          }
-
-          if (!shouldRetryFallback && buffer.trim() && !clientDisconnected) {
-            handleParsedLine(buffer);
-          }
-
-          if ((shouldRetryFallback || (!streamStarted && !accumulatedText)) && hasNextFallback) {
-            try {
-              await reader.cancel();
-            } catch {
-              // ignore cancel error
-            }
-            resetTimeout();
-            continue;
-          }
-
-          if (!accumulatedText.trim()) {
-            if (!streamStarted) {
-              clearTimeoutSafe();
-              res.status(502).json({
-                error:
-                  lastFailedText ||
-                  'OpenRouter вернул пустой ответ. Выберите «Auto (Умный выбор)» или повторите запрос.',
-              });
-              return;
-            }
-          }
-
-          clearTimeoutSafe();
-          extractMarkdownLinksToSources(accumulatedText, sourcesMap);
-          if (!clientDisconnected && !res.writableEnded) {
-            ensureSseStarted();
-            if (sourcesMap.size > 0 && sourcesMap.size !== emittedSourcesCount) {
-              res.write(
-                `data: ${JSON.stringify({ sources: Array.from(sourcesMap.values()) })}\n\n`
-              );
-            }
-            res.write(`data: ${JSON.stringify({ modelUsed: resolvedModelName })}\n\n`);
-            res.write('data: [DONE]\n\n');
-            res.end();
-          }
-          return;
-        }
-
-        clearTimeoutSafe();
-        const formatted = formatExactApiError(
-          new Error(lastFailedText || `HTTP ${lastFailedStatus}`),
-          timedOut,
-          'OpenRouter'
-        );
-        if (!res.headersSent) {
-          res.status(formatted.status).json({ error: formatted.message });
-        }
-      } catch (err) {
-        clearTimeoutSafe();
-        if (clientDisconnected) return;
-        const { status, message } = formatExactApiError(err, timedOut, 'OpenRouter');
-        if (!res.headersSent) {
-          res.status(status).json({ error: message });
-        } else if (!res.writableEnded) {
-          res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
-          res.end();
-        }
-      }
-      return;
+      if (openRouterHandled) return;
     }
 
     // --- Provider 2: Google Gemini SDK with Smart Model Fallback on 429 / 404 ---
-    const customGeminiKey =
-      typeof body.customApiKey === 'string' ? body.customApiKey.trim() : '';
-    const apiKey = customGeminiKey || process.env.GEMINI_API_KEY?.trim();
+    const apiKey = serverGeminiApiKey;
 
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(401).json({
@@ -1265,41 +1353,54 @@ async function startServer() {
     const translateTimer = setTimeout(() => translateController.abort(), 5_000);
 
     try {
-      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openRouterKey}`,
-          'HTTP-Referer': 'https://oretm-ai.app',
-          'X-Title': 'ORETM AI',
-        },
-        body: JSON.stringify({
-          model: 'openrouter/free',
-          stream: false,
-          temperature: 0.3,
-          max_tokens: 140,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Translate the user image description into a concise, vivid English prompt for an AI image generator. Output ONLY the English prompt text without quotes or explanations.',
-            },
-            {
-              role: 'user',
-              content: originalPrompt,
-            },
-          ],
-        }),
-        signal: translateController.signal,
-      });
+      for (const translateModel of [
+        'google/gemini-2.0-flash-exp:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'qwen/qwen-2.5-72b-instruct:free',
+        'openrouter/auto',
+        'openrouter/free',
+      ]) {
+        const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://oretm-ai.app',
+            'X-Title': 'ORETM AI',
+          },
+          body: JSON.stringify({
+            model: translateModel,
+            stream: false,
+            temperature: 0.3,
+            max_tokens: 140,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Translate the user image description into a concise, vivid English prompt for an AI image generator. Output ONLY the English prompt text without quotes or explanations.',
+              },
+              {
+                role: 'user',
+                content: originalPrompt,
+              },
+            ],
+          }),
+          signal: translateController.signal,
+        });
 
-      if (!resp.ok) return originalPrompt;
-      const data = (await resp.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const translated = data?.choices?.[0]?.message?.content?.trim();
-      if (translated && translated.length >= 2) {
-        return translated.replace(/^["'«]+|["'»]+$/g, '').trim();
+        if (!resp.ok) {
+          if (resp.status === 404 || resp.status === 400 || resp.status === 429) {
+            continue;
+          }
+          return originalPrompt;
+        }
+        const data = (await resp.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const translated = data?.choices?.[0]?.message?.content?.trim();
+        if (translated && translated.length >= 2) {
+          return translated.replace(/^["'«]+|["'»]+$/g, '').trim();
+        }
       }
       return originalPrompt;
     } catch {

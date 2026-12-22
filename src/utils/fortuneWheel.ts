@@ -5,7 +5,6 @@ export type FortuneRewardKind =
   | 'oretmiki'
   | 'social_credit'
   | 'vip_10m'
-  | 'anthropic'
   | 'frame'
   | 'title';
 
@@ -56,14 +55,14 @@ export const FORTUNE_SEGMENTS: FortuneSegment[] = [
     amount: 1,
   },
   {
-    id: 'anthropic-10',
-    label: '+6 Антропиков',
-    shortLabel: '+6 Ант.',
-    iconKey: 'anthropic',
-    color: '#C2410C',
+    id: 'tokens-3-bonus',
+    label: '+3 жетона',
+    shortLabel: '+3 ж.',
+    iconKey: 'tokens',
+    color: '#0D9488',
     textColor: '#FFFFFF',
-    kind: 'anthropic',
-    amount: 6,
+    kind: 'tokens',
+    amount: 3,
   },
   {
     id: 'credit-20',
@@ -97,14 +96,14 @@ export const FORTUNE_SEGMENTS: FortuneSegment[] = [
     frameId: 'cosmic-aurora',
   },
   {
-    id: 'anthropic-20',
-    label: '+12 Антропиков',
-    shortLabel: '+12 Ант.',
-    iconKey: 'anthropic',
+    id: 'oretmiki-bonus-2',
+    label: '+2 Оретмика',
+    shortLabel: '+2 Ор.',
+    iconKey: 'oretmik',
     color: '#EA580C',
     textColor: '#FFFFFF',
-    kind: 'anthropic',
-    amount: 12,
+    kind: 'oretmiki',
+    amount: 2,
   },
   {
     id: 'tokens-15',

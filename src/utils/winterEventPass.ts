@@ -45,7 +45,21 @@ export type AvatarFrameId =
   | 'zenith-emerald'
   | 'velvet-aurora'
   | 'new-year-wreath'
-  | 'pixel-8bit-freiberg';
+  | 'pixel-8bit-freiberg'
+  | 'pixel-denis-exe'
+  | 'gemini-spark'
+  | 'quantum-neon'
+  | 'deep-space-halo'
+  | 'solar-eclipse-gold'
+  | 'synthwave-grid'
+  | 'diamond-prism'
+  | 'season1-vanguard'
+  | 'season1-champion'
+  | 'gemini-nova'
+  | 'cyber-aurora-frame'
+  | 'golden-halo-frame'
+  | 'pixel-prism-frame'
+  | 'toxic-neon-frame';
 
 export interface AvatarFrameMeta {
   id: AvatarFrameId;
@@ -346,6 +360,132 @@ export const AVATAR_FRAMES: AvatarFrameMeta[] = [
     ringGradient: 'linear-gradient(135deg, #22C55E 0%, #FACC15 45%, #EC4899 100%)',
     glowColor: 'rgba(34, 197, 94, 0.72)',
     description: 'Эксклюзивная пиксельная рамка за победу над финальным боссом ОРЕТМ в RPG',
+  },
+  {
+    id: 'pixel-denis-exe',
+    name: 'Денис.EXE 8-Bit',
+    rarity: 'Легендарная',
+    iconKey: 'game',
+    ringGradient: 'linear-gradient(135deg, #991B1B 0%, #EF4444 45%, #09090B 100%)',
+    glowColor: 'rgba(220, 38, 38, 0.78)',
+    description: 'Хоррор-рамка за выживание в секретной схватке с боссом Денис.EXE',
+  },
+  {
+    id: 'gemini-spark',
+    name: 'Искра Gemini',
+    rarity: 'Легендарная',
+    iconKey: 'sparkle',
+    ringGradient: 'linear-gradient(135deg, #1A73E8 0%, #9B72CB 50%, #D96570 100%)',
+    glowColor: 'rgba(66, 133, 244, 0.72)',
+    description: 'Многоспектральное сияние в стиле Google Gemini Material 3',
+  },
+  {
+    id: 'quantum-neon',
+    name: 'Квантовый Неон',
+    rarity: 'Эпическая',
+    iconKey: 'zap',
+    ringGradient: 'linear-gradient(135deg, #06B6D4 0%, #3B82F6 50%, #EC4899 100%)',
+    glowColor: 'rgba(34, 211, 238, 0.68)',
+    description: 'Яркий циан-маджента контур с электрическим отблеском',
+  },
+  {
+    id: 'deep-space-halo',
+    name: 'Орбита Туманности',
+    rarity: 'Легендарная',
+    iconKey: 'cosmos',
+    ringGradient: 'linear-gradient(135deg, #312E81 0%, #7C3AED 50%, #38BDF8 100%)',
+    glowColor: 'rgba(124, 58, 237, 0.66)',
+    description: 'Глубокая космическая орбита с фиолетово-лазурным свечением',
+  },
+  {
+    id: 'solar-eclipse-gold',
+    name: 'Солнечная Корона',
+    rarity: 'Легендарная',
+    iconKey: 'fire',
+    ringGradient: 'linear-gradient(135deg, #78350F 0%, #F59E0B 50%, #FDE047 100%)',
+    glowColor: 'rgba(245, 158, 11, 0.72)',
+    description: 'Золотая корона солнечного затмения вокруг аватара',
+  },
+  {
+    id: 'synthwave-grid',
+    name: 'Синтвейв Токио',
+    rarity: 'Эпическая',
+    iconKey: 'cyber',
+    ringGradient: 'linear-gradient(135deg, #EC4899 0%, #A855F7 48%, #22D3EE 100%)',
+    glowColor: 'rgba(236, 72, 153, 0.68)',
+    description: 'Ретро-футуристичная неоновая оправа ночного Токио',
+  },
+  {
+    id: 'diamond-prism',
+    name: 'Алмазная Призма',
+    rarity: 'Легендарная',
+    iconKey: 'gem',
+    ringGradient: 'linear-gradient(135deg, #E0F2FE 0%, #38BDF8 45%, #818CF8 100%)',
+    glowColor: 'rgba(56, 189, 248, 0.65)',
+    description: 'Хрустальная огранка преломляющегося света',
+  },
+  {
+    id: 'season1-vanguard',
+    name: 'Авангард Сезона 1',
+    rarity: 'Эпическая',
+    iconKey: 'zap',
+    ringGradient: 'linear-gradient(135deg, #F59E0B 0%, #EF4444 50%, #8B5CF6 100%)',
+    glowColor: 'rgba(245, 158, 11, 0.68)',
+    description: 'Боевая эмблема середины пути Сезона 1 ORETM AI',
+  },
+  {
+    id: 'season1-champion',
+    name: 'Чемпион Сезона 1',
+    rarity: 'Легендарная',
+    iconKey: 'crown',
+    ringGradient: 'linear-gradient(135deg, #FDE047 0%, #F97316 34%, #EC4899 68%, #22D3EE 100%)',
+    glowColor: 'rgba(250, 204, 21, 0.82)',
+    description: 'Эксклюзивная голографическая корона финала 30-го уровня Сезона 1',
+  },
+  {
+    id: 'gemini-nova',
+    name: 'Gemini Нова',
+    rarity: 'Легендарная',
+    iconKey: 'sparkle',
+    ringGradient: 'linear-gradient(135deg, #4285F4 0%, #9B72CB 45%, #D96570 80%, #FACC15 100%)',
+    glowColor: 'rgba(66, 133, 244, 0.78)',
+    description: 'Живая звезда нового поколения Google Gemini / Material 3',
+  },
+  {
+    id: 'cyber-aurora-frame',
+    name: 'Кибер-Аврора',
+    rarity: 'Эпическая',
+    iconKey: 'cyber',
+    ringGradient: 'linear-gradient(135deg, #10B981 0%, #22D3EE 52%, #6366F1 100%)',
+    glowColor: 'rgba(34, 211, 238, 0.68)',
+    description: 'Цифровое полярное сияние вокруг вашего профиля',
+  },
+  {
+    id: 'golden-halo-frame',
+    name: 'Золотая Орбита',
+    rarity: 'Легендарная',
+    iconKey: 'crown',
+    ringGradient: 'linear-gradient(135deg, #FDE047 0%, #F59E0B 50%, #FFFBEB 100%)',
+    glowColor: 'rgba(245, 158, 11, 0.76)',
+    description: 'Сияющее кольцо чистого золота и триумфа',
+  },
+  {
+    id: 'pixel-prism-frame',
+    name: 'Пиксель-Призма',
+    rarity: 'Редкая',
+    iconKey: 'gem',
+    ringGradient: 'linear-gradient(135deg, #38BDF8 0%, #A855F7 50%, #F472B6 100%)',
+    glowColor: 'rgba(168, 85, 247, 0.62)',
+    description: 'Чёткая ретро-призма в стиле 8-битных артефактов',
+  },
+  {
+    id: 'toxic-neon-frame',
+    name: 'Неоновый Критик',
+    rarity: 'Эпическая',
+    iconKey: 'fire',
+    ringGradient: 'linear-gradient(135deg, #F43F5E 0%, #EC4899 50%, #8B5CF6 100%)',
+    glowColor: 'rgba(244, 63, 94, 0.72)',
+    description: 'Дерзкая ало-неоновая оправа мастера острых рецензий',
   },
 ];
 
@@ -1226,7 +1366,10 @@ export function rollChestLoot(
     Math.max(1, Math.round(val * (luckFactor >= 1 ? 1 + (luckFactor - 1) * 0.25 : luckFactor)));
 
   const generalFrames = AVATAR_FRAMES.map((f) => f.id).filter(
-    (id) => id !== 'pixel-8bit-freiberg' && !existingFrames.includes(id)
+    (id) =>
+      id !== 'pixel-8bit-freiberg' &&
+      id !== 'pixel-denis-exe' &&
+      !existingFrames.includes(id)
   );
 
   const national = NATIONAL_CHEST_SPECS[tier];
@@ -1263,7 +1406,7 @@ export function rollChestLoot(
       chestTier: tier,
       tokens: scaleAmt(randInt(national.tokenRange[0], national.tokenRange[1])),
       socialCredit,
-      anthropics: scaleAmt(randInt(national.anthropicRange[0], national.anthropicRange[1])),
+      anthropics: 0,
       oretmiki: Math.random() < Math.min(0.45, national.oretmikChance * luckFactor) ? 1 : 0,
       luckDelta: Math.random() < Math.min(0.42, national.luckChance * luckFactor) ? 1 : 0,
       title: pickedTitle,
@@ -1302,7 +1445,7 @@ export function rollChestLoot(
       chestTier: 'banana',
       tokens: scaleAmt(randInt(3, 7)),
       socialCredit: scaleAmt(randInt(10, 24)),
-      anthropics: scaleAmt(randInt(4, 8)),
+      anthropics: 0,
       oretmiki: Math.random() < Math.min(0.32, 0.16 * luckFactor) ? 1 : 0,
       luckDelta: Math.random() < Math.min(0.35, 0.2 * luckFactor) ? 1 : 0,
       title: pickedTitle,
@@ -1338,7 +1481,7 @@ export function rollChestLoot(
       chestTier: 'bronze',
       tokens: scaleAmt(randInt(1, 4)),
       socialCredit: scaleAmt(randInt(4, 10)),
-      anthropics: scaleAmt(randInt(2, 5)),
+      anthropics: 0,
       oretmiki: Math.random() < 0.04 * luckFactor ? 1 : 0,
       luckDelta: Math.random() < 0.1 * luckFactor ? 1 : 0,
       title: bonusTitle,
@@ -1378,7 +1521,7 @@ export function rollChestLoot(
       chestTier: 'silver',
       tokens: scaleAmt(randInt(2, 5)),
       socialCredit: scaleAmt(randInt(8, 16)),
-      anthropics: scaleAmt(randInt(4, 8)),
+      anthropics: 0,
       oretmiki: Math.random() < Math.min(0.2, 0.1 * luckFactor) ? 1 : 0,
       luckDelta: Math.random() < Math.min(0.3, 0.18 * luckFactor) ? 1 : 0,
       title: candidateTitle,
@@ -1413,7 +1556,7 @@ export function rollChestLoot(
     chestTier: 'legendary',
     tokens: scaleAmt(randInt(5, 10)),
     socialCredit: scaleAmt(randInt(16, 36)),
-    anthropics: scaleAmt(randInt(6, 12)),
+    anthropics: 0,
     oretmiki: Math.random() < Math.min(0.5, 0.34 * luckFactor) ? (Math.random() < 0.2 ? 2 : 1) : 0,
     luckDelta: Math.random() < Math.min(0.45, 0.3 * luckFactor) ? randInt(1, 2) : 0,
     frameId: bonusFrame,

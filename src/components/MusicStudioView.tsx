@@ -7,6 +7,8 @@ import {
   Pause,
   Play,
   Repeat,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Square,
   Trash2,
@@ -37,6 +39,7 @@ interface MusicStudioViewProps {
   onTrackCreated?: () => void;
   oretmikBalance?: number;
   musicVolume?: number;
+  onMusicVolumeChange?: (nextVol: number) => void;
   onOpenStore?: () => void;
 }
 
@@ -128,6 +131,7 @@ export function MusicStudioView({
   onTrackCreated,
   oretmikBalance = 0,
   musicVolume = 0.72,
+  onMusicVolumeChange,
   onOpenStore,
 }: MusicStudioViewProps) {
   const [tracks, setTracks] = useState<GeneratedMusicTrack[]>(() => loadSavedTracks());
@@ -142,8 +146,10 @@ export function MusicStudioView({
   const [volume, setVolume] = useState(musicVolume);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Curated 5-track ORETM & OneShot MP3 soundtrack player state
-  const [activeOstKey, setActiveOstKey] = useState<RpgBgmTrackKey>('town');
+  // Curated ORETM & OneShot MP3 soundtrack player state (Track #1: 144. Underwater Main Menu)
+  const [activeOstKey, setActiveOstKey] = useState<RpgBgmTrackKey>(
+    () => RPG_MP3_TRACK_ORDER[0] ?? 'school'
+  );
   const [ostPlaying, setOstPlaying] = useState(false);
   const [ostLoop, setOstLoop] = useState(true);
   const [ostCurrentSec, setOstCurrentSec] = useState(0);
@@ -159,8 +165,11 @@ export function MusicStudioView({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
   const mp3AudioRef = useRef<HTMLAudioElement | null>(null);
+  const ostFadeRafRef = useRef<number | null>(null);
   const ostEqCanvasRef = useRef<HTMLCanvasElement>(null);
   const ostRafRef = useRef<number | null>(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
 
   const activeTrack = useMemo(
     () => tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -198,21 +207,62 @@ export function MusicStudioView({
     setIsPlaying(false);
   }, []);
 
-  const stopMp3Player = useCallback((release = false) => {
-    const el = mp3AudioRef.current;
-    if (el) {
-      try {
-        el.pause();
-        if (release) {
-          el.removeAttribute('src');
-          el.load();
-        }
-      } catch {
-        // ignore audio cleanup error
-      }
+  const cancelOstFade = useCallback(() => {
+    if (ostFadeRafRef.current !== null) {
+      cancelAnimationFrame(ostFadeRafRef.current);
+      ostFadeRafRef.current = null;
     }
-    setOstPlaying(false);
   }, []);
+
+  const fadeAudioTo = useCallback(
+    (
+      el: HTMLAudioElement,
+      fromVol: number,
+      toVol: number,
+      durationMs: number,
+      onDone?: () => void
+    ) => {
+      cancelOstFade();
+      const startTs = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startTs) / Math.max(1, durationMs));
+        const eased = t * t * (3 - 2 * t);
+        try {
+          el.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * eased));
+        } catch {
+          // ignore
+        }
+        if (t < 1) {
+          ostFadeRafRef.current = requestAnimationFrame(step);
+        } else {
+          ostFadeRafRef.current = null;
+          onDone?.();
+        }
+      };
+      ostFadeRafRef.current = requestAnimationFrame(step);
+    },
+    [cancelOstFade]
+  );
+
+  const stopMp3Player = useCallback(
+    (release = false) => {
+      cancelOstFade();
+      const el = mp3AudioRef.current;
+      if (el) {
+        try {
+          el.pause();
+          if (release) {
+            el.removeAttribute('src');
+            el.load();
+          }
+        } catch {
+          // ignore audio cleanup error
+        }
+      }
+      setOstPlaying(false);
+    },
+    [cancelOstFade]
+  );
 
   useEffect(() => {
     return () => {
@@ -240,12 +290,23 @@ export function MusicStudioView({
       );
     }
     if (mp3AudioRef.current) {
-      mp3AudioRef.current.volume = Math.max(0, Math.min(1, volume));
+      if (ostFadeRafRef.current === null) {
+        mp3AudioRef.current.volume = Math.max(0, Math.min(1, volume));
+      }
       mp3AudioRef.current.loop = ostLoop;
     }
   }, [volume, ostLoop]);
 
-  // Animated Equalizer Canvas for OST MP3 Player
+  const handleVolumeChange = useCallback(
+    (nextVol: number) => {
+      const clamped = Math.max(0, Math.min(1, nextVol));
+      setVolume(clamped);
+      onMusicVolumeChange?.(clamped);
+    },
+    [onMusicVolumeChange]
+  );
+
+  // Animated Equalizer Canvas for OST MP3 Player (resolves CSS vars cleanly for Canvas 2D)
   useEffect(() => {
     const canvas = ostEqCanvasRef.current;
     if (!canvas) return;
@@ -264,6 +325,10 @@ export function MusicStudioView({
       const gap = 3;
       const bw = Math.max(3, (w - gap * (bars - 1)) / bars);
 
+      const cs = getComputedStyle(document.documentElement);
+      const accentTop = cs.getPropertyValue('--m3-accent').trim() || '#2563eb';
+      const accentBottom = cs.getPropertyValue('--m3-accent-ink').trim() || '#1d4ed8';
+
       for (let i = 0; i < bars; i++) {
         const target = ostPlaying
           ? 6 +
@@ -274,7 +339,14 @@ export function MusicStudioView({
         const bh = smooth[i];
         const x = i * (bw + gap);
         const y = h - bh;
-        ctx.fillStyle = ostPlaying ? 'var(--m3-accent, #2563eb)' : 'rgba(130, 140, 165, 0.32)';
+        if (ostPlaying) {
+          const grad = ctx.createLinearGradient(0, y, 0, h);
+          grad.addColorStop(0, accentTop);
+          grad.addColorStop(1, accentBottom);
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = 'rgba(130, 140, 165, 0.32)';
+        }
         ctx.beginPath();
         ctx.roundRect(x, y, bw, bh, 2);
         ctx.fill();
@@ -542,6 +614,7 @@ export function MusicStudioView({
   const playOstTrack = useCallback(
     async (key: RpgBgmTrackKey) => {
       stopAudioEngine();
+      cancelOstFade();
       setOstNotice(null);
       const trackMeta = RPG_MP3_TRACKS[key];
       const audioEl = mp3AudioRef.current;
@@ -549,40 +622,81 @@ export function MusicStudioView({
 
       const isSame = activeOstKey === key && audioEl.src.endsWith(trackMeta.url);
       if (isSame && ostPlaying) {
-        audioEl.pause();
-        setOstPlaying(false);
+        const startVol = audioEl.volume;
+        fadeAudioTo(audioEl, startVol, 0, 220, () => {
+          audioEl.pause();
+          setOstPlaying(false);
+        });
         return;
       }
 
+      const targetVol = Math.max(0, Math.min(1, volumeRef.current));
+      const startTrackOnEl = async () => {
+        if (!isSame) {
+          audioEl.pause();
+          audioEl.src = trackMeta.url;
+          audioEl.currentTime = 0;
+          setOstCurrentSec(0);
+          setOstDurationSec(0);
+        }
+        audioEl.loop = ostLoop;
+        audioEl.volume = 0;
+        try {
+          await audioEl.play();
+          setOstPlaying(true);
+          fadeAudioTo(audioEl, 0, targetVol, 380);
+        } catch {
+          setOstPlaying(false);
+          setOstNotice('Нажмите Play ещё раз для запуска аудиопотока в браузере.');
+        }
+      };
+
       setActiveOstKey(key);
-      if (!isSame) {
-        audioEl.pause();
-        audioEl.src = trackMeta.url;
-        audioEl.currentTime = 0;
-        setOstCurrentSec(0);
-      }
-      audioEl.loop = ostLoop;
-      audioEl.volume = Math.max(0, Math.min(1, volume));
-      try {
-        await audioEl.play();
-        setOstPlaying(true);
-      } catch {
-        setOstPlaying(false);
-        setOstNotice('Нажмите Play ещё раз для запуска аудиопотока в браузере.');
+      if (!isSame && !audioEl.paused && audioEl.volume > 0.02) {
+        fadeAudioTo(audioEl, audioEl.volume, 0, 180, () => {
+          void startTrackOnEl();
+        });
+      } else {
+        await startTrackOnEl();
       }
     },
-    [activeOstKey, ostLoop, ostPlaying, stopAudioEngine, volume]
+    [activeOstKey, cancelOstFade, fadeAudioTo, ostLoop, ostPlaying, stopAudioEngine]
+  );
+
+  const stepOstTrack = useCallback(
+    (delta: -1 | 1) => {
+      const idx = Math.max(0, RPG_MP3_TRACK_ORDER.indexOf(activeOstKey));
+      const nextIdx =
+        (idx + delta + RPG_MP3_TRACK_ORDER.length) % RPG_MP3_TRACK_ORDER.length;
+      const nextKey = RPG_MP3_TRACK_ORDER[nextIdx] ?? RPG_MP3_TRACK_ORDER[0];
+      if (nextKey) {
+        void playOstTrack(nextKey);
+      }
+    },
+    [activeOstKey, playOstTrack]
   );
 
   const handleStopOstTrack = useCallback(() => {
     const audioEl = mp3AudioRef.current;
-    if (audioEl) {
+    if (!audioEl) {
+      setOstPlaying(false);
+      setOstCurrentSec(0);
+      return;
+    }
+    if (!audioEl.paused && audioEl.volume > 0.02) {
+      fadeAudioTo(audioEl, audioEl.volume, 0, 220, () => {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+        setOstPlaying(false);
+        setOstCurrentSec(0);
+      });
+    } else {
       audioEl.pause();
       audioEl.currentTime = 0;
+      setOstPlaying(false);
+      setOstCurrentSec(0);
     }
-    setOstPlaying(false);
-    setOstCurrentSec(0);
-  }, []);
+  }, [fadeAudioTo]);
 
   const handleTogglePlay = () => {
     if (!activeTrack) return;
@@ -717,7 +831,7 @@ export function MusicStudioView({
       </div>
 
       <div className="mx-auto max-w-4xl px-3.5 sm:px-6 pt-5 space-y-5">
-        {/* Curated 5-Track ORETM & OneShot MP3 Soundtrack Player */}
+        {/* Curated ORETM & OneShot MP3 Soundtrack Player (Track #1: 144. Underwater Main Menu) */}
         <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -747,10 +861,10 @@ export function MusicStudioView({
               </span>
               <div className="min-w-0">
                 <h2 className="font-display text-base font-semibold text-[#111318] dark:text-[#F0F2F8] truncate">
-                  Саундтреки ORETM &amp; OneShot
+                  Саундтреки ORETM: Freiberg Quest
                 </h2>
                 <p className="text-xs text-[#5A5F72] dark:text-[#9FA4B5] truncate">
-                  Официальный OST Фрайберга · 5 встроенных композиций без интернета
+                  Фрайберг, Дрезден, мировые города, школа Охайн и атмосферный эмбиент меню
                 </p>
               </div>
             </div>
@@ -785,7 +899,15 @@ export function MusicStudioView({
           {/* Active OST Track Control Strip */}
           <div className="rounded-2xl bg-[#F4F6FB] dark:bg-[#14161D] border border-black/[0.05] dark:border-white/[0.06] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => stepOstTrack(-1)}
+                  aria-label="Предыдущий трек OST"
+                  className="w-8 h-8 rounded-full bg-white dark:bg-[#232632] border border-black/[0.06] dark:border-white/[0.08] text-[#111318] dark:text-[#F0F2F8] flex items-center justify-center active:scale-[0.94] shrink-0"
+                >
+                  <SkipBack className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => void playOstTrack(activeOstKey)}
@@ -802,7 +924,15 @@ export function MusicStudioView({
                     <Play className="w-4 h-4 ms-0.5" />
                   )}
                 </button>
-                <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => stepOstTrack(1)}
+                  aria-label="Следующий трек OST"
+                  className="w-8 h-8 rounded-full bg-white dark:bg-[#232632] border border-black/[0.06] dark:border-white/[0.08] text-[#111318] dark:text-[#F0F2F8] flex items-center justify-center active:scale-[0.94] shrink-0"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </button>
+                <div className="min-w-0 ps-1">
                   <div className="font-display text-sm font-bold text-[#111318] dark:text-[#F0F2F8] truncate">
                     {RPG_MP3_TRACKS[activeOstKey].title}
                   </div>
@@ -858,7 +988,7 @@ export function MusicStudioView({
                   max={1}
                   step={0.02}
                   value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
                   aria-label="Громкость плеера"
                   className="m3-slider flex-1 bg-[#DCE2F0] dark:bg-[#2D3142]"
                 />
@@ -870,7 +1000,7 @@ export function MusicStudioView({
             )}
           </div>
 
-          {/* 5 Curated Tracks List (On Little Cat Feet is Track #1) */}
+          {/* Soundtrack Playlist (144. Underwater Main Menu is #1) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {RPG_MP3_TRACK_ORDER.map((key, idx) => {
               const item = RPG_MP3_TRACKS[key];
@@ -897,7 +1027,7 @@ export function MusicStudioView({
                             }
                           : undefined
                       }
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0 tabular-nums ${
                         isSelected
                           ? ''
                           : 'bg-white dark:bg-[#1B1D26] text-[#5A5F72] dark:text-[#9FA4B5]'
@@ -1128,7 +1258,7 @@ export function MusicStudioView({
                   max={1}
                   step={0.02}
                   value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
                   aria-label="Громкость"
                   className="m3-slider flex-1 bg-[#DCE2F0] dark:bg-[#2D3142]"
                 />

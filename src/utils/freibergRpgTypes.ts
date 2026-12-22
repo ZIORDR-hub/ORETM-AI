@@ -14,7 +14,21 @@ export type RpgMapId =
   | 'johannisbad'
   | 'skate_park'
   | 'apartment_yard'
-  | 'apartment_floor4';
+  | 'apartment_stairwell'
+  | 'apartment_floor4'
+  | 'bahnhof_freiberg'
+  | 'dresden_hbf'
+  | 'ziordr_archives'
+  | 'dresden_center'
+  | 'dresden_mall'
+  | 'dresden_hotel'
+  | 'horror_hotel'
+  | 'dresden_airport'
+  | 'city_istanbul'
+  | 'city_madrid'
+  | 'city_shanghai'
+  | 'city_almaty'
+  | 'city_newyork';
 
 export type RpgDirection = 'up' | 'down' | 'left' | 'right';
 export type RpgMood = 'neutral' | 'happy' | 'smirk' | 'angry' | 'surprised' | 'serious';
@@ -68,7 +82,7 @@ export type RpgTileKind =
   | 'carpet'
   | 'dark_carpet'
   | 'lamp'
-  // Expansion tiles
+  // Expansion 1 & 2 tiles
   | 'bus_stop'
   | 'checkout'
   | 'cart'
@@ -85,7 +99,40 @@ export type RpgTileKind =
   | 'intercom'
   | 'launcher_pedestal'
   | 'lantern_pillar'
-  | 'wok_counter';
+  | 'wok_counter'
+  | 'traffic_light'
+  | 'crosswalk'
+  | 'platform'
+  | 'train_track'
+  | 'train_car'
+  | 'ticket_machine'
+  | 'stairs_up'
+  | 'stairs_down'
+  | 'railing'
+  | 'locked_door'
+  | 'lever'
+  | 'keypad'
+  | 'crate'
+  | 'pressure_plate'
+  | 'archive_shelf'
+  | 'flicker_lamp'
+  // Expansion 3 (World, Dresden, DOORS Horror Hotel & Interactive Props)
+  | 'closet'
+  | 'vending'
+  | 'coffee_machine'
+  | 'arcade_cabinet'
+  | 'cctv_monitor'
+  | 'hotel_desk'
+  | 'neon_sign'
+  | 'plane_gate'
+  | 'flowerbed'
+  | 'city_monument'
+  | 'escalator'
+  | 'display_case'
+  | 'light_switch'
+  | 'bamboo'
+  | 'puddle'
+  | 'poster';
 
 export type RpgItemId =
   | 'pretzel_saxony'
@@ -100,7 +147,6 @@ export type RpgItemId =
   | 'ayran_fresh'
   | 'turkish_tea'
   | 'vip_kebab'
-  // Kaufland & School & Chinese & Pool & Skate items
   | 'kaufland_pretzel'
   | 'kaufland_schnitzel'
   | 'kaufland_juice'
@@ -114,7 +160,26 @@ export type RpgItemId =
   | 'cn_xiaolongbao'
   | 'cn_mystery_special'
   | 'pool_isotonic'
-  | 'skate_energy';
+  | 'skate_energy'
+  | 'train_ticket_dresden'
+  | 'archive_flashlight'
+  | 'archive_key'
+  | 'dresden_stollen'
+  // Expansion 3 items
+  | 'baklava_istanbul'
+  | 'simit_istanbul'
+  | 'madrid_paella'
+  | 'madrid_churros'
+  | 'shanghai_baozi'
+  | 'shanghai_boba'
+  | 'almaty_baursak'
+  | 'almaty_apple'
+  | 'ny_hotdog'
+  | 'ny_bagel'
+  | 'mall_sushi'
+  | 'hotel_espresso'
+  | 'battery_pack'
+  | 'crucifix_charm';
 
 export interface RpgItemMeta {
   id: RpgItemId;
@@ -132,7 +197,8 @@ export type RpgBossId =
   | 'obermarkt_warden'
   | 'oretm_final'
   | 'sparring_drone'
-  | 'boss_zhenya';
+  | 'boss_zhenya'
+  | 'denis_exe';
 
 export interface RpgBossSpec {
   id: RpgBossId;
@@ -147,7 +213,7 @@ export interface RpgBossSpec {
   isFinalBoss?: boolean;
   isRepeatable?: boolean;
   canMercy?: boolean;
-  palette: 'amber' | 'teal' | 'violet' | 'crimson' | 'oretm' | 'zhenya';
+  palette: 'amber' | 'teal' | 'violet' | 'crimson' | 'oretm' | 'zhenya' | 'denis_exe';
   introLine: string;
   actJoke: string;
   actRespect: string;
@@ -179,7 +245,20 @@ export type RpgSpriteVariant =
   | 'student'
   | 'waiter_cn'
   | 'skater'
-  | 'lifeguard';
+  | 'lifeguard'
+  | 'db_staff'
+  | 'shadow_entity'
+  | 'receptionist'
+  | 'shopper'
+  | 'barista'
+  | 'pilot'
+  | 'istanbul_host'
+  | 'madrid_chef'
+  | 'shanghai_guide'
+  | 'almaty_host'
+  | 'ny_vendor'
+  | 'rush_entity'
+  | 'screech_entity';
 
 export type RpgPortraitId =
   | 'hero'
@@ -211,7 +290,19 @@ export type RpgPortraitId =
   | 'student'
   | 'waiter_cn'
   | 'skater'
-  | 'lifeguard';
+  | 'lifeguard'
+  | 'denis_exe'
+  | 'db_staff'
+  | 'shadow_entity'
+  | 'receptionist'
+  | 'pilot'
+  | 'istanbul_host'
+  | 'madrid_chef'
+  | 'shanghai_guide'
+  | 'almaty_host'
+  | 'ny_vendor'
+  | 'rush_entity'
+  | 'screech_entity';
 
 export type RpgDialogueAction =
   | 'close'
@@ -268,7 +359,50 @@ export type RpgDialogueAction =
   | 'boss_obermarkt_warden'
   | 'boss_sparring_drone'
   | 'boss_oretm_final'
-  | 'boss_zhenya';
+  | 'boss_zhenya'
+  | 'open_artem_space'
+  | 'open_artem_quiz'
+  | 'read_lore_note'
+  | 'trigger_denis_exe'
+  | 'buy_train_ticket'
+  | 'board_dresden_train'
+  | 'board_return_train'
+  | 'pickup_flashlight'
+  | 'toggle_lever'
+  | 'open_keypad'
+  | 'buy_dresden_stollen'
+  // Expansion 3 interactive & world actions
+  | 'open_world_map'
+  | 'open_cctv_tablet'
+  | 'open_mini_arcade'
+  | 'toggle_room_lights'
+  | 'toggle_tv_power'
+  | 'toggle_closet_hide'
+  | 'rent_hotel_room'
+  | 'buy_plane_istanbul'
+  | 'buy_plane_madrid'
+  | 'buy_plane_shanghai'
+  | 'buy_plane_almaty'
+  | 'buy_plane_newyork'
+  | 'board_return_flight'
+  | 'play_china_boombox'
+  | 'buy_mall_sushi'
+  | 'buy_hotel_espresso'
+  | 'buy_battery_pack'
+  | 'buy_crucifix_charm'
+  | 'buy_istanbul_baklava'
+  | 'buy_istanbul_simit'
+  | 'buy_madrid_paella'
+  | 'buy_madrid_churros'
+  | 'buy_shanghai_baozi'
+  | 'buy_shanghai_boba'
+  | 'buy_almaty_baursak'
+  | 'buy_almaty_apple'
+  | 'buy_ny_hotdog'
+  | 'buy_ny_bagel'
+  | 'horror_enter_next_door'
+  | 'horror_claim_trophy'
+  | 'work_kebab_shift';
 
 export interface RpgDialogueChoice {
   label: string;
@@ -303,7 +437,25 @@ export interface RpgInteractable {
     | 'chinese_menu'
     | 'chalkboard'
     | 'pool_edge'
-    | 'skate_rail';
+    | 'skate_rail'
+    | 'lore_note'
+    | 'ticket_machine'
+    | 'train_door'
+    | 'lever'
+    | 'keypad'
+    | 'locked_door'
+    | 'flashlight_pickup'
+    | 'closet'
+    | 'vending'
+    | 'coffee_machine'
+    | 'arcade_cabinet'
+    | 'cctv_monitor'
+    | 'hotel_desk'
+    | 'plane_gate'
+    | 'light_switch'
+    | 'china_boombox'
+    | 'horror_door'
+    | 'horror_drawer';
   spriteVariant?: RpgSpriteVariant;
   label: string;
   spriteColor: string;
@@ -318,6 +470,7 @@ export interface RpgInteractable {
   lootOnceItem?: RpgItemId;
   sfx?: 'honk' | 'tv' | 'coin' | 'select' | 'gong' | 'splash';
   choices?: RpgDialogueChoice[];
+  anchorPoints?: Array<[number, number]>;
 }
 
 export interface RpgPortal {
@@ -339,7 +492,20 @@ export type RpgMapTheme =
   | 'chinese_bistro'
   | 'pool'
   | 'skate_park'
-  | 'zhenya_yard';
+  | 'zhenya_yard'
+  | 'station'
+  | 'stairwell'
+  | 'archives'
+  | 'dresden_center'
+  | 'dresden_mall'
+  | 'dresden_hotel'
+  | 'horror_hotel'
+  | 'dresden_airport'
+  | 'istanbul'
+  | 'madrid'
+  | 'shanghai'
+  | 'almaty'
+  | 'newyork';
 
 export interface RpgMapDefinition {
   id: RpgMapId;
@@ -357,6 +523,7 @@ export interface RpgMapDefinition {
 export type RpgTimeOfDay = 'evening' | 'night_neon';
 export type RpgSavedAudioMode = 'mp3' | 'oneshot_synth' | 'chiptune';
 export type RpgEndingId = 'ending_1_space' | 'ending_2_raid' | 'ending_3_babka';
+export type RpgControlMode = 'dpad' | 'joystick';
 
 export interface FreibergRpgSaveState {
   mapId: RpgMapId;
@@ -377,9 +544,35 @@ export interface FreibergRpgSaveState {
   autoSprint: boolean;
   timeOfDay?: RpgTimeOfDay;
   audioMode?: RpgSavedAudioMode;
+  controlMode?: RpgControlMode;
   unlockedEndings?: RpgEndingId[];
   hasRpgLauncher?: boolean;
   intercomRingCount?: number;
+  discoveredLoreIds?: string[];
+  hasTrainTicket?: boolean;
+  hasFlashlight?: boolean;
+  flashlightOn?: boolean;
+  solvedPuzzles?: string[];
+  cratePositions?: Record<string, Array<{ id: string; x: number; y: number }>>;
+  lightsOffMaps?: string[];
+  tvOffIds?: string[];
+  doorsBestRoom?: number;
+  hotelRoomRented?: boolean;
+  unlockedDestinations?: string[];
+  arcadeBestScore?: number;
+  phonePhotos?: ZiordrPhonePhoto[];
+  workedKebabShifts?: number;
+  metNpcIds?: string[];
+  likedSocialPostIds?: string[];
+}
+
+export interface ZiordrPhonePhoto {
+  id: string;
+  dataUrl: string;
+  mapId: RpgMapId;
+  locationName: string;
+  caption: string;
+  timestamp: number;
 }
 
 export interface RpgQuestEntry {
@@ -399,7 +592,15 @@ export type RpgCutsceneId =
   | 'oretm_boss'
   | 'ending_1_space'
   | 'ending_2_raid'
-  | 'ending_3_babka';
+  | 'ending_3_babka'
+  | 'train_to_dresden'
+  | 'train_to_freiberg'
+  | 'flight_istanbul'
+  | 'flight_madrid'
+  | 'flight_shanghai'
+  | 'flight_almaty'
+  | 'flight_newyork'
+  | 'flight_return_dresden';
 
 export interface RpgCutsceneBeat {
   speaker: string;

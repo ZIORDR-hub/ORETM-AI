@@ -110,10 +110,37 @@ export const PROMOCODES_CATALOG: PromocodeCatalogItem[] = [
   {
     normalizedCode: 'alpha_oretm_2',
     displayCode: 'alpha_oretm_2',
+    deltaTokens: 2,
+    deltaSocialCredit: 2,
+    description: '+2 жетона ORETM и +2 Социального Кредита',
+  },
+  {
+    normalizedCode: 'got_root?',
+    displayCode: 'Got_Root?',
+    deltaTokens: 5,
+    deltaSocialCredit: 5,
+    description: '+5 жетонов и +5 Социального Кредита',
+  },
+  {
+    normalizedCode: 'f@ck_off_greece!',
+    displayCode: 'f@ck_off_greece!',
     deltaTokens: 1,
     deltaSocialCredit: 1,
-    deltaAnthropics: 1,
-    description: '+1 жетон ORETM, +1 Социальный Кредит и +1 Антропик',
+    description: '+1 жетон и +1 Социальный Кредит',
+  },
+  {
+    normalizedCode: 'turkey_forever!',
+    displayCode: 'turkey_forever!',
+    deltaTokens: 10,
+    deltaSocialCredit: 15,
+    description: '+10 жетонов и +15 Социального Кредита',
+  },
+  {
+    normalizedCode: 'china_is_number_one!',
+    displayCode: 'China_is_number_one!',
+    deltaTokens: 10,
+    deltaSocialCredit: 25,
+    description: '+10 жетонов и +25 Социального Кредита',
   },
 ];
 
@@ -366,9 +393,7 @@ export function evaluatePromocode(
       matched.deltaSocialCredit >= 0
         ? `+${matched.deltaSocialCredit}`
         : matched.deltaSocialCredit
-    } Соц. Кредита${
-      matched.deltaAnthropics ? ` и +${matched.deltaAnthropics} Антропик` : ''
-    }!`;
+    } Соц. Кредита!`;
 
   if (matched.unlocksKebabTheme) {
     message = `Промокод «${matched.displayCode}» активирован! +${matched.deltaTokens} ж., +${matched.deltaSocialCredit} Социального Кредита и открыта тема «Кебаб с Чаем»!`;

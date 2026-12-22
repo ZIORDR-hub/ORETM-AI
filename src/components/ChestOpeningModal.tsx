@@ -7,7 +7,6 @@ import {
   type ChestTierId,
 } from '../utils/winterEventPass';
 import {
-  AnthropicBrandIcon,
   ChestBrandIcon,
   CloverLuckIcon,
   CrownBrandIcon,
@@ -17,7 +16,11 @@ import {
   TitleBrandIcon,
   TokenBrandIcon,
 } from './BrandIcons';
-import { playAppSound } from '../utils/soundEngine';
+import {
+  playAppSound,
+  playLegendaryRewardSfx,
+  playNormalRewardSfx,
+} from '../utils/soundEngine';
 
 interface ChestOpeningModalProps {
   drop: ChestDropSummary | null;
@@ -352,7 +355,22 @@ export function ChestOpeningModal({
     const tReveal = window.setTimeout(() => {
       setPhase('reveal');
       playAppSound('chest-reveal');
-      window.setTimeout(() => playAppSound('confetti'), 110);
+      const isTriumphantDrop =
+        drop.chestTier === 'legendary' ||
+        Boolean(
+          drop.crownUnlocked ||
+            drop.profileThemeId ||
+            drop.frameId ||
+            drop.ornamentId
+        );
+      window.setTimeout(() => {
+        playAppSound('confetti');
+        if (isTriumphantDrop) {
+          playLegendaryRewardSfx();
+        } else {
+          playNormalRewardSfx();
+        }
+      }, 110);
       onRevealRef.current?.(drop);
     }, 1290);
     return () => {
@@ -636,13 +654,7 @@ export function ChestOpeningModal({
                 </div>
 
                 {/* Primary Resource Loot Grid */}
-                <div
-                  className={`grid gap-2.5 text-center ${
-                    drop.anthropics > 0 || (drop.luckDelta ?? 0) > 0
-                      ? 'grid-cols-3'
-                      : 'grid-cols-2'
-                  }`}
-                >
+                <div className="grid grid-cols-2 gap-2.5 text-center">
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -672,23 +684,6 @@ export function ChestOpeningModal({
                       Соц. Кредит
                     </div>
                   </motion.div>
-
-                  {drop.anthropics > 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.18 }}
-                      className="rounded-2xl bg-white/[0.08] border border-white/10 p-3 flex flex-col items-center gap-1"
-                    >
-                      <AnthropicBrandIcon className="w-8 h-8" />
-                      <div className="font-mono text-lg font-extrabold text-orange-300 tabular-nums">
-                        +{drop.anthropics}
-                      </div>
-                      <div className="text-[11px] font-medium text-white/75">
-                        Антропиков
-                      </div>
-                    </motion.div>
-                  )}
                 </div>
 
                 {/* Bonus Drops */}

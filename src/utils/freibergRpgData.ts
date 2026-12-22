@@ -18,33 +18,63 @@ import type {
   RpgTileKind,
   RpgTimeOfDay,
   RpgEndingId,
+  RpgControlMode,
 } from './freibergRpgTypes';
 export * from './freibergRpgTypes';
 
 import {
+  ARTEM_EXPERT_CHOICES,
+  ARTEM_SPACE_QUIZ,
+  ARTEM_SPACE_TOPICS,
   BOSS_ZHENYA_SPEC,
   CHINESE_MENU_DISHES,
   DENIS_COUNTRIES,
+  DENIS_EXE_QUESTIONS,
+  DENIS_EXE_SPEC,
   DENIS_EXPERT_CHOICES,
   DENIS_QUIZ_QUESTIONS,
   DENIS_TECH_TOPICS,
+  evaluateNpcFreeText,
   EXPANSION_CUTSCENES,
   EXPANSION_ITEMS,
   EXPANSION_MAPS,
   EXPANSION_QUESTS,
+  FREIBERG_LORE_NOTES,
+  INITIAL_MAP_CRATES,
+  ROAD_TRAFFIC_LANES,
   RPG_BUS_STOPS,
 } from './freibergRpgExpansionData';
+import {
+  WORLD3_CUTSCENES,
+  WORLD3_ITEMS,
+  WORLD3_MAPS,
+  WORLD3_QUESTS,
+  WORLD_FLIGHT_DESTINATIONS,
+  WORLD_MAP_LOCATIONS,
+} from './freibergRpgWorld3Data';
 export {
+  ARTEM_EXPERT_CHOICES,
+  ARTEM_SPACE_QUIZ,
+  ARTEM_SPACE_TOPICS,
   CHINESE_MENU_DISHES,
   DENIS_COUNTRIES,
+  DENIS_EXE_QUESTIONS,
   DENIS_EXPERT_CHOICES,
   DENIS_QUIZ_QUESTIONS,
   DENIS_TECH_TOPICS,
+  evaluateNpcFreeText,
+  FREIBERG_LORE_NOTES,
+  INITIAL_MAP_CRATES,
+  ROAD_TRAFFIC_LANES,
   RPG_BUS_STOPS,
+  WORLD3_MAPS,
+  WORLD_FLIGHT_DESTINATIONS,
+  WORLD_MAP_LOCATIONS,
 };
 
 export const RPG_ITEMS: Record<RpgItemId, RpgItemMeta> = {
   ...(EXPANSION_ITEMS as Record<RpgItemId, RpgItemMeta>),
+  ...(WORLD3_ITEMS as Record<RpgItemId, RpgItemMeta>),
   pretzel_saxony: {
     id: 'pretzel_saxony',
     name: 'Саксонский крендель',
@@ -170,6 +200,7 @@ export function getLevelSpecForExp(exp: number): RpgLevelSpec {
 
 export const RPG_BOSSES: Record<RpgBossId, RpgBossSpec> = {
   boss_zhenya: BOSS_ZHENYA_SPEC,
+  denis_exe: DENIS_EXE_SPEC,
   office_chief: {
     id: 'office_chief',
     name: 'Начальник офиса',
@@ -241,7 +272,7 @@ export const RPG_BOSSES: Record<RpgBossId, RpgBossSpec> = {
     actJoke: 'Дрон попытался распознать твой сарказм и ушёл в троттлинг.',
     actRespect: 'Калибровка датчиков прошла идеально.',
     bulletFlavor: 'Учебные энергоимпульсы летят со всех сторон!',
-    victoryLine: 'Тренировка завершена! Опыт и монеты начислены.',
+    victoryLine: 'Тренировка завершена! Опыт и евро начислены.',
   },
   oretm_final: {
     id: 'oretm_final',
@@ -350,6 +381,38 @@ export const CHAR_TO_TILE: Record<string, RpgTileKind> = {
   '7': 'launcher_pedestal',
   '8': 'lantern_pillar',
   '9': 'wok_counter',
+  '!': 'traffic_light',
+  '%': 'crosswalk',
+  '+': 'platform',
+  '^': 'train_track',
+  '&': 'train_car',
+  '*': 'ticket_machine',
+  '[': 'stairs_up',
+  ']': 'stairs_down',
+  '-': 'railing',
+  x: 'locked_door',
+  '/': 'lever',
+  '?': 'keypad',
+  '{': 'crate',
+  '}': 'pressure_plate',
+  ';': 'archive_shelf',
+  ':': 'flicker_lamp',
+  '0': 'closet',
+  '1': 'vending',
+  '2': 'coffee_machine',
+  '3': 'arcade_cabinet',
+  '(': 'cctv_monitor',
+  ')': 'hotel_desk',
+  '<': 'neon_sign',
+  '>': 'plane_gate',
+  ',': 'flowerbed',
+  '"': 'city_monument',
+  '|': 'escalator',
+  '\\': 'display_case',
+  "'": 'light_switch',
+  '`': 'bamboo',
+  '≈': 'puddle',
+  '§': 'poster',
 };
 
 export const SOLID_TILES = new Set<RpgTileKind>([
@@ -403,10 +466,34 @@ export const SOLID_TILES = new Set<RpgTileKind>([
   'intercom',
   'lantern_pillar',
   'wok_counter',
+  'traffic_light',
+  'train_track',
+  'train_car',
+  'ticket_machine',
+  'railing',
+  'lever',
+  'keypad',
+  'archive_shelf',
+  'flicker_lamp',
+  'closet',
+  'vending',
+  'coffee_machine',
+  'arcade_cabinet',
+  'cctv_monitor',
+  'hotel_desk',
+  'neon_sign',
+  'plane_gate',
+  'flowerbed',
+  'city_monument',
+  'display_case',
+  'light_switch',
+  'bamboo',
+  'poster',
 ]);
 
 export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
   ...EXPANSION_MAPS,
+  ...WORLD3_MAPS,
   tschaikowsky: {
     id: 'tschaikowsky',
     title: 'Чайковского, д. 6',
@@ -416,20 +503,20 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
     height: 15,
     darkZone: { x1: 14, y1: 0, x2: 21, y2: 14 },
     grid: [
-      '##############DDDDDDDD',
-      '#aane#fqqoqww#zKKKKpzD',
-      '#mmmm#qqqqqww#zzzzzzzD',
+      '######§###§###DDDD§DDD',
+      '#aane#fqqoq2w#zKKKKpzD',
+      '#mmmm#qqqqquw#zzzzzz:D',
       '#mmmm#qqqqqww#zZZZZZzD',
       '#mm###qqqqqww#zZZZZZzD',
-      '#wwwwwwwwwtCw#zZZZZZzD',
-      '#wwSSSSSSwwww..zzzzzzD',
+      '#,wwwwwwwwtCw#zZZZZZzD',
+      '#wwSSSSSSwlww..zzzzzzD',
       '#wwRRRRRRwwvv.zzzzzzzD',
-      '#wwRRRRRRwwwwDzzzzzzzD',
+      '#wwRRRRRRwwwwDzzzzzzKD',
       '#wwRRRRRRwwwwDzzzzuDzD',
-      '#bwwwwwwwwwwwDDDDDDDDD',
-      '#bwwwuwwwwwwwww#....w#',
-      '#wwwwwwwwwwwwww#....w#',
-      '#......PP............#',
+      "#bwwwwwwwwww'DDDDDDDDD",
+      '#bwwwuwwwwwwwww#dSS,w#',
+      '#wwwwwwwwwwwwww#wwwww#',
+      '#L,....PP....,......l#',
       '######################',
     ],
     portals: [
@@ -457,18 +544,19 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         y: 12,
         kind: 'npc',
         spriteVariant: 'artem_friend',
-        label: 'Артём в прихожей',
+        label: 'Артём · «Умник №2» (Космос и Астрономия)',
         spriteColor: '#1e3a8a',
-        speaker: 'Артём · Нижняя прихожая',
+        speaker: 'Артём · «Умник №2»',
         portrait: 'artem',
         mood: 'smirk',
-        lineMoods: ['smirk', 'surprised'],
+        lineMoods: ['smirk', 'happy'],
         voicePitch: 405,
         lines: [
-          'Здарова, Армин! Стою тут у порога, философствую, как дед на завалинке: "Семь раз отмерь, а в тёмную комнату заходи только с кебабом!"',
-          'Вчера залипал в VotV, ловил сигналы из космоса, а до этого перепрошёл OneShot — прямо как наша атмосфера с этим сине-фиолетовым ПК за стеной! Можно даже переключить свет наверху в «Ночной неон».',
+          'Здарова, Армин! Если Денис у нас «Умник №1» по Земле, географии и смартфонам, то я — «Умник №2» по космосу, чёрным дырам, звёздам и экзопланетам!',
+          'Вчера залипал в VotV, ловил пульсарные сигналы с орбиты — но гул из-за стены на Чайковского 6 сильнее любого радиотелескопа! И кстати, совет: никогда при Денисе не оскорбляй Турцию, Казахстан, Китай или географию...',
         ],
         choices: [
+          ...ARTEM_EXPERT_CHOICES.slice(0, 2),
           { label: 'Спросить, где сам Артём живёт', action: 'arte_address' },
           { label: 'Ладно, побежал спасать Фрайберг!', action: 'close' },
         ],
@@ -523,7 +611,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         lootOnceCoins: 12,
         lootOnceItem: 'pretzel_saxony',
         lines: [
-          'Внутри лежал свежий Саксонский крендель и 12 монет на утренний кофе!',
+          'Внутри лежал свежий Саксонский крендель и 12 € на утренний кофе!',
         ],
       },
       {
@@ -557,6 +645,27 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         lines: [
           '*ПШШШ* Экстренный выпуск новостей Саксонии!',
           '«На площади Обермаркта открылись Новогодняя Ярмарка с огромной ёлкой и горячий Kebab Haus! Осторожнее на трамвайных рельсах!»',
+        ],
+        choices: [
+          { label: 'Вкл / Выкл экран ТВ', action: 'toggle_tv_power' },
+          { label: 'Отойти', action: 'close' },
+        ],
+      },
+      {
+        id: 'ts_light_switch',
+        x: 12,
+        y: 10,
+        kind: 'light_switch',
+        label: 'Выключатель света в квартире',
+        spriteColor: '#facc15',
+        speaker: 'Выключатель · Чайковского 6',
+        portrait: 'hero',
+        mood: 'neutral',
+        voicePitch: 430,
+        lines: ['Можно выключить свет в квартире Армина для уютного полумрака или включить обратно!'],
+        choices: [
+          { label: 'Переключить свет в комнате!', action: 'toggle_room_lights' },
+          { label: 'Оставить как есть', action: 'close' },
         ],
       },
       {
@@ -642,7 +751,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         sfx: 'coin',
         lootOnceCoins: 24,
         lootOnceItem: 'energy_titanium',
-        lines: ['В темноте нашёлся Титановый напиток (+50 HP) и 24 монеты!'],
+        lines: ['В темноте нашёлся Титановый напиток (+50 HP) и 24 €!'],
       },
       {
         id: 'ts_boss_oretm',
@@ -666,6 +775,22 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           { label: 'Сначала подготовлюсь во Фрайберге', action: 'close' },
         ],
       },
+      {
+        id: 'lore_note_tschaikowsky',
+        x: 15,
+        y: 7,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Чайковского 6',
+        spriteColor: '#a855f7',
+        speaker: 'Записка #1 · Сигнал 02:14',
+        portrait: 'oretm',
+        mood: 'serious',
+        voicePitch: 250,
+        lines: [
+          '«02:14 ночи. Старый 486-й терминал за стеной включился без розетки. На ЭЛТ-экране мигает: ФРАЙБЕРГ — ЭТО ПРОБА. ОРЕТМ НЕ СПИТ».',
+          '«Артём проверял спектр сигнала и заметил пугающее совпадение с гулом серверной ZIORDR Studio».',
+        ],
+      },
     ],
   },
 
@@ -678,22 +803,38 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
     height: 15,
     grid: [
       'TTTTTTGGPGGTTTkkPkkTTT',
-      'Ts.sssss.ss.ss.sccc.sT',
-      'Ts.cM$c..l..c.MccV..sT',
-      'T..cccc......cccccuc.T',
-      'T..ccFFccXXl..ccMc...T',
+      'Ts,sssss.s,.ss,sccc,sT',
+      'Ts.cM$c..l..c.MccV.LsT',
+      'T,.cccc.,..,.cccccuc,T',
+      'T..ccFFccXXl≈.ccMc...T',
       'P..cccc..XX...cc$c..sP',
       'P====================P',
-      'T..cccccc..s..cccccc.T',
-      'T..cL..cc..V..c..u.c.T',
+      'T..cccccc.≈s,.cccccc.T',
+      'T..cL..cc..V..cL.u.cLT',
       'T.Wcccccc.....cccccc.T',
-      'TsOssssss..l..sssss.sT',
-      'Ts.HHHTsssssTTTHHHs.sT',
-      'Ts.ssssssssssssssss.sT',
-      'TTTTTTTTTTTTTTTTTTTTTT',
-      'TTTTTTTTTTTTTTTTTTTTTT',
+      'TsOsssss,..l.,sssssLsT',
+      'Ts.HHHTs!%%.sTTHHHs.sT',
+      'Trrrrrrrr%%rrrrrrrrrrT',
+      'Ts,ssssL.%%.Lssss≈s,sT',
+      'TTTTTTTTTPPTTTTTTTTTTT',
     ],
     portals: [
+      {
+        x: 9,
+        y: 14,
+        targetMap: 'bahnhof_freiberg',
+        targetX: 10,
+        targetY: 12,
+        label: 'Пройти на вокзал Freiberg (Bahnhof)',
+      },
+      {
+        x: 10,
+        y: 14,
+        targetMap: 'bahnhof_freiberg',
+        targetX: 11,
+        targetY: 12,
+        label: 'Пройти на вокзал Freiberg (Bahnhof)',
+      },
       {
         x: 8,
         y: 0,
@@ -824,9 +965,9 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           'Добро пожаловать на Рождественскую Ярмарку Фрайберга! А чуть выше светится неон нового Kebab Haus!',
         ],
         choices: [
-          { label: 'Ярмарочный братвурст (16 м. · +30 HP)', action: 'buy_bratwurst' },
-          { label: 'Пунш «Обермаркт» (24 м. · +42 HP)', action: 'buy_punch' },
-          { label: 'Пряник Саксонии (38 м. · +58 HP)', action: 'buy_gingerbread' },
+          { label: 'Ярмарочный братвурст (16 € · +30 HP)', action: 'buy_bratwurst' },
+          { label: 'Пунш «Обермаркт» (24 € · +42 HP)', action: 'buy_punch' },
+          { label: 'Пряник Саксонии (38 € · +58 HP)', action: 'buy_gingerbread' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -862,9 +1003,9 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           'Хрустящие крендели и горячий супчик прямо у стенда с гирляндами!',
         ],
         choices: [
-          { label: 'Саксонский крендель (7 м. · +16 HP)', action: 'buy_pretzel' },
-          { label: 'Горячий супчик (22 м. · +36 HP)', action: 'buy_soup' },
-          { label: 'Штрудель Фрайберга (46 м. · +72 HP)', action: 'buy_strudel' },
+          { label: 'Саксонский крендель (7 € · +16 HP)', action: 'buy_pretzel' },
+          { label: 'Горячий супчик (22 € · +36 HP)', action: 'buy_soup' },
+          { label: 'Штрудель Фрайберга (46 € · +72 HP)', action: 'buy_strudel' },
           { label: 'Уйти', action: 'close' },
         ],
       },
@@ -881,8 +1022,8 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 420,
         lines: ['Свежая шаурма и энергетики перед боем с Контролёром на трамвайных рельсах!'],
         choices: [
-          { label: 'Шаурма ZIORDR (14 м. · +26 HP)', action: 'buy_shawarma' },
-          { label: 'Титановый напиток (34 м. · +50 HP)', action: 'buy_energy' },
+          { label: 'Шаурма ZIORDR (14 € · +26 HP)', action: 'buy_shawarma' },
+          { label: 'Титановый напиток (34 € · +50 HP)', action: 'buy_energy' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -901,7 +1042,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           'Привет, Армин! Я тут сторожу сугроб с прошлой зимы. Внутри моей шляпы что-то звякнуло!',
         ],
         choices: [
-          { label: 'Заглянуть под шляпу (+15 м. и крендель)', action: 'snowman_hat' },
+          { label: 'Заглянуть под шляпу (+15 € и крендель)', action: 'snowman_hat' },
           { label: 'Похлопать по шарфу', action: 'close' },
         ],
       },
@@ -938,7 +1079,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 225,
         sfx: 'honk',
         lootOnceCoins: 16,
-        lines: ['*БИИП!* В багажнике нашлись 16 монет для разработчиков!'],
+        lines: ['*БИИП!* В багажнике нашлись 16 € для разработчиков!'],
         choices: [
           { label: 'Сесть за руль и прокатиться!', action: 'drive_car' },
           { label: 'Выйти', action: 'close' },
@@ -974,7 +1115,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 285,
         sfx: 'coin',
         lootOnceCoins: 12,
-        lines: ['Под снегом блеснули 12 монет!'],
+        lines: ['Под снегом блеснули 12 €!'],
       },
       {
         id: 'fb_bin_2',
@@ -990,7 +1131,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         sfx: 'coin',
         lootOnceCoins: 14,
         lootOnceItem: 'pretzel_saxony',
-        lines: ['В пакете из пекарни лежал крендель и 14 монет!'],
+        lines: ['В пакете из пекарни лежал крендель и 14 €!'],
       },
       {
         id: 'fb_fountain',
@@ -1045,6 +1186,22 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           { label: 'Подготовиться лучше', action: 'close' },
         ],
       },
+      {
+        id: 'lore_note_obermarkt',
+        x: 12,
+        y: 9,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Замёрзшие рельсы',
+        spriteColor: '#38bdf8',
+        speaker: 'Записка #2 · Центр Обермаркта',
+        portrait: 'npc',
+        mood: 'serious',
+        voicePitch: 265,
+        lines: [
+          '«После полуночи стрелки часов на ратуше Обермаркта замедляются, а в лужах у фонтана отражаются чужие неоновые буквы».',
+          '«Старожилы шепчутся, что рудники 1168 года под площадью проводят статический ток прямо в центр города».',
+        ],
+      },
     ],
   },
 
@@ -1056,20 +1213,20 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
     width: 22,
     height: 15,
     grid: [
-      '####NNNNNN############',
-      '#w...Q..YY..EE..l...l#',
-      '#w...Q...............#',
-      '#w...Q...............#',
+      '####NNNNNN####§#####§#',
+      '#w......YY..EE2.l..ul#',
+      '#w...Q......,.......S#',
+      '#w...Q......l.......S#',
       '#QQQQQ..RRRRRR..UU...#',
       '#.......RRRRRR..UU...#',
-      '#..l....RRRRRR.......#',
-      '#...................l#',
-      '#..UU...........UU...#',
-      '#..UU...........UU...#',
-      '#....................#',
-      '#........RRRR........#',
-      '#....................#',
-      '#.........PP.........#',
+      '#..l....RRRRRR..l....#',
+      '#,..................l#',
+      '#..UU...RRRR....UU...#',
+      '#..UU...RRRR....UU...#',
+      '#,..................u#',
+      '#.l..UU..RRRR..UU..l.#',
+      '#....UU........UU....#',
+      '#,.......,PP,.......,#',
       '######################',
     ],
     portals: [
@@ -1095,6 +1252,11 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         id: 'kh_npc_mehmed',
         x: 3,
         y: 3,
+        anchorPoints: [
+          [3, 4],
+          [2, 4],
+          [4, 4],
+        ],
         kind: 'npc',
         spriteVariant: 'mehmed',
         label: 'Мехмед (Касса Kebab Haus)',
@@ -1109,10 +1271,11 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           'У нас всё с пылу с жару: турецкий дёнер лечит на 100% HP и даёт +4 ATK в бою, а чай и айран заряжают энергией! Пройди к VIP-столику — там ждёт сам директор Реджеп.',
         ],
         choices: [
-          { label: 'Турецкий дёнер-кебаб (28 м. · 100% HP +4 ATK)', action: 'buy_doner' },
-          { label: 'Свежий Айран (14 м. · +45 HP +2 ATK)', action: 'buy_ayran' },
-          { label: 'Турецкий чай (10 м. · +35 HP +2 ATK)', action: 'buy_tea' },
-          { label: 'VIP-Кебаб (48 м. · 100% HP +7 ATK)', action: 'buy_vip_kebab' },
+          { label: 'Поработать на смене в Kebab Haus (+22 €)', action: 'work_kebab_shift' },
+          { label: 'Турецкий дёнер-кебаб (28 € · 100% HP +4 ATK)', action: 'buy_doner' },
+          { label: 'Свежий Айран (14 € · +45 HP +2 ATK)', action: 'buy_ayran' },
+          { label: 'Турецкий чай (10 € · +35 HP +2 ATK)', action: 'buy_tea' },
+          { label: 'VIP-Кебаб (48 € · 100% HP +7 ATK)', action: 'buy_vip_kebab' },
           { label: 'Спросить про Дениса', action: 'ask_denis_kebab' },
           { label: 'Спасибо, Мехмед!', action: 'close' },
         ],
@@ -1150,9 +1313,10 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 270,
         lines: [
           'Армин, проходи, садись за VIP-столик. Денис за тебя уже замолвил словечко — он наш постоянный клиент и лучший друг Kebab Haus, всегда уважает порядок и настоящий вкус!',
-          'Я слышал, вы с ребятами собрались против ОРЕТМ ИИ и Жени с 4-го этажа. Как спонсор твоей команды могу выдать VIP-кебаб и боевое усиление!',
+          'Я слышал, вы с ребятами собрались против ОРЕТМ ИИ и Жени с 4-го этажа. Как спонсор твоей команды могу выдать VIP-кебаб, боевое усиление или подработку на кассе за 22 €!',
         ],
         choices: [
+          { label: 'Поработать на смене в Kebab Haus (+22 €)', action: 'work_kebab_shift' },
           { label: 'Принять VIP-кебаб от Реджепа (Бесплатно)', action: 'recep_vip_kebab' },
           { label: 'Спонсорский буст на финальный бой (+3 ATK)', action: 'recep_final_boost' },
           { label: 'Спросить про Дениса', action: 'ask_denis_kebab' },
@@ -1174,7 +1338,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
           'Горячий турецкий самовар тихо парит янтарным чаем. Армин чувствует аромат бергамота и тёплый уют!',
         ],
         choices: [
-          { label: 'Взять стаканчик чая (10 м. · +35 HP +2 ATK)', action: 'buy_tea' },
+          { label: 'Взять стаканчик чая (10 € · +35 HP +2 ATK)', action: 'buy_tea' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1189,23 +1353,31 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
     width: 22,
     height: 15,
     grid: [
-      '######################',
-      '#KKp..SSSS..d..KKK..t#',
-      '#KK...........dKKK...#',
-      '#wwww..RRRRRR..wwww..#',
-      '#w$ww..RRRRRR..wwww..#',
-      '#wwww..RRRRRR..wwww..#',
-      '#wwww##########wwww..#',
+      '####§#######§#########',
+      '#KKp..SSSS..d..KKK.(t#',
+      '#KK.,.........dKKK.,l#',
+      '#wwww..RRRRRR..wwww2.#',
+      '#w$ww..RRRRRR..wwww1.#',
+      '#wwww..RRRRRR..wwwwl.#',
+      '#wwww##§#######wwww..#',
       '#wwwwwwwwwwwwwwwwwwwPP',
       '#wwwwwwwwwwwwwwwwwwwPP',
-      '#..ddp....ww....pdd..#',
-      '#.........ww.........#',
-      '#KK..u....ww....SC..t#',
-      '#wwwwwwwwwwwwwwwwwwww#',
-      '#wwwwwwwwwwwwwwwwwwww#',
+      '#..ddp....ww....pdd.,#',
+      '#l........ww........l#',
+      '#KK..u....ww....SC.,t#',
+      '#wwwwwwwLwwwwLwwwwww,#',
+      '#.]wwwwwwwwwwwwwwwwww#',
       '######################',
     ],
     portals: [
+      {
+        x: 2,
+        y: 13,
+        targetMap: 'ziordr_archives',
+        targetX: 2,
+        targetY: 11,
+        label: 'Спуститься в тайный архив ZIORDR',
+      },
       {
         x: 20,
         y: 7,
@@ -1255,10 +1427,10 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 295,
         lines: [
           'Здарова, Армин! Знаешь толк в 16-битных зарубах, ретро-приставках и уворотах на пиксель?',
-          'Если победишь хотя бы одного босса (или Тренировочного Дрона), я выдам тебе мощный буст атаки и горсть монет!',
+          'Если победишь хотя бы одного босса (или Тренировочного Дрона), я выдам тебе мощный буст атаки и пачку евро!',
         ],
         choices: [
-          { label: 'Сдать мини-квест (Награда: +45 м. и +5 ATK)', action: 'claim_gamer_quest' },
+          { label: 'Сдать мини-квест (Награда: +45 € и +5 ATK)', action: 'claim_gamer_quest' },
           { label: 'Как победить финального босса ОРЕТМ ИИ?', action: 'gamer_oretm_tips' },
           { label: 'Скоро вернусь с победой!', action: 'close' },
         ],
@@ -1277,7 +1449,25 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         lines: ['На экране запущен секретный картридж «SUPER FREIBERG 32-BIT»!'],
         choices: [
           { label: 'Запустить аркадный тест (+12 EXP)', action: 'retro_console_play' },
+          { label: 'Открыть Мини-Аркаду «STAR DODGE»!', action: 'open_mini_arcade' },
           { label: 'Закрыть', action: 'close' },
+        ],
+      },
+      {
+        id: 'zi_cctv_monitor',
+        x: 19,
+        y: 1,
+        kind: 'cctv_monitor',
+        label: 'Планшет Камер CCTV (FNaF)',
+        spriteColor: '#22c55e',
+        speaker: 'Система охраны ZIORDR',
+        portrait: 'tv',
+        mood: 'serious',
+        voicePitch: 290,
+        lines: ['С поста охраны в серверной можно наблюдать за всеми 6 камерами города и Хоррор-Отелем!'],
+        choices: [
+          { label: 'Открыть камеры CCTV', action: 'open_cctv_tablet' },
+          { label: 'Отойти', action: 'close' },
         ],
       },
       {
@@ -1328,9 +1518,9 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 490,
         lines: ['Свежая шаурма и энергетики для долгих босс-файтов!'],
         choices: [
-          { label: 'Шаурма ZIORDR (14 м. · +26 HP)', action: 'buy_shawarma' },
-          { label: 'Титановый напиток (34 м. · +50 HP)', action: 'buy_energy' },
-          { label: 'Штрудель Фрайберга (46 м. · +72 HP)', action: 'buy_strudel' },
+          { label: 'Шаурма ZIORDR (14 € · +26 HP)', action: 'buy_shawarma' },
+          { label: 'Титановый напиток (34 € · +50 HP)', action: 'buy_energy' },
+          { label: 'Штрудель Фрайберга (46 € · +72 HP)', action: 'buy_strudel' },
           { label: 'Закрыть', action: 'close' },
         ],
       },
@@ -1348,7 +1538,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         sfx: 'coin',
         lootOnceCoins: 24,
         lootOnceItem: 'shawarma_ziordr',
-        lines: ['Среди патч-кордов нашлись +24 монеты и целая Шаурма ZIORDR!'],
+        lines: ['Среди патч-кордов нашлись +24 € и целая Шаурма ZIORDR!'],
       },
       {
         id: 'zi_boss_chief',
@@ -1403,10 +1593,26 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         portrait: 'tv',
         mood: 'neutral',
         voicePitch: 530,
-        lines: ['Повторяемый спарринг для быстрого фарма LV, монет и квеста Дениса «PLAY +»!'],
+        lines: ['Повторяемый спарринг для быстрого фарма LV, евро (€) и квеста Дениса «PLAY +»!'],
         choices: [
-          { label: 'Начать тренировку (+EXP / +Монеты)', action: 'boss_sparring_drone' },
+          { label: 'Начать тренировку (+EXP / +€)', action: 'boss_sparring_drone' },
           { label: 'Не сейчас', action: 'close' },
+        ],
+      },
+      {
+        id: 'lore_note_ziordr',
+        x: 12,
+        y: 11,
+        kind: 'lore_note',
+        label: 'Мрачная записка · Лог №404',
+        spriteColor: '#f43f5e',
+        speaker: 'Записка #3 · Серверная ZIORDR',
+        portrait: 'boss_server',
+        mood: 'serious',
+        voicePitch: 245,
+        lines: [
+          '«Инцидент №404: серверная прогрелась до 99°C. Из блока логов пропало 37 мегабайт...»',
+          '«Остались лишь строки: ЕСЛИ КТО-ТО ОБИДИТ ГЕОГРАФИЮ, ЭТО ПРОБУДИТ ДРУГОЕ ЯДРО... ДЕНИС.EXE».',
         ],
       },
     ],
@@ -1421,18 +1627,18 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
     height: 15,
     grid: [
       'TTTTHHHHTTTTTHHHHTTTTT',
-      'Ts.sssssssssssssss..sT',
+      'Ts,sssssssssssssssl,sT',
       'Ts.cVc..L...c$c.....sT',
-      'Ts.ccc......ccc..L..sT',
-      'Ts..s...FF...s......sT',
+      'Ts.ccc.,....ccc..L.,sT',
+      'Ts..s...FF...s...l..sT',
       'P...s...FF...s..V...sT',
       'P=====================',
       'P...c..L.....c..u...sT',
-      'T..cccc......cccc...sT',
-      'T..c.u.......c..c...sT',
+      'T..cccc.,....cccc..lsT',
+      'T..c.u.......c..c..usT',
       'TsOssss..l...ssss...sT',
       'Ts.THHHsssssTHHHT...sT',
-      'Ts.ssssssssssssssss..T',
+      'Ts,sssLssssssLssss,,sT',
       'TTTTTTTTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTTTTTTTTTT',
     ],
@@ -1498,9 +1704,9 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 410,
         lines: ['Лучшие запасы перед битвой в тёмной комнате на Чайковского 6!'],
         choices: [
-          { label: 'Горячий супчик (22 м. · +36 HP)', action: 'buy_soup' },
-          { label: 'Титановый напиток (34 м. · +50 HP)', action: 'buy_energy' },
-          { label: 'Штрудель Фрайберга (46 м. · +72 HP)', action: 'buy_strudel' },
+          { label: 'Горячий супчик (22 € · +36 HP)', action: 'buy_soup' },
+          { label: 'Титановый напиток (34 € · +50 HP)', action: 'buy_energy' },
+          { label: 'Штрудель Фрайберга (46 € · +72 HP)', action: 'buy_strudel' },
           { label: 'Спасибо', action: 'close' },
         ],
       },
@@ -1535,7 +1741,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 250,
         sfx: 'honk',
         lootOnceCoins: 20,
-        lines: ['*БИ-БИП!* На бампере нашлись 20 монет!'],
+        lines: ['*БИ-БИП!* На бампере нашлись 20 €!'],
         choices: [
           { label: 'Сесть за руль и прокатиться!', action: 'drive_car' },
           { label: 'Выйти', action: 'close' },
@@ -1572,7 +1778,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         sfx: 'coin',
         lootOnceCoins: 26,
         lootOnceItem: 'strudel_freiberg',
-        lines: ['Целый Штрудель Фрайберга (+72 HP) и 26 монет!'],
+        lines: ['Целый Штрудель Фрайберга (+72 HP) и 26 €!'],
       },
       {
         id: 'fr_bin_2',
@@ -1587,7 +1793,7 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
         voicePitch: 280,
         sfx: 'coin',
         lootOnceCoins: 18,
-        lines: ['18 монет сверкнули в снегу!'],
+        lines: ['18 € сверкнули в снегу!'],
       },
       {
         id: 'fr_npc_oldman',
@@ -1612,13 +1818,14 @@ export const RPG_MAPS: Record<RpgMapId, RpgMapDefinition> = {
 
 export const RPG_QUEST_LOG: RpgQuestEntry[] = [
   ...EXPANSION_QUESTS,
+  ...WORLD3_QUESTS,
   {
     id: 'quest_max_kazakhstan',
     title: 'Гостинец от Макса из Казахстана',
     giver: 'Макс',
     location: 'Фрайберг — Центр (у зелёного дома)',
     description: 'Поговори с Максом у выхода из дома на Чайковского 6 и забери согревающий гостинец.',
-    rewardText: '+18 монет и Шаурма ZIORDR',
+    rewardText: '+18 € и Шаурма ZIORDR',
     kind: 'side',
     isCompleted: (s) => (s.claimedEvents ?? []).includes('puffer_snack'),
   },
@@ -1637,8 +1844,8 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     title: 'Ужин и поддержка Kebab Haus',
     giver: 'Мехмед и Реджеп',
     location: 'Kebab Haus (северо-восток площади)',
-    description: 'Посети Kebab Haus, возьми VIP-Кебаб у директора Реджепа или спонсорское усиление.',
-    rewardText: 'VIP-Кебаб и +3 ATK навсегда',
+    description: 'Посети Kebab Haus, возьми VIP-Кебаб у директора Реджепа или отработай смену на кассе.',
+    rewardText: 'VIP-Кебаб, +3 ATK и +22 €/смена',
     kind: 'side',
     isCompleted: (s) =>
       (s.claimedEvents ?? []).includes('recep_vip_kebab') ||
@@ -1650,7 +1857,7 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     giver: 'Денис',
     location: 'Офис ZIORDR Studio',
     description: 'Победи хотя бы одного босса (или Тренировочного Дрона) и вернись к Денису в игровую зону.',
-    rewardText: '+45 монет и +5 ATK навсегда',
+    rewardText: '+45 € и +5 ATK навсегда',
     kind: 'side',
     isCompleted: (s) => (s.claimedEvents ?? []).includes('gamer_quest'),
   },
@@ -1660,7 +1867,7 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     giver: 'Тимофей',
     location: 'Фридебург (восток от Обермаркта)',
     description: 'Доберись до пригорода Фридебург и забери позитивный гостинец у Тимофея.',
-    rewardText: '+22 монеты и Горячий супчик',
+    rewardText: '+22 € и Горячий супчик',
     kind: 'side',
     isCompleted: (s) => (s.claimedEvents ?? []).includes('timofey_gift'),
   },
@@ -1670,7 +1877,7 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     giver: 'Сюжет Фрайберга',
     location: 'Офис ZIORDR Studio (кабинет)',
     description: 'Одолей Начальника офиса и его шквал отчётов со степлерами.',
-    rewardText: '+95 EXP и +42 монеты',
+    rewardText: '+95 EXP и +42 €',
     kind: 'story',
     isCompleted: (s) => s.defeatedBosses.includes('office_chief'),
   },
@@ -1680,7 +1887,7 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     giver: 'Сюжет Фрайберга',
     location: 'Офис ZIORDR Studio (серверная)',
     description: 'Победи Перегретый Сервер на 99°C и выдержи лазерные стойки.',
-    rewardText: '+135 EXP и +58 монеты',
+    rewardText: '+135 EXP и +58 €',
     kind: 'story',
     isCompleted: (s) => s.defeatedBosses.includes('overheated_server'),
   },
@@ -1690,7 +1897,7 @@ export const RPG_QUEST_LOG: RpgQuestEntry[] = [
     giver: 'Сюжет Фрайберга',
     location: 'Фрайберг — Центр (трамвайная линия)',
     description: 'Прорвись мимо Контролёра Обермаркта и его трамвайных волн.',
-    rewardText: '+175 EXP и +75 монет',
+    rewardText: '+175 EXP и +75 €',
     kind: 'story',
     isCompleted: (s) => s.defeatedBosses.includes('obermarkt_warden'),
   },
@@ -1725,13 +1932,32 @@ export function createInitialRpgSave(): FreibergRpgSaveState {
     openedLootIds: [],
     claimedEvents: [],
     finalRewardGranted: false,
-    crtEnabled: true,
+    crtEnabled: false,
     autoSprint: false,
     timeOfDay: 'evening',
     audioMode: 'mp3',
+    controlMode: 'dpad',
     unlockedEndings: [],
     hasRpgLauncher: false,
     intercomRingCount: 0,
+    discoveredLoreIds: [],
+    hasTrainTicket: false,
+    hasFlashlight: false,
+    flashlightOn: false,
+    solvedPuzzles: [],
+    cratePositions: {
+      ziordr_archives: (INITIAL_MAP_CRATES.ziordr_archives ?? []).map((c) => ({ ...c })),
+    },
+    lightsOffMaps: [],
+    tvOffIds: [],
+    doorsBestRoom: 0,
+    hotelRoomRented: false,
+    unlockedDestinations: [],
+    arcadeBestScore: 0,
+    phonePhotos: [],
+    workedKebabShifts: 0,
+    metNpcIds: [],
+    likedSocialPostIds: [],
   };
 }
 
@@ -1781,11 +2007,25 @@ export function loadFreibergRpgSave(profileId: string): FreibergRpgSaveState {
       parsed.audioMode === 'oneshot_synth' || parsed.audioMode === 'chiptune'
         ? parsed.audioMode
         : 'mp3';
+    const controlMode: RpgControlMode =
+      parsed.controlMode === 'joystick' ? 'joystick' : 'dpad';
 
     const validEndings = (Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : []).filter(
       (id): id is RpgEndingId =>
         id === 'ending_1_space' || id === 'ending_2_raid' || id === 'ending_3_babka'
     );
+
+    const savedCrates =
+      parsed.cratePositions && typeof parsed.cratePositions === 'object'
+        ? parsed.cratePositions
+        : undefined;
+    const archiveCrates =
+      Array.isArray(savedCrates?.ziordr_archives) && savedCrates.ziordr_archives.length > 0
+        ? savedCrates.ziordr_archives.filter(
+            (c): c is { id: string; x: number; y: number } =>
+              Boolean(c && typeof c.id === 'string' && typeof c.x === 'number' && typeof c.y === 'number')
+          )
+        : (INITIAL_MAP_CRATES.ziordr_archives ?? []).map((c) => ({ ...c }));
 
     return {
       mapId,
@@ -1802,16 +2042,76 @@ export function loadFreibergRpgSave(profileId: string): FreibergRpgSaveState {
       openedLootIds: Array.isArray(parsed.openedLootIds) ? parsed.openedLootIds : [],
       claimedEvents: Array.isArray(parsed.claimedEvents) ? parsed.claimedEvents : [],
       finalRewardGranted: Boolean(parsed.finalRewardGranted),
-      crtEnabled: parsed.crtEnabled !== undefined ? Boolean(parsed.crtEnabled) : true,
+      crtEnabled:
+        typeof window !== 'undefined' &&
+        window.localStorage.getItem('oretm_rpg_crt_user_v2') === 'on'
+          ? Boolean(parsed.crtEnabled)
+          : false,
       autoSprint: Boolean(parsed.autoSprint),
       timeOfDay,
       audioMode,
+      controlMode,
       unlockedEndings: validEndings,
       hasRpgLauncher: Boolean(parsed.hasRpgLauncher),
       intercomRingCount:
         typeof parsed.intercomRingCount === 'number' && parsed.intercomRingCount >= 0
           ? Math.floor(parsed.intercomRingCount)
           : 0,
+      discoveredLoreIds: Array.isArray(parsed.discoveredLoreIds)
+        ? parsed.discoveredLoreIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      hasTrainTicket: Boolean(parsed.hasTrainTicket),
+      hasFlashlight: Boolean(parsed.hasFlashlight),
+      flashlightOn: Boolean(parsed.flashlightOn),
+      solvedPuzzles: Array.isArray(parsed.solvedPuzzles)
+        ? parsed.solvedPuzzles.filter((id): id is string => typeof id === 'string')
+        : [],
+      cratePositions: {
+        ...(savedCrates ?? {}),
+        ziordr_archives: archiveCrates,
+      },
+      lightsOffMaps: Array.isArray(parsed.lightsOffMaps)
+        ? parsed.lightsOffMaps.filter((id): id is string => typeof id === 'string')
+        : [],
+      tvOffIds: Array.isArray(parsed.tvOffIds)
+        ? parsed.tvOffIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      doorsBestRoom:
+        typeof parsed.doorsBestRoom === 'number' && parsed.doorsBestRoom >= 0
+          ? Math.floor(parsed.doorsBestRoom)
+          : 0,
+      hotelRoomRented: Boolean(parsed.hotelRoomRented),
+      unlockedDestinations: Array.isArray(parsed.unlockedDestinations)
+        ? parsed.unlockedDestinations.filter((id): id is string => typeof id === 'string')
+        : [],
+      arcadeBestScore:
+        typeof parsed.arcadeBestScore === 'number' && parsed.arcadeBestScore >= 0
+          ? Math.floor(parsed.arcadeBestScore)
+          : 0,
+      phonePhotos: Array.isArray(parsed.phonePhotos)
+        ? parsed.phonePhotos
+            .filter(
+              (p): p is NonNullable<FreibergRpgSaveState['phonePhotos']>[number] =>
+                Boolean(
+                  p &&
+                    typeof p.id === 'string' &&
+                    typeof p.dataUrl === 'string' &&
+                    typeof p.locationName === 'string' &&
+                    typeof p.timestamp === 'number'
+                )
+            )
+            .slice(0, 12)
+        : [],
+      workedKebabShifts:
+        typeof parsed.workedKebabShifts === 'number' && parsed.workedKebabShifts >= 0
+          ? Math.floor(parsed.workedKebabShifts)
+          : 0,
+      metNpcIds: Array.isArray(parsed.metNpcIds)
+        ? parsed.metNpcIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      likedSocialPostIds: Array.isArray(parsed.likedSocialPostIds)
+        ? parsed.likedSocialPostIds.filter((id): id is string => typeof id === 'string')
+        : [],
     };
   } catch {
     return base;
@@ -1837,6 +2137,7 @@ export const RPG_CUTSCENES: Record<
   }
 > = {
   ...EXPANSION_CUTSCENES,
+  ...WORLD3_CUTSCENES,
   intro: {
     id: 'intro',
     locationBadge: 'ЧАЙКОВСКОГО 6 · ПРОЛОГ',

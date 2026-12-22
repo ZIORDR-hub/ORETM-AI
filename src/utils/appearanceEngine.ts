@@ -176,6 +176,7 @@ export function normalizeShellStyle(
   raw: unknown,
   fallbackDesignSystem?: DesignSystemOption
 ): ShellStyleOption {
+  if (raw === 'dola-dark') return 'dola-dark';
   if (raw === 'liquid-glass' || fallbackDesignSystem === 'ios-liquid-glass') {
     return 'liquid-glass';
   }
@@ -204,6 +205,10 @@ export function normalizeAiDepth(raw: unknown): AiDepthOption {
 
 export function normalizeOretmPersona(raw: unknown): OretmPersonaId {
   if (
+    raw === 'standard' ||
+    raw === 'denis-geographer' ||
+    raw === 'artem-astronomer' ||
+    raw === 'toxic-critic' ||
     raw === 'mentor' ||
     raw === 'techno-genius' ||
     raw === 'philosopher'
@@ -378,7 +383,9 @@ export function applyAppearanceAttributes(
   const easeCss = `cubic-bezier(${easeTuple.join(', ')})`;
 
   const cardRadius =
-    ds === 'hyperos'
+    shellStyle === 'dola-dark'
+      ? '22px'
+      : ds === 'hyperos'
       ? '28px'
       : ds === 'ios-liquid-glass' || shellStyle === 'liquid-glass'
       ? '24px'

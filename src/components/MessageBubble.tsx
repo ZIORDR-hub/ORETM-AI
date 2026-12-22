@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   Bookmark,
+  Brain,
   Check,
   ChevronDown,
   Clapperboard,
@@ -52,7 +53,13 @@ import {
   speakUtteranceWithPersona,
   stopAllVoiceAudio,
 } from '../utils/voicePersonas';
+import {
+  extractLiveArtifactFromText,
+  stripPrimaryArtifactBlockForSummary,
+} from '../utils/chatArtifacts';
+import { resolveHeaderPersonaMeta } from '../utils/deepThinking';
 import { LensIcon } from './LensIcon';
+import { LiveArtifactCard } from './LiveArtifactCard';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { OretmLogo } from './OretmLogo';
 import {
@@ -254,6 +261,7 @@ export const MessageBubble = memo(function MessageBubble({
   const [savedLib, setSavedLib] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [sourcesExpanded, setSourcesExpanded] = useState(false);
+  const [thinkingExpanded, setThinkingExpanded] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [userCopiedBadge, setUserCopiedBadge] = useState(false);
@@ -919,10 +927,28 @@ export const MessageBubble = memo(function MessageBubble({
     );
   }
 
-  const visibleMarkdownText = stripSmartJsonFences(message.text);
+  const rawVisibleText = stripSmartJsonFences(message.text);
+  const resolvedArtifact =
+    message.artifactData ??
+    (!isStreaming && rawVisibleText
+      ? extractLiveArtifactFromText(rawVisibleText, {
+          idSeed: message.id,
+          artifactModeHint: message.artifactMode,
+        })
+      : null);
+  const visibleMarkdownText =
+    !isStreaming && resolvedArtifact
+      ? stripPrimaryArtifactBlockForSummary(rawVisibleText)
+      : rawVisibleText;
+  const personaMeta = message.personaId
+    ? resolveHeaderPersonaMeta(message.personaId)
+    : null;
+  const hasThinkingBlock =
+    Boolean(message.isThinking) ||
+    (Array.isArray(message.thinkingSteps) && message.thinkingSteps.length > 0);
   const mergedSources = mergeSourcesWithTextLinks(
     message.sources,
-    visibleMarkdownText,
+    rawVisibleText,
     f.sourceFallback
   );
   const hasSources = mergedSources.length > 0;
@@ -987,12 +1013,17 @@ export const MessageBubble = memo(function MessageBubble({
             />
           </svg>
         )}
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <OretmLogo size={20} shape="standard" className="shrink-0" />
             <span className="font-display text-xs font-semibold tracking-wide text-[#5A5F72] dark:text-[#B5B8C5]">
               ORETM AI
             </span>
+            {personaMeta && personaMeta.id !== 'standard' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--m3-accent-container)] text-[var(--m3-on-accent-container)] border border-[var(--m3-accent)]/20">
+                {personaMeta.label}
+              </span>
+            )}
           </div>
 
           {modeBadge && (
@@ -1008,6 +1039,79 @@ export const MessageBubble = memo(function MessageBubble({
             </span>
           )}
         </div>
+
+        {/* Collapsible Deep Thinking / Reasoning Accordion */}
+        {hasThinkingBlock && (
+          <div className="mb-3 rounded-[18px] bg-[#F3F6FD] dark:bg-[#141721] border border-[var(--m3-accent)]/20 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setThinkingExpanded((prev) => !prev)}
+              aria-expanded={Boolean(message.isThinking || thinkingExpanded)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-start hover:bg-black/[0.03] dark:hover:bg-white/[0.03] m3-transition"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                    message.isThinking ? 'animate-pulse' : ''
+                  }`}
+                  style={{
+                    backgroundColor: 'var(--m3-accent-container)',
+                    color: 'var(--m3-on-accent-container)',
+                  }}
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                </span>
+                <span className="text-[12.5px] font-semibold text-[#1A1C22] dark:text-[#E8ECF4] truncate">
+                  {message.isThinking
+                    ? 'Ход размышлений и анализа...'
+                    : `Ход размышлений (${
+                        typeof message.thinkingDurationMs === 'number'
+                          ? `${(message.thinkingDurationMs / 1000).toFixed(1)} сек.`
+                          : 'готово'
+                      })`}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 text-[#5A5F72] dark:text-[#9FA4B5] transition-transform duration-200 ${
+                  message.isThinking || thinkingExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {(message.isThinking || thinkingExpanded) && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-3.5 pb-3 pt-1 space-y-1.5 border-t border-black/[0.05] dark:border-white/[0.06]">
+                    {(message.thinkingSteps ?? []).map((step, idx) => (
+                      <div key={idx} className="flex items-start gap-2 text-[12px] leading-snug">
+                        <span
+                          className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                            message.isThinking && idx === (message.thinkingSteps?.length ?? 1) - 1
+                              ? 'animate-ping'
+                              : ''
+                          }`}
+                          style={{ backgroundColor: 'var(--m3-accent)' }}
+                        />
+                        <span className="text-[#4B5266] dark:text-[#AEB5C9]">{step}</span>
+                      </div>
+                    ))}
+                    {!message.isThinking && message.thinkingSummary && (
+                      <p className="text-[11.5px] text-[#5A5F72] dark:text-[#8E95AA] pt-1">
+                        {message.thinkingSummary}
+                      </p>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
 
         {/* GIF / Image / Video / Smart Cards / Text Output */}
         {hasGif ? (
@@ -1152,7 +1256,7 @@ export const MessageBubble = memo(function MessageBubble({
             </div>
           </div>
         ) : visibleMarkdownText ? (
-          <div>
+          <div className={isStreaming ? 'gemini-stream-active' : undefined}>
             <MarkdownRenderer
               content={visibleMarkdownText}
               fontSize={fontSize}
@@ -1264,6 +1368,11 @@ export const MessageBubble = memo(function MessageBubble({
           );
         })()}
 
+        {/* Live Interactive Artifact Card (Canvas / HTML / SVG Preview) */}
+        {!isStreaming && resolvedArtifact && (
+          <LiveArtifactCard artifact={resolvedArtifact} />
+        )}
+
         {/* Structured Smart Mode Interactive Cards */}
         {!isStreaming && message.mapCard && (
           <SmartMapCard place={message.mapCard} language={language} />
@@ -1367,10 +1476,10 @@ export const MessageBubble = memo(function MessageBubble({
                     type="button"
                     onClick={() => onTransformMessage(message, 'elaborate')}
                     className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
-                    aria-label="Раскрыть подробнее"
-                    title="Раскрыть подробнее"
+                    aria-label="Углубить ответ"
+                    title="Углубить ответ"
                   >
-                    <span>Подробнее</span>
+                    <span>Углубить ответ</span>
                   </button>
                 </>
               )}
@@ -1427,6 +1536,28 @@ export const MessageBubble = memo(function MessageBubble({
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>{shareNote || t.share}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const content = `# Ответ ORETM AI\n\n${visibleMarkdownText}\n`;
+                  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `oretm-ai-${new Date().toISOString().slice(0, 10)}.md`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-full text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5] hover:text-[#1A1C22] dark:hover:text-[#E6E1E5] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+                aria-label="Экспорт ответа в Markdown (.md)"
+                title="Скачать ответ как .md"
+              >
+                <Download className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+                <span>Экспорт</span>
               </button>
 
               <button

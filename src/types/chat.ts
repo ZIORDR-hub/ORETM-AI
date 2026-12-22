@@ -82,11 +82,19 @@ export type DesignSystemOption =
   | 'ios-liquid-glass'
   | 'hyperos'
   | 'harmonyos';
-export type ShellStyleOption = 'material-you' | 'liquid-glass';
+export type ShellStyleOption = 'dola-dark' | 'material-you' | 'liquid-glass';
 export type BubbleRadiusOption = 'sharp' | 'standard' | 'smooth';
 export type UiDensityOption = 'compact' | 'normal' | 'spacious';
 export type AiDepthOption = 'fast' | 'balanced' | 'deep';
-export type OretmPersonaId = 'classic' | 'mentor' | 'techno-genius' | 'philosopher';
+export type OretmPersonaId =
+  | 'classic'
+  | 'standard'
+  | 'denis-geographer'
+  | 'artem-astronomer'
+  | 'toxic-critic'
+  | 'mentor'
+  | 'techno-genius'
+  | 'philosopher';
 export type SocialCreditSoundId = 'up' | 'high' | 'down' | 'custom';
 export type AnimatedBgId =
   | 'aurora-live'
@@ -95,7 +103,12 @@ export type AnimatedBgId =
   | 'hyperos-liquid'
   | 'freiberg-snow'
   | 'cyber-grid-live'
-  | 'new-year-snow';
+  | 'new-year-snow'
+  | 'season1-neon-grid'
+  | 'gemini-mesh'
+  | 'cyberpunk-synth-rain'
+  | 'golden-stardust'
+  | 'emerald-pulse';
 export type AnimatedBgScope = 'off' | 'profile' | 'chat' | 'system';
 export type BubbleStyleOption =
   | 'material-you'
@@ -382,6 +395,14 @@ export interface ShoppingProductCard {
   searchQuery?: string;
 }
 
+export interface LiveArtifactData {
+  id: string;
+  title: string;
+  html: string;
+  rawCode: string;
+  language: 'html' | 'svg' | 'web';
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'model';
@@ -404,6 +425,14 @@ export interface ChatMessage {
   isVideoGenerating?: boolean;
   isBetaNotice?: boolean;
   cameraModeLabel?: string;
+  deepAnalysis?: boolean;
+  artifactMode?: boolean;
+  isThinking?: boolean;
+  thinkingSteps?: string[];
+  thinkingSummary?: string;
+  thinkingDurationMs?: number;
+  personaId?: OretmPersonaId;
+  artifactData?: LiveArtifactData;
 }
 
 export interface ChatSession {
@@ -611,4 +640,8 @@ export interface AppSettings {
   aiSuperpower: AiSuperpowerId;
   enabledPlugins: BuiltInPluginId[];
   customPlugins: CustomPluginItem[];
+  startWithNewChat?: boolean;
+  newChatDefaultMode?: InputMode;
+  deepAnalysisMode?: boolean;
+  artifactMode?: boolean;
 }
