@@ -1699,7 +1699,7 @@ export function SettingsScreen({
         >
           {/* Minimal Dola / iOS Dark & Material 3 Top App Bar */}
           <header
-            className={`shrink-0 min-h-[calc(3.75rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-3 sm:px-5 pb-1 flex items-center relative z-20 ${
+            className={`shrink-0 min-h-[calc(3.75rem+max(16px,env(safe-area-inset-top)))] pt-[max(16px,env(safe-area-inset-top))] px-3 sm:px-5 pb-2 flex items-center relative z-20 ${
               isDolaDark
                 ? 'bg-black/90 backdrop-blur-xl'
                 : 'm3-glass-bar bg-[#EFF3FA]/90 dark:bg-[#0B0D12]/90 backdrop-blur-xl'

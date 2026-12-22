@@ -423,7 +423,7 @@ export function ChatInput({
     : t.askPlaceholder;
 
   return (
-    <div className="shrink-0 w-full px-2.5 sm:px-5 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-[#F7F9FD] via-[#F7F9FD]/95 dark:from-[#121318] dark:via-[#121318]/95 to-transparent">
+    <div className="shrink-0 w-full px-3 sm:px-5 pt-1.5 pb-[max(12px,env(safe-area-inset-bottom))] bg-gradient-to-t from-[#F7F9FD] via-[#F7F9FD]/95 dark:from-[#121318] dark:via-[#121318]/95 to-transparent">
       <div
         className={`mx-auto w-full flex flex-col ${
           desktopMode ? 'max-w-4xl lg:max-w-5xl' : 'max-w-3xl'
@@ -518,7 +518,7 @@ export function ChatInput({
               transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
               className="overflow-hidden"
             >
-              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2 pb-2.5 pt-0.5">
                 <button
                   type="button"
                   disabled={isLoading}
@@ -1151,7 +1151,7 @@ export function ChatInput({
         )}
 
         {/* Compact Gemini Quick Prompt Chips + Deep Analysis / Live Artifact Toggles above Capsule */}
-        <div className="mb-1.5 px-1 flex items-center gap-1.5 overflow-x-auto chat-scroll no-scrollbar">
+        <div className="mb-2 -mx-3 px-3 sm:mx-0 sm:px-0.5 py-0.5 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth">
           {onToggleDeepAnalysis && (
             <button
               type="button"
@@ -1170,14 +1170,14 @@ export function ChatInput({
                     }
                   : undefined
               }
-              className={`min-h-[34px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
+              className={`min-h-[36px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
                 deepAnalysisEnabled
                   ? 'shadow-[0_4px_14px_rgba(66,133,244,0.32)]'
                   : 'bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border-black/[0.08] dark:border-white/[0.1] text-[#1A1C22] dark:text-[#E6E1E5]'
               }`}
             >
               <Brain className="w-3.5 h-3.5 shrink-0" />
-              <span>🧠 Глубокий анализ</span>
+              <span>Глубокий анализ</span>
             </button>
           )}
           {onToggleArtifactMode && (
@@ -1189,14 +1189,14 @@ export function ChatInput({
                 playAppSound('tap');
                 onToggleArtifactMode();
               }}
-              className={`min-h-[34px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
+              className={`min-h-[36px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50 ${
                 artifactModeEnabled
                   ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-violet-400/70 shadow-[0_4px_14px_rgba(124,58,237,0.35)]'
                   : 'bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border-black/[0.08] dark:border-white/[0.1] text-[#1A1C22] dark:text-[#E6E1E5]'
               }`}
             >
               <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span>⚡ Живой Артефакт</span>
+              <span>Живой Артефакт</span>
             </button>
           )}
           {onOpenGames && (
@@ -1206,9 +1206,9 @@ export function ChatInput({
                 setIsToolsExpanded(false);
                 onOpenGames();
               }}
-              className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+              className="min-h-[36px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
             >
-              <Gamepad2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
               <span>Игры и География</span>
             </button>
           )}
@@ -1219,9 +1219,9 @@ export function ChatInput({
                 setIsToolsExpanded(false);
                 onOpenTemplates();
               }}
-              className="min-h-[34px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
+              className="min-h-[36px] px-3 rounded-full bg-white/90 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/90 dark:hover:bg-[#272B38] border border-black/[0.07] dark:border-white/[0.09] text-xs font-semibold text-[#1A1C22] dark:text-[#E6E1E5] inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.95] m3-transition whitespace-nowrap shrink-0"
             >
-              <Zap className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+              <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
               <span>Шаблоны</span>
             </button>
           )}
@@ -1234,9 +1234,9 @@ export function ChatInput({
                 'Проанализируй этот текст или код и выдели ключевые улучшения:\n'
               )
             }
-            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="min-h-[36px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Code2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <Code2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
             <span>Анализ текста и кода</span>
           </button>
           <button
@@ -1248,9 +1248,9 @@ export function ChatInput({
                 'Объясни простыми словами с примерами: '
               )
             }
-            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="min-h-[36px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
             <span>Объясни просто</span>
           </button>
           <button
@@ -1262,9 +1262,9 @@ export function ChatInput({
                 'Составь чёткий план и 5 идей по теме: '
               )
             }
-            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="min-h-[36px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Wand2 className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <Wand2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
             <span>План и идеи</span>
           </button>
           <button
@@ -1276,9 +1276,9 @@ export function ChatInput({
                 'Переведи естественно на русский/английский: '
               )
             }
-            className="min-h-[34px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="min-h-[36px] px-3 rounded-full bg-white/85 hover:bg-[#EDF3FC] dark:bg-[#1E2028]/85 dark:hover:bg-[#272B38] border border-black/[0.06] dark:border-white/[0.08] text-xs font-medium text-[#323746] dark:text-[#D5D9E6] inline-flex items-center gap-1.5 active:scale-[0.95] m3-transition whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Languages className="w-3.5 h-3.5" style={{ color: 'var(--m3-accent-ink)' }} />
+            <Languages className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--m3-accent-ink)' }} />
             <span>Перевод</span>
           </button>
         </div>

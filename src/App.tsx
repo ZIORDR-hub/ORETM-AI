@@ -2091,7 +2091,7 @@ function AppHeader({
       : null;
 
   return (
-    <header className="m3-glass-bar shrink-0 sticky top-0 z-30 min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-5 py-1.5 bg-[#F7F9FD]/85 dark:bg-[#121318]/85 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.06] flex items-center relative">
+    <header className="m3-glass-bar shrink-0 sticky top-0 z-30 min-h-[calc(3.5rem+max(16px,env(safe-area-inset-top)))] pt-[max(16px,env(safe-area-inset-top))] pb-2 px-3 sm:px-5 bg-[#F7F9FD]/85 dark:bg-[#121318]/85 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.06] flex items-center relative">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {isNewYearHeader && (
           <div
@@ -2168,19 +2168,19 @@ function AppHeader({
           desktopMode ? 'max-w-5xl' : 'max-w-3xl'
         }`}
       >
-        <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-2 whitespace-nowrap min-w-0 shrink-0">
           <button
             type="button"
             onClick={onOpenDrawer}
             aria-label={t.openMenu}
-            className={`w-10 h-10 rounded-full items-center justify-center text-[#1A1C22] dark:text-[#F0F2F8] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] active:scale-[0.94] transition-all shrink-0 ${
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full items-center justify-center text-[#1A1C22] dark:text-[#F0F2F8] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] active:scale-[0.94] transition-all shrink-0 ${
               desktopMode ? 'flex md:hidden' : 'flex'
             }`}
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <div ref={brandMenuRef} className="relative">
+          <div ref={brandMenuRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -2199,20 +2199,20 @@ function AppHeader({
               }}
               aria-expanded={brandMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.97] transition-all text-start"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-1 sm:px-1.5 py-1 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.97] transition-all text-start shrink-0"
             >
-              <OretmLogo size={28} withBadgeBackground shape={logoShape} />
+              <OretmLogo size={26} withBadgeBackground shape={logoShape} />
               <span className="flex flex-col items-start min-w-0">
-                <span className="inline-flex items-center gap-1 font-display text-[15px] sm:text-[16.5px] font-semibold tracking-tight text-[#111318] dark:text-[#F0F2F8] leading-tight">
+                <span className="inline-flex items-center gap-1 font-display text-[14px] sm:text-[16.5px] font-semibold tracking-tight text-[#111318] dark:text-[#F0F2F8] leading-tight whitespace-nowrap">
                   <span>ORETM AI</span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 ${
+                    className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 shrink-0 ${
                       brandMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </span>
                 {dynamicMoodStatus && (
-                  <span className="text-[10px] sm:text-[10.5px] font-medium text-[#5A5F72] dark:text-[#9FA4B5] truncate max-w-[140px] sm:max-w-[230px] leading-none mt-0.5">
+                  <span className="hidden min-[440px]:block text-[10px] sm:text-[10.5px] font-medium text-[#5A5F72] dark:text-[#9FA4B5] truncate max-w-[140px] sm:max-w-[230px] leading-none mt-0.5">
                     {dynamicMoodStatus}
                   </span>
                 )}
@@ -2227,7 +2227,7 @@ function AppHeader({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
                   transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                  className="fixed sm:absolute start-3 sm:start-0 top-[calc(3.6rem+env(safe-area-inset-top))] sm:top-full sm:mt-2 w-[308px] max-w-[calc(100vw-24px)] max-h-[78dvh] overflow-y-auto chat-scroll rounded-[26px] bg-white dark:bg-[#1E2026] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_16px_44px_rgba(15,23,42,0.18)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.62)] p-3 space-y-2.5 z-50"
+                  className="fixed sm:absolute start-3 sm:start-0 top-[calc(3.5rem+max(16px,env(safe-area-inset-top))+0.25rem)] sm:top-full sm:mt-2 w-[308px] max-w-[calc(100vw-24px)] max-h-[78dvh] overflow-y-auto chat-scroll rounded-[26px] bg-white dark:bg-[#1E2026] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_16px_44px_rgba(15,23,42,0.18)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.62)] p-3 space-y-2.5 z-50"
                 >
                   {/* Memory Mode Segmented Control */}
                   {!incognitoMode ? (
@@ -2704,18 +2704,18 @@ function AppHeader({
                       }
                     : undefined
                 }
-                className={`inline-flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-semibold border m3-transition active:scale-[0.96] ${
+                className={`inline-flex items-center justify-center gap-1 h-8 w-8 min-[460px]:w-auto min-[460px]:px-3 rounded-full text-[11px] font-semibold border m3-transition active:scale-[0.96] whitespace-nowrap shrink-0 ${
                   activeHeaderPersona.id !== 'standard'
                     ? 'shadow-2xs'
                     : 'bg-[#EEF2FA] hover:bg-[#E2E8F5] dark:bg-[#1E212B] dark:hover:bg-[#272B38] border-black/[0.06] dark:border-white/[0.08] text-[#323746] dark:text-[#D5D9E6]'
                 }`}
               >
-                <Sparkles className="w-3 h-3 shrink-0" style={activeHeaderPersona.id === 'standard' ? { color: 'var(--m3-accent-ink)' } : undefined} />
-                <span className="hidden min-[440px]:inline max-w-[125px] truncate">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" style={activeHeaderPersona.id === 'standard' ? { color: 'var(--m3-accent-ink)' } : undefined} />
+                <span className="hidden min-[460px]:inline whitespace-nowrap">
                   {activeHeaderPersona.shortLabel}
                 </span>
                 <ChevronDown
-                  className={`w-3 h-3 opacity-70 transition-transform duration-200 ${
+                  className={`hidden min-[460px]:inline w-3 h-3 opacity-70 transition-transform duration-200 shrink-0 ${
                     personaMenuOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -2729,7 +2729,7 @@ function AppHeader({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.96 }}
                     transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                    className="fixed sm:absolute start-3 sm:start-0 top-[calc(3.6rem+env(safe-area-inset-top))] sm:top-full sm:mt-2 w-[276px] max-w-[calc(100vw-24px)] rounded-[22px] bg-white dark:bg-[#1E2026] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_16px_40px_rgba(15,23,42,0.18)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.62)] p-2.5 space-y-1.5 z-50"
+                    className="fixed sm:absolute start-3 sm:start-0 top-[calc(3.5rem+max(16px,env(safe-area-inset-top))+0.25rem)] sm:top-full sm:mt-2 w-[276px] max-w-[calc(100vw-24px)] rounded-[22px] bg-white dark:bg-[#1E2026] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_16px_40px_rgba(15,23,42,0.18)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.62)] p-2.5 space-y-1.5 z-50"
                   >
                     <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#5A5F72] dark:text-[#9FA4B5]">
                       Режимы личности ИИ
@@ -2798,7 +2798,7 @@ function AppHeader({
                   backgroundColor: 'var(--m3-accent-container)',
                   color: 'var(--m3-on-accent-container)',
                 }}
-                className="hidden min-[390px]:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border border-black/[0.06] dark:border-white/[0.1] shadow-2xs"
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border border-black/[0.06] dark:border-white/[0.1] shadow-2xs whitespace-nowrap shrink-0"
               >
                 <span
                   className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -2825,7 +2825,7 @@ function AppHeader({
               aria-pressed={isNewYearHeader}
               aria-label="Новогодний режим"
               title="Новогодний режим (Снег, гирлянды и зимние пузырьки)"
-              className={`inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full text-xs font-bold transition-all duration-200 active:scale-[0.95] whitespace-nowrap shrink-0 border ${
+              className={`inline-flex items-center justify-center gap-1.5 w-8 h-8 min-[480px]:w-auto min-[480px]:px-3 sm:h-10 sm:px-3.5 rounded-full text-xs font-bold transition-all duration-200 active:scale-[0.95] whitespace-nowrap shrink-0 border ${
                 isNewYearHeader
                   ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white border-emerald-300/70 shadow-[0_0_16px_rgba(16,185,129,0.42)]'
                   : 'bg-[#EEF4FB] hover:bg-[#E0ECFA] dark:bg-[#1D2430] dark:hover:bg-[#252E3D] border-sky-400/30 text-emerald-700 dark:text-emerald-300'
@@ -2836,7 +2836,7 @@ function AppHeader({
               ) : (
                 <TreePine className="w-4 h-4 shrink-0" />
               )}
-              <span className="hidden min-[430px]:inline">Новый год</span>
+              <span className="hidden min-[480px]:inline">Новый год</span>
             </button>
           )}
 
@@ -2846,7 +2846,7 @@ function AppHeader({
               onClick={onClearCurrentChat}
               aria-label="Очистить этот чат"
               title="Очистить этот чат"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#EEF1F8] hover:bg-[#FDECEA] dark:bg-[#1E2028] dark:hover:bg-[#49181C]/70 border border-black/[0.06] dark:border-white/[0.07] text-[#5A5F72] hover:text-[#B3261E] dark:text-[#B5B8C5] dark:hover:text-[#F2B8B5] flex items-center justify-center active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] shrink-0"
+              className="hidden sm:flex w-10 h-10 rounded-full bg-[#EEF1F8] hover:bg-[#FDECEA] dark:bg-[#1E2028] dark:hover:bg-[#49181C]/70 border border-black/[0.06] dark:border-white/[0.07] text-[#5A5F72] hover:text-[#B3261E] dark:text-[#B5B8C5] dark:hover:text-[#F2B8B5] items-center justify-center active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] shrink-0"
             >
               <Eraser className="w-4 h-4" />
             </button>
@@ -2857,7 +2857,7 @@ function AppHeader({
             onClick={onNewChat}
             aria-label={t.newChat}
             title={t.newChat}
-            className={`inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 w-9 sm:w-auto sm:px-3.5 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:h-10 sm:w-auto sm:px-3.5 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] whitespace-nowrap shrink-0 ${
               hasMessages
                 ? 'bg-[#E3E9F6] hover:bg-[#D5DFF2] dark:bg-[#242733] dark:hover:bg-[#2E3241] text-[#1A1C22] dark:text-[#E6E1E5] border border-black/[0.07] dark:border-white/[0.08]'
                 : 'bg-[#EEF1F8] hover:bg-[#E5EAF4] dark:bg-[#1B1D25] dark:hover:bg-[#222530] text-[#5A5F72] dark:text-[#B5B8C5] border border-black/[0.05] dark:border-white/[0.05]'
@@ -2875,7 +2875,7 @@ function AppHeader({
             onClick={onOpenSettings}
             aria-label={t.settings}
             title={t.settings}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#EAEFF8] hover:bg-[#DFE6F4] dark:bg-[#1E2028] dark:hover:bg-[#282B36] border border-black/[0.06] dark:border-white/[0.07] text-[#323746] dark:text-[#D8DCE6] flex items-center justify-center active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] shrink-0"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EAEFF8] hover:bg-[#DFE6F4] dark:bg-[#1E2028] dark:hover:bg-[#282B36] border border-black/[0.06] dark:border-white/[0.07] text-[#323746] dark:text-[#D8DCE6] flex items-center justify-center active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m3-accent)] shrink-0"
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
@@ -2902,19 +2902,19 @@ function AppHeader({
                 presetAvatarId={extendedProfile?.presetAvatarId}
                 frameId={activeAvatarFrameId}
                 showCrown={showCrown}
-                crownSizeClass="w-4 h-4 -top-2"
-                sizeClass="w-8 h-8 sm:w-9 sm:h-9 text-xs"
-                iconSizeClass="w-4 h-4"
+                crownSizeClass="w-3.5 h-3.5 -top-2"
+                sizeClass="w-7 h-7 sm:w-9 sm:h-9 text-xs"
+                iconSizeClass="w-3.5 h-3.5 sm:w-4 sm:h-4"
               />
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-white hover:bg-[#F2F5FC] dark:bg-[#222531] dark:hover:bg-[#2B2F3E] border border-black/[0.09] dark:border-white/[0.12] text-[#1A1C22] dark:text-[#F0F2F8] text-xs sm:text-[13px] font-medium shadow-xs active:scale-[0.95] transition-all duration-200 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 w-8 h-8 min-[430px]:w-auto min-[430px]:px-3 sm:h-10 sm:px-3.5 rounded-full bg-white hover:bg-[#F2F5FC] dark:bg-[#222531] dark:hover:bg-[#2B2F3E] border border-black/[0.09] dark:border-white/[0.12] text-[#1A1C22] dark:text-[#F0F2F8] text-xs sm:text-[13px] font-medium shadow-xs active:scale-[0.95] transition-all duration-200 whitespace-nowrap shrink-0"
             >
               <GoogleLogo className="w-4 h-4 shrink-0" />
-              <span className="hidden min-[380px]:inline">{t.signIn}</span>
+              <span className="hidden min-[430px]:inline">{t.signIn}</span>
               <span className="hidden sm:inline">{t.withGoogle}</span>
             </button>
           )}
