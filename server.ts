@@ -12,9 +12,32 @@ const PORT = Number(process.env.PORT) || 3000;
 const REQUEST_TIMEOUT_MS = 35_000;
 const OPENROUTER_TIMEOUT_MS = 30_000;
 
-type ModelSelection = 'gemini-3.5-flash-lite' | 'gemini-3.5-flash' | 'gemini-3.5-pro';
+type ModelSelection =
+  | 'gemini-2.5-flash-lite'
+  | 'gemini-2.5-flash'
+  | 'gemini-2.5-pro'
+  | 'gemini-3.5-flash-lite'
+  | 'gemini-3.5-flash'
+  | 'gemini-3.5-pro';
 
 const GEMINI_FALLBACK_CHAINS: Record<ModelSelection, string[]> = {
+  'gemini-2.5-flash-lite': [
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite',
+  ],
+  'gemini-2.5-flash': [
+    'gemini-2.5-flash',
+    'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite',
+  ],
+  'gemini-2.5-pro': [
+    'gemini-2.5-pro',
+    'gemini-2.5-flash',
+    'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite',
+  ],
   'gemini-3.5-flash-lite': [
     'gemini-4-hydrogen',
     'gemini-3.5-flash-lite',
@@ -30,6 +53,9 @@ const GEMINI_FALLBACK_CHAINS: Record<ModelSelection, string[]> = {
 };
 
 const OPENROUTER_DEFAULT_MODELS: Record<ModelSelection, string> = {
+  'gemini-2.5-flash-lite': 'openrouter/free',
+  'gemini-2.5-flash': 'openrouter/auto',
+  'gemini-2.5-pro': 'meta-llama/llama-3.3-70b-instruct:free',
   'gemini-3.5-flash-lite': 'openrouter/free',
   'gemini-3.5-flash': 'openrouter/auto',
   'gemini-3.5-pro': 'meta-llama/llama-3.3-70b-instruct:free',
@@ -87,7 +113,7 @@ interface HistoryMessage {
 
 interface ChatRequestBody {
   messages?: HistoryMessage[];
-  provider?: 'gemini' | 'openrouter';
+  provider?: 'pollinations' | 'gemini' | 'openrouter' | 'offline';
   model?: ModelSelection | 'flash' | 'pro' | 'lite';
   customApiKey?: string;
   openRouterApiKey?: string;
@@ -688,11 +714,14 @@ function buildGeminiConfig(
       (smarterMode ||
         aiSuperpower === 'deepthink' ||
         aiSuperpower === 'architect' ||
+        modelTier === 'gemini-2.5-pro' ||
         modelTier === 'gemini-3.5-pro' ||
         modelName.includes('neon')));
   const wantsMediumThinking =
     aiDepth !== 'fast' &&
-    (aiSuperpower === 'universal' || modelTier === 'gemini-3.5-flash');
+    (aiSuperpower === 'universal' ||
+      modelTier === 'gemini-2.5-flash' ||
+      modelTier === 'gemini-3.5-flash');
 
   if (isGemini4Series(modelName)) {
     // Gemini 4 series uses ThinkingLevel.LOW / MEDIUM / HIGH (MINIMAL is not supported on gemini-4-*)
@@ -784,13 +813,18 @@ async function startServer() {
 
   app.post('/api/chat', async (req, res) => {
     const body = req.body as ChatRequestBody;
-    const provider = body?.provider === 'openrouter' ? 'openrouter' : 'gemini';
+    const provider =
+      body?.provider === 'openrouter'
+        ? 'openrouter'
+        : body?.provider === 'pollinations'
+        ? 'pollinations'
+        : 'gemini';
     const modelTier: ModelSelection =
-      body?.model === 'gemini-3.5-pro' || body?.model === 'pro'
-        ? 'gemini-3.5-pro'
-        : body?.model === 'gemini-3.5-flash' || body?.model === 'flash'
-        ? 'gemini-3.5-flash'
-        : 'gemini-3.5-flash-lite';
+      body?.model === 'gemini-2.5-pro' || body?.model === 'gemini-3.5-pro' || body?.model === 'pro'
+        ? 'gemini-2.5-pro'
+        : body?.model === 'gemini-2.5-flash' || body?.model === 'gemini-3.5-flash' || body?.model === 'flash'
+        ? 'gemini-2.5-flash'
+        : 'gemini-2.5-flash-lite';
     const enableGrounding = body?.enableGrounding !== false;
     const rawTemp =
       typeof body?.temperature === 'number' && Number.isFinite(body.temperature)

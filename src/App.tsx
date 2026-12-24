@@ -210,6 +210,12 @@ import {
   saveLuckAndInventoryForProfile,
   type LootInventoryState,
 } from './utils/luckAndJars';
+import {
+  callPollinationsFreeStream,
+  normalizeApiProvider,
+  normalizeGeminiModel,
+  streamOfflineCoreResponse,
+} from './utils/aiServerRouter';
 import type { PromocodeRedeemHandlerResult } from './components/PromocodeRedeemPanel';
 import { MediaStudioView } from './components/MediaStudioView';
 import { CodeStudioView } from './components/CodeStudioView';
@@ -345,8 +351,8 @@ const CLIENT_TIMEOUT_MS = 27_000;
 const IMAGE_CLIENT_TIMEOUT_MS = 33_000;
 
 const DEFAULT_SETTINGS: AppSettings = {
-  provider: 'gemini',
-  model: 'gemini-3.5-flash-lite',
+  provider: 'pollinations',
+  model: 'gemini-2.5-flash',
   customApiKey: '',
   openRouterApiKey: '',
   openRouterModel: 'openrouter/free',
@@ -784,29 +790,26 @@ function loadSettingsForProfile(profileId: string): AppSettings {
         ? Math.round(parsed.temperature * 10) / 10
         : DEFAULT_SETTINGS.temperature;
 
-    const rawModel = parsed.model as string | undefined;
-    const normalizedModel: AppSettings['model'] =
-      rawModel === 'gemini-3.5-pro' || rawModel === 'pro'
-        ? 'gemini-3.5-pro'
-        : rawModel === 'gemini-3.5-flash'
-        ? 'gemini-3.5-flash'
-        : 'gemini-3.5-flash-lite';
+    const normalizedModel: AppSettings['model'] = normalizeGeminiModel(
+      parsed.model as string | undefined
+    );
 
+    const customGeminiKey =
+      typeof parsed.customApiKey === 'string' ? parsed.customApiKey : '';
     const openRouterKey =
       typeof parsed.openRouterApiKey === 'string' ? parsed.openRouterApiKey : '';
+    const hasGeminiKey = Boolean(
+      customGeminiKey.trim() && !customGeminiKey.trim().startsWith('sk-or-')
+    );
+    const hasOrKey = Boolean(
+      openRouterKey.trim() || customGeminiKey.trim().startsWith('sk-or-')
+    );
 
     return {
       ...DEFAULT_SETTINGS,
-      provider:
-        parsed.provider === 'openrouter'
-          ? 'openrouter'
-          : parsed.provider === 'gemini'
-          ? 'gemini'
-          : openRouterKey
-          ? 'openrouter'
-          : 'gemini',
+      provider: normalizeApiProvider(parsed.provider, hasGeminiKey, hasOrKey),
       model: normalizedModel,
-      customApiKey: typeof parsed.customApiKey === 'string' ? parsed.customApiKey : '',
+      customApiKey: customGeminiKey,
       openRouterApiKey: openRouterKey,
       openRouterModel: (() => {
         const m =
@@ -1278,35 +1281,6 @@ async function fetchChatWithApkFallback(
   payload: Record<string, unknown>,
   signal: AbortSignal
 ): Promise<Response> {
-  const customRaw = typeof payload.customApiKey === 'string' ? payload.customApiKey.trim() : '';
-  const orKey =
-    (typeof payload.openRouterApiKey === 'string' && payload.openRouterApiKey.trim()) ||
-    (customRaw.startsWith('sk-or-') ? customRaw : '');
-
-  let backendErr: unknown = null;
-  try {
-    const backendRes = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal,
-    });
-    const contentType = backendRes.headers.get('content-type') || '';
-    const canFallbackToDirect =
-      backendRes.status === 404 ||
-      backendRes.status === 405 ||
-      contentType.includes('text/html') ||
-      (!backendRes.ok &&
-        (Boolean(orKey) ||
-          (payload.provider === 'gemini' && Boolean(customRaw) && !customRaw.startsWith('sk-or-'))));
-    if (!canFallbackToDirect) {
-      return backendRes;
-    }
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    backendErr = err;
-  }
-
   const incomingMessages = Array.isArray(payload.messages)
     ? (payload.messages as Array<{
         role?: string;
@@ -1315,10 +1289,59 @@ async function fetchChatWithApkFallback(
       }>)
     : [];
   const systemText = buildStandaloneSystemInstruction(payload);
+  const requestedProvider =
+    payload.provider === 'offline' ||
+    payload.provider === 'openrouter' ||
+    payload.provider === 'gemini' ||
+    payload.provider === 'pollinations'
+      ? payload.provider
+      : 'pollinations';
 
-  // If Gemini provider + non-OpenRouter Google API key in standalone APK, call Gemini REST directly
-  if (payload.provider === 'gemini' && customRaw && !customRaw.startsWith('sk-or-')) {
-    const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  // Explicit offline mode: reply locally right away with zero network errors
+  if (requestedProvider === 'offline') {
+    return streamOfflineCoreResponse(incomingMessages);
+  }
+
+  const customRaw = typeof payload.customApiKey === 'string' ? payload.customApiKey.trim() : '';
+  const hasUserGeminiKey = Boolean(customRaw && !customRaw.startsWith('sk-or-'));
+  const orKey =
+    (typeof payload.openRouterApiKey === 'string' && payload.openRouterApiKey.trim()) ||
+    (customRaw.startsWith('sk-or-') ? customRaw : '');
+  const temperature = typeof payload.temperature === 'number' ? payload.temperature : 1.0;
+
+  // Helper 1: Backend /api/chat (when hosted on server with env keys)
+  const tryBackendChat = async (): Promise<Response | null> => {
+    try {
+      const backendRes = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+      });
+      const contentType = backendRes.headers.get('content-type') || '';
+      if (
+        backendRes.ok &&
+        !contentType.includes('text/html') &&
+        backendRes.body
+      ) {
+        return backendRes;
+      }
+      return null;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      return null;
+    }
+  };
+
+  // Helper 2: Direct Gemini 2.5 Pro/Flash Turbo REST API using user's free key
+  const tryDirectGemini = async (): Promise<Response | null> => {
+    if (!hasUserGeminiKey) return null;
+    const preferredGemini = normalizeGeminiModel(
+      typeof payload.model === 'string' ? payload.model : 'gemini-2.5-flash'
+    );
+    const geminiModels = Array.from(
+      new Set([preferredGemini, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'])
+    );
     for (let i = 0; i < geminiModels.length; i++) {
       const mId = geminiModels[i];
       try {
@@ -1380,7 +1403,7 @@ async function fetchChatWithApkFallback(
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`));
               }
             } catch {
-              // ignore
+              // ignore malformed SSE chunk
             }
           };
           const stream = new ReadableStream<Uint8Array>({
@@ -1399,7 +1422,9 @@ async function fetchChatWithApkFallback(
                 if (buf.trim()) {
                   flushGeminiLine(buf, controller);
                 }
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ modelUsed: mId })}\n\n`));
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ modelUsed: mId })}\n\n`)
+                );
                 controller.enqueue(encoder.encode('data: [DONE]\n\n'));
                 controller.close();
               } catch (e) {
@@ -1412,253 +1437,215 @@ async function fetchChatWithApkFallback(
             headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
           });
         }
-        if ((gRes.status === 404 || gRes.status === 429) && i < geminiModels.length - 1) {
-          continue;
-        }
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') throw e;
       }
     }
-  }
+    return null;
+  };
 
-  if (!orKey) {
-    if (backendErr instanceof Error) throw backendErr;
-    throw new Error(
-      'Серверный маршрут /api/chat недоступен в APK-режиме (404). Укажите свой ключ OpenRouter (sk-or-...) или Gemini API в Настройках → «Модель и API».'
+  // Helper 3: Direct OpenRouter fallback chain (only if user provided sk-or- key)
+  const tryDirectOpenRouter = async (): Promise<Response | null> => {
+    if (!orKey) return null;
+    const rawModel =
+      typeof payload.openRouterModel === 'string' && payload.openRouterModel.trim()
+        ? payload.openRouterModel.trim().replace(/:online$/, '')
+        : 'openrouter/auto';
+    const normalizedPrimary = DIRECT_DEPRECATED_OR_MODELS.has(rawModel)
+      ? 'openrouter/auto'
+      : rawModel;
+    const candidateModels = Array.from(
+      new Set([
+        normalizedPrimary,
+        'google/gemini-2.0-flash-exp:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'qwen/qwen-2.5-72b-instruct:free',
+        'openrouter/auto',
+        'openrouter/free',
+        'google/gemma-3-27b-it:free',
+        'qwen/qwen2.5-vl-72b-instruct:free',
+        'deepseek/deepseek-r1:free',
+      ])
     );
-  }
+    const openAiMessages = [
+      ...(systemText ? [{ role: 'system', content: systemText }] : []),
+      ...incomingMessages.map((m) => ({
+        role: m.role === 'model' ? 'assistant' : 'user',
+        content: buildOpenAiContentFromMessage(m),
+      })),
+    ];
 
-  const rawModel =
-    typeof payload.openRouterModel === 'string' && payload.openRouterModel.trim()
-      ? payload.openRouterModel.trim().replace(/:online$/, '')
-      : 'openrouter/auto';
-  const normalizedPrimary = DIRECT_DEPRECATED_OR_MODELS.has(rawModel)
-    ? 'openrouter/auto'
-    : rawModel;
-  const candidateModels = Array.from(
-    new Set([
-      normalizedPrimary,
-      'google/gemini-2.0-flash-exp:free',
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'qwen/qwen-2.5-72b-instruct:free',
-      'openrouter/auto',
-      'openrouter/free',
-      'google/gemma-3-27b-it:free',
-      'qwen/qwen2.5-vl-72b-instruct:free',
-      'deepseek/deepseek-r1:free',
-    ])
-  );
-
-  const openAiMessages = [
-    ...(systemText ? [{ role: 'system', content: systemText }] : []),
-    ...incomingMessages.map((m) => ({
-      role: m.role === 'model' ? 'assistant' : 'user',
-      content: buildOpenAiContentFromMessage(m),
-    })),
-  ];
-
-  const RETRYABLE_DIRECT_OR_STATUSES = new Set([
-    400, 402, 404, 408, 429, 500, 502, 503, 504,
-  ]);
-  let lastFailStatus = 502;
-  let lastFailErr = '';
-
-  for (let i = 0; i < candidateModels.length; i++) {
-    let usedModel = candidateModels[i];
-    const hasNext = i < candidateModels.length - 1;
-    let upstreamRes: Response;
-    try {
-      upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${orKey}`,
-          'HTTP-Referer':
-            typeof window !== 'undefined' ? window.location.origin : 'https://oretm-ai.app',
-          'X-Title': 'ORETM AI',
-        },
-        body: JSON.stringify({
-          model: usedModel,
-          messages: openAiMessages,
-          temperature: typeof payload.temperature === 'number' ? payload.temperature : 1.0,
-          stream: true,
-        }),
-        signal,
-      });
-    } catch (fetchErr) {
-      if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') throw fetchErr;
-      if (hasNext) continue;
-      return new Response(
-        JSON.stringify({ error: 'Не удалось подключиться к https://openrouter.ai.' }),
-        { status: 502, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    if (!upstreamRes.ok) {
-      lastFailStatus = upstreamRes.status;
-      lastFailErr = await upstreamRes.text().catch(() => '');
-      if (RETRYABLE_DIRECT_OR_STATUSES.has(upstreamRes.status) && hasNext) {
+    for (let i = 0; i < candidateModels.length; i++) {
+      let usedModel = candidateModels[i];
+      let upstreamRes: Response;
+      try {
+        upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${orKey}`,
+            'HTTP-Referer':
+              typeof window !== 'undefined' ? window.location.origin : 'https://oretm-ai.app',
+            'X-Title': 'ORETM AI',
+          },
+          body: JSON.stringify({
+            model: usedModel,
+            messages: openAiMessages,
+            temperature,
+            stream: true,
+          }),
+          signal,
+        });
+      } catch (fetchErr) {
+        if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') throw fetchErr;
         continue;
       }
-      let cleanErr = `HTTP ${upstreamRes.status}: ошибка OpenRouter.`;
-      try {
-        const parsed = JSON.parse(lastFailErr) as { error?: { message?: string } };
-        if (parsed?.error?.message) {
-          cleanErr = `OpenRouter (${upstreamRes.status}): ${parsed.error.message}`;
-        }
-      } catch {
-        // keep cleanErr
-      }
-      return new Response(JSON.stringify({ error: cleanErr }), {
-        status: upstreamRes.status,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
 
-    if (!upstreamRes.body) {
-      if (hasNext) continue;
-      return new Response(
-        JSON.stringify({ error: 'OpenRouter не вернул поток ответа.' }),
-        { status: 502, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+      if (!upstreamRes.ok || !upstreamRes.body) continue;
 
-    // Buffer until the first valid text chunk so empty-stream or mid-stream init errors fall back to openrouter/auto
-    const upstreamReader = upstreamRes.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    const initialChunks: string[] = [];
-    let streamErrorMsg: string | null = null;
+      const upstreamReader = upstreamRes.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      const initialChunks: string[] = [];
+      let streamErrorMsg: string | null = null;
 
-    const extractTextsFromLine = (rawLine: string): string[] => {
-      const line = rawLine.trim();
-      if (!line.startsWith('data:')) return [];
-      const dataStr = line.slice(5).trim();
-      if (!dataStr || dataStr === '[DONE]') return [];
-      try {
-        const parsed = JSON.parse(dataStr) as {
-          model?: string;
-          error?: { message?: string };
-          choices?: Array<{
-            delta?: { content?: string | null };
-            message?: { content?: string | null };
-          }>;
-        };
-        if (parsed.error?.message) {
-          streamErrorMsg = parsed.error.message;
+      const extractTextsFromLine = (rawLine: string): string[] => {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) return [];
+        const dataStr = line.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') return [];
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            model?: string;
+            error?: { message?: string };
+            choices?: Array<{
+              delta?: { content?: string | null };
+              message?: { content?: string | null };
+            }>;
+          };
+          if (parsed.error?.message) {
+            streamErrorMsg = parsed.error.message;
+            return [];
+          }
+          if (parsed.model) usedModel = parsed.model;
+          const txt =
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.choices?.[0]?.message?.content ??
+            '';
+          return txt ? [txt] : [];
+        } catch {
           return [];
         }
-        if (parsed.model) usedModel = parsed.model;
-        const txt =
-          parsed.choices?.[0]?.delta?.content ??
-          parsed.choices?.[0]?.message?.content ??
-          '';
-        return txt ? [txt] : [];
-      } catch {
-        return [];
-      }
-    };
+      };
 
-    let upstreamFinishedEarly = false;
-    while (initialChunks.length === 0 && !streamErrorMsg) {
-      const { done, value } = await upstreamReader.read();
-      if (done) {
-        if (buffer.trim()) {
-          initialChunks.push(...extractTextsFromLine(buffer));
-          buffer = '';
-        }
-        upstreamFinishedEarly = true;
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      for (const rawLine of lines) {
-        initialChunks.push(...extractTextsFromLine(rawLine));
-      }
-    }
-
-    if ((streamErrorMsg || initialChunks.length === 0) && hasNext) {
-      lastFailErr = streamErrorMsg || 'Empty OpenRouter stream';
-      try {
-        await upstreamReader.cancel();
-      } catch {
-        // ignore cancel error
-      }
-      continue;
-    }
-
-    if (streamErrorMsg) {
-      return new Response(JSON.stringify({ error: `OpenRouter: ${streamErrorMsg}` }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (initialChunks.length === 0) {
-      return new Response(
-        JSON.stringify({
-          error:
-            lastFailErr ||
-            'OpenRouter вернул пустой ответ. Выберите модель «Auto (Умный выбор)» в Настройках.',
-        }),
-        { status: 502, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const encoder = new TextEncoder();
-    const normalizedStream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        try {
-          for (const chunkText of initialChunks) {
-            controller.enqueue(
-              encoder.encode(`data: ${JSON.stringify({ text: chunkText })}\n\n`)
-            );
+      let upstreamFinishedEarly = false;
+      while (initialChunks.length === 0 && !streamErrorMsg) {
+        const { done, value } = await upstreamReader.read();
+        if (done) {
+          if (buffer.trim()) {
+            initialChunks.push(...extractTextsFromLine(buffer));
+            buffer = '';
           }
-          if (!upstreamFinishedEarly) {
-            while (true) {
-              const { done, value } = await upstreamReader.read();
-              if (done) break;
-              buffer += decoder.decode(value, { stream: true });
-              const lines = buffer.split('\n');
-              buffer = lines.pop() ?? '';
-              for (const rawLine of lines) {
-                for (const txt of extractTextsFromLine(rawLine)) {
+          upstreamFinishedEarly = true;
+          break;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const rawLine of lines) {
+          initialChunks.push(...extractTextsFromLine(rawLine));
+        }
+      }
+
+      if (streamErrorMsg || initialChunks.length === 0) {
+        try {
+          await upstreamReader.cancel();
+        } catch {
+          // ignore
+        }
+        continue;
+      }
+
+      const encoder = new TextEncoder();
+      const normalizedStream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          try {
+            for (const chunkText of initialChunks) {
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ text: chunkText })}\n\n`)
+              );
+            }
+            if (!upstreamFinishedEarly) {
+              while (true) {
+                const { done, value } = await upstreamReader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() ?? '';
+                for (const rawLine of lines) {
+                  for (const txt of extractTextsFromLine(rawLine)) {
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`)
+                    );
+                  }
+                }
+              }
+              if (buffer.trim()) {
+                for (const txt of extractTextsFromLine(buffer)) {
                   controller.enqueue(
                     encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`)
                   );
                 }
               }
             }
-            if (buffer.trim()) {
-              for (const txt of extractTextsFromLine(buffer)) {
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text: txt })}\n\n`)
-                );
-              }
-            }
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ modelUsed: usedModel })}\n\n`)
+            );
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          } catch (err) {
+            controller.error(err);
           }
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ modelUsed: usedModel })}\n\n`)
-          );
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-          controller.close();
-        } catch (err) {
-          controller.error(err);
-        }
-      },
-    });
+        },
+      });
 
-    return new Response(normalizedStream, {
-      status: 200,
-      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
-    });
+      return new Response(normalizedStream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    }
+    return null;
+  };
+
+  // Helper 4: Server 1 — ORETM Cloud Free (Pollinations.ai, works with ZERO API keys)
+  const tryPollinationsFree = async (): Promise<Response | null> => {
+    return callPollinationsFreeStream(incomingMessages, systemText, temperature, signal);
+  };
+
+  // Build ordered Auto-Fallback pipeline (never expose a red 404 error!)
+  const pipeline: Array<() => Promise<Response | null>> = [];
+  if (requestedProvider === 'openrouter' && orKey) {
+    pipeline.push(tryDirectOpenRouter, tryBackendChat, tryDirectGemini, tryPollinationsFree);
+  } else if (hasUserGeminiKey) {
+    // User entered a Gemini key in Settings -> prioritize Server 2: Gemini 2.5 Turbo
+    pipeline.push(tryDirectGemini, tryBackendChat, tryPollinationsFree, tryDirectOpenRouter);
+  } else if (requestedProvider === 'gemini') {
+    pipeline.push(tryBackendChat, tryPollinationsFree, tryDirectOpenRouter);
+  } else {
+    // Default Server 1: ORETM Cloud Free (works immediately in .apk & web without keys)
+    pipeline.push(tryPollinationsFree, tryBackendChat, tryDirectOpenRouter);
   }
 
-  return new Response(
-    JSON.stringify({ error: lastFailErr || `HTTP ${lastFailStatus}: Не удалось получить ответ OpenRouter.` }),
-    { status: lastFailStatus, headers: { 'Content-Type': 'application/json' } }
-  );
+  for (const step of pipeline) {
+    if (signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const res = await step();
+    if (res) return res;
+  }
+
+  // Final guaranteed safety net: built-in ORETM Offline Core (never returns 404!)
+  return streamOfflineCoreResponse(incomingMessages);
 }
 
 async function fetchImageWithApkFallback(
@@ -2091,7 +2078,7 @@ function AppHeader({
       : null;
 
   return (
-    <header className="m3-glass-bar shrink-0 sticky top-0 z-30 min-h-[calc(3.5rem+max(16px,env(safe-area-inset-top)))] pt-[max(16px,env(safe-area-inset-top))] pb-2 px-3 sm:px-5 bg-[#F7F9FD]/85 dark:bg-[#121318]/85 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.06] flex items-center relative">
+    <header className="m3-glass-bar shrink-0 sticky top-0 z-30 min-h-[calc(3.5rem+max(16px,env(safe-area-inset-top)))] pt-[max(16px,env(safe-area-inset-top))] pb-2 px-3 sm:px-5 bg-[#F7F9FD]/95 dark:bg-[#121318]/95 md:backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.06] flex items-center relative">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {isNewYearHeader && (
           <div
@@ -2605,8 +2592,11 @@ function AppHeader({
                             ? settings.provider === 'openrouter' &&
                               (settings.openRouterModel || 'openrouter/free') ===
                                 opt.openRouterModel
+                            : opt.provider === 'pollinations' || opt.provider === 'offline'
+                            ? settings.provider === opt.provider
                             : settings.provider === 'gemini' &&
-                              settings.model === opt.model;
+                              normalizeGeminiModel(settings.model) ===
+                                normalizeGeminiModel(opt.model);
                         return (
                           <button
                             key={opt.id}
@@ -2619,10 +2609,14 @@ function AppHeader({
                                   provider: 'openrouter',
                                   openRouterModel: opt.openRouterModel || 'openrouter/free',
                                 });
+                              } else if (opt.provider === 'pollinations') {
+                                onUpdateSettings({ provider: 'pollinations' });
+                              } else if (opt.provider === 'offline') {
+                                onUpdateSettings({ provider: 'offline' });
                               } else {
                                 onUpdateSettings({
                                   provider: 'gemini',
-                                  model: opt.model || 'gemini-3.5-flash-lite',
+                                  model: opt.model || 'gemini-2.5-flash',
                                 });
                               }
                             }}
@@ -2932,44 +2926,44 @@ const QUICK_MODELS: Array<{
   model?: ModelTier;
 }> = [
   {
+    id: 'cloud-free',
+    label: 'ORETM Cloud Free (Без ключа)',
+    provider: 'pollinations',
+  },
+  {
+    id: 'gm-flash',
+    label: 'Gemini 2.5 Flash Turbo',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+  },
+  {
+    id: 'gm-pro',
+    label: 'Gemini 2.5 Pro',
+    provider: 'gemini',
+    model: 'gemini-2.5-pro',
+  },
+  {
+    id: 'gm-lite',
+    label: 'Gemini 2.5 Flash Lite',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash-lite',
+  },
+  {
+    id: 'offline-core',
+    label: 'ORETM Offline Core (Локально)',
+    provider: 'offline',
+  },
+  {
     id: 'or-auto',
     label: 'OpenRouter · Auto Smart',
     provider: 'openrouter',
     openRouterModel: 'openrouter/auto',
   },
-  {
-    id: 'or-free',
-    label: 'OpenRouter · Auto Free',
-    provider: 'openrouter',
-    openRouterModel: 'openrouter/free',
-  },
-  {
-    id: 'or-deepseek',
-    label: 'OpenRouter · DeepSeek R1',
-    provider: 'openrouter',
-    openRouterModel: 'deepseek/deepseek-r1:free',
-  },
-  {
-    id: 'gm-lite',
-    label: 'Gemini 3.5 Flash Lite',
-    provider: 'gemini',
-    model: 'gemini-3.5-flash-lite',
-  },
-  {
-    id: 'gm-flash',
-    label: 'Gemini 3.5 Flash',
-    provider: 'gemini',
-    model: 'gemini-3.5-flash',
-  },
-  {
-    id: 'gm-pro',
-    label: 'Gemini 3.5 Pro',
-    provider: 'gemini',
-    model: 'gemini-3.5-pro',
-  },
 ];
 
 function getShortModelChipLabel(settings: AppSettings): string {
+  if (settings.provider === 'pollinations') return 'Cloud Free';
+  if (settings.provider === 'offline') return 'Offline Core';
   if (settings.provider === 'openrouter') {
     const m = settings.openRouterModel || 'openrouter/auto';
     if (m === 'openrouter/auto') return 'OR · Auto';
@@ -2977,9 +2971,10 @@ function getShortModelChipLabel(settings: AppSettings): string {
     const part = m.split('/').pop() || m;
     return part.replace(/:free$/i, '').slice(0, 18);
   }
-  if (settings.model === 'gemini-3.5-pro') return 'Gemini Pro';
-  if (settings.model === 'gemini-3.5-flash') return 'Gemini Flash';
-  return 'Flash Lite';
+  const normalized = normalizeGeminiModel(settings.model);
+  if (normalized === 'gemini-2.5-pro') return 'Gemini 2.5 Pro';
+  if (normalized === 'gemini-2.5-flash-lite') return '2.5 Flash Lite';
+  return 'Gemini 2.5';
 }
 
 function ScrollToBottomButton({

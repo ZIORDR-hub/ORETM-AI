@@ -216,6 +216,8 @@ import {
   VipBrandIcon,
 } from './BrandIcons';
 import { TelegramIcon, ZiordrLogo } from './ZiordrLogo';
+import { AiServersCard } from './AiServersCard';
+import { normalizeGeminiModel } from '../utils/aiServerRouter';
 
 export type SettingsSubscreen =
   | 'root'
@@ -1280,11 +1282,15 @@ export function SettingsScreen({
         id: 'model',
         title: t.modelAndApiTitle,
         subtitle: `${
-          settings.provider === 'openrouter'
+          settings.provider === 'pollinations'
+            ? 'ORETM Cloud Free · Без ключа'
+            : settings.provider === 'offline'
+            ? 'ORETM Offline Core · Локально'
+            : settings.provider === 'openrouter'
             ? `OpenRouter · ${settings.openRouterModel || 'openrouter/free'}`
-            : `Gemini · ${settings.model}`
+            : `Gemini · ${normalizeGeminiModel(settings.model)}`
         }`,
-        keywords: 'модель api openrouter ключ бесплатные gemini креативность temperature 429 model',
+        keywords: 'серверы ии пинг онлайн модель api openrouter ключ бесплатные gemini 2.5 pollinations offline 404 model',
         icon: Cpu,
         action: () => navigateSubscreen('model'),
       },
@@ -1701,8 +1707,8 @@ export function SettingsScreen({
           <header
             className={`shrink-0 min-h-[calc(3.75rem+max(16px,env(safe-area-inset-top)))] pt-[max(16px,env(safe-area-inset-top))] px-3 sm:px-5 pb-2 flex items-center relative z-20 ${
               isDolaDark
-                ? 'bg-black/90 backdrop-blur-xl'
-                : 'm3-glass-bar bg-[#EFF3FA]/90 dark:bg-[#0B0D12]/90 backdrop-blur-xl'
+                ? 'bg-black/95'
+                : 'm3-glass-bar bg-[#EFF3FA]/95 dark:bg-[#0B0D12]/95'
             }`}
           >
             <div className="mx-auto w-full max-w-2xl flex items-center justify-between gap-2">
@@ -1942,6 +1948,14 @@ export function SettingsScreen({
                     )
                   ) : (
                     <div className="space-y-3.5">
+                      {/* AI SERVERS CARD: Live ping + quick switch */}
+                      <AiServersCard
+                        settings={settings}
+                        onUpdateSettings={onUpdateSettings}
+                        compact
+                        onOpenFullModelSettings={() => navigateSubscreen('model')}
+                      />
+
                       {/* GROUP 1: Подписка + Управление планами и кредитами */}
                       <section className="rounded-[22px] bg-white dark:bg-[#161822] border border-black/[0.05] dark:border-white/[0.06] overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                         <button
@@ -4582,12 +4596,13 @@ export function SettingsScreen({
 
               {/* SUBSCREEN 3: MODEL & API (Compact Accordions: Provider + OpenRouter + Gemini + Tuning) */}
               {subscreen === 'model' && (() => {
+                const normalizedGemini = normalizeGeminiModel(settings.model);
                 const geminiLabel =
-                  settings.model === 'gemini-3.5-flash'
-                    ? s.geminiBalanced
-                    : settings.model === 'gemini-3.5-pro'
+                  normalizedGemini === 'gemini-2.5-pro'
                     ? s.geminiPro
-                    : s.geminiFastDefault;
+                    : normalizedGemini === 'gemini-2.5-flash-lite'
+                    ? s.geminiFastDefault
+                    : s.geminiBalanced;
                 const openRouterSummaryModel = customOrModelMode
                   ? settings.openRouterModel || 'custom'
                   : settings.openRouterModel === 'openrouter/free'
@@ -4596,44 +4611,11 @@ export function SettingsScreen({
 
                 return (
                 <div className="space-y-3">
-                  {/* Provider Selector */}
-                  <div className="rounded-[24px] m3-glass-surface bg-white dark:bg-[#1B1D26] border border-black/[0.05] dark:border-white/[0.06] p-4 space-y-2.5">
-                    <div className="text-sm font-semibold text-[#111318] dark:text-[#F0F2F8]">
-                      {s.apiProviderTitle}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[18px] bg-[#EEF1F7] dark:bg-[#14151B]">
-                      {(
-                        [
-                          { id: 'openrouter' as ApiProvider, label: s.openRouterNo429 },
-                          { id: 'gemini' as ApiProvider, label: s.googleGemini },
-                        ] as const
-                      ).map((p) => {
-                        const active = settings.provider === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => onUpdateSettings({ provider: p.id })}
-                            style={
-                              active
-                                ? {
-                                    backgroundColor: 'var(--m3-accent)',
-                                    color: 'var(--m3-on-accent)',
-                                  }
-                                : undefined
-                            }
-                            className={`min-h-[40px] px-2 rounded-[14px] text-xs sm:text-[13px] font-semibold transition-all ${
-                              active
-                                ? 'shadow-xs'
-                                : 'text-[#5A5F72] dark:text-[#969AA8]'
-                            }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {/* Main Card: Серверы ИИ с пингом и вводом бесплатного ключа Gemini 2.5 */}
+                  <AiServersCard
+                    settings={settings}
+                    onUpdateSettings={onUpdateSettings}
+                  />
 
                   {/* Accordion 1: OpenRouter API */}
                   <SettingsAccordionCard
@@ -4806,10 +4788,20 @@ export function SettingsScreen({
                               : 'password'
                           }
                           value={settings.customApiKey}
-                          onChange={(e) =>
-                            onUpdateSettings({ customApiKey: e.target.value })
-                          }
-                          placeholder={s.geminiKeyPlaceholder}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const trimmed = val.trim();
+                            onUpdateSettings({
+                              customApiKey: val,
+                              provider:
+                                trimmed && !trimmed.startsWith('sk-or-')
+                                  ? 'gemini'
+                                  : !trimmed && settings.provider === 'gemini'
+                                  ? 'pollinations'
+                                  : settings.provider,
+                            });
+                          }}
+                          placeholder="AIzaSy... (бесплатный ключ из AI Studio)"
                           className="w-full h-11 ps-3.5 pe-11 rounded-2xl bg-[#F2F4FA] dark:bg-[#232632] border border-black/[0.08] dark:border-white/[0.09] font-mono text-xs sm:text-sm focus:outline-none"
                         />
                         <button
@@ -9309,11 +9301,11 @@ export function SettingsScreen({
 
               case 'gemini-model':
                 modalTitle = s.geminiModelLabel;
-                selectedId = settings.model;
+                selectedId = normalizeGeminiModel(settings.model);
                 options = [
-                  { id: 'gemini-3.5-flash-lite', title: s.geminiFastDefault },
-                  { id: 'gemini-3.5-flash', title: s.geminiBalanced },
-                  { id: 'gemini-3.5-pro', title: s.geminiPro },
+                  { id: 'gemini-2.5-flash', title: s.geminiBalanced },
+                  { id: 'gemini-2.5-pro', title: s.geminiPro },
+                  { id: 'gemini-2.5-flash-lite', title: s.geminiFastDefault },
                 ];
                 onSelectOption = (id) =>
                   onUpdateSettings({ model: id as ModelTier });
