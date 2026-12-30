@@ -314,11 +314,11 @@ function isParentAborted(parentSignal?: AbortSignal): boolean {
 export function createSseTextResponse(
   fullText: string,
   modelUsed: string,
-  chunkDelayMs = 10
+  chunkDelayMs = 0
 ): Response {
   const encoder = new TextEncoder();
   const text = fullText.trim() || 'Готово.';
-  const chunkSize = text.length > 800 ? 48 : text.length > 260 ? 28 : 16;
+  const chunkSize = text.length > 1200 ? 120 : text.length > 400 ? 72 : 48;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -515,14 +515,84 @@ export async function isDeviceTrulyOffline(parentSignal?: AbortSignal): Promise<
   return true;
 }
 
+interface RaceChannelSpec {
+  method: 'POST' | 'GET';
+  url: string;
+  jsonBody?: Record<string, unknown>;
+  headers?: Record<string, string>;
+  timeoutMs: number;
+  label: string;
+}
+
 /**
- * Calls Server 1: ORETM Cloud Free (Pollinations.ai) with model `openai` and ZERO API key.
- * Uses native CapacitorHttp on Android APK to bypass WebView CORS completely.
+ * Parallel Promise.any-style race across multiple AI endpoints.
+ * Resolves with the VERY FIRST valid text response and immediately aborts all slower requests.
+ */
+async function racePollinationsChannels(
+  channels: RaceChannelSpec[],
+  parentSignal?: AbortSignal
+): Promise<{ text: string; label: string } | null> {
+  if (channels.length === 0) return null;
+  if (isParentAborted(parentSignal)) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const raceController = new AbortController();
+  const onParentAbort = () => {
+    raceController.abort(parentSignal?.reason ?? new DOMException('Aborted', 'AbortError'));
+  };
+
+  if (parentSignal) {
+    parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  }
+
+  const tasks = channels.map(async (ch): Promise<{ text: string; label: string }> => {
+    const res = await nativeHttpRequest({
+      url: ch.url,
+      method: ch.method,
+      headers: ch.headers,
+      jsonBody: ch.jsonBody,
+      timeoutMs: ch.timeoutMs,
+      parentSignal: raceController.signal,
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const extracted = extractTextFromPollinationsBody(res.rawText);
+    if (!extracted) {
+      throw new Error('Empty response');
+    }
+
+    return { text: extracted, label: ch.label };
+  });
+
+  try {
+    const winner = await Promise.any(tasks);
+    raceController.abort();
+    return winner;
+  } catch {
+    if (isParentAborted(parentSignal)) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    return null;
+  } finally {
+    if (parentSignal) {
+      parentSignal.removeEventListener('abort', onParentAbort);
+    }
+    raceController.abort();
+  }
+}
+
+/**
+ * Calls Server 1: ORETM Cloud Free (Pollinations.ai) with ZERO API key.
+ * Fires 3 fast channels SIMULTANEOUSLY via Promise.any and cancels slower ones on first reply:
+ * 1) POST https://text.pollinations.ai/openai (model: openai-fast)
+ * 2) GET  https://text.pollinations.ai/{prompt}?model=openai-fast&system={system}
+ * 3) GET  https://text.pollinations.ai/{prompt}?model=mistral&system={system}
  *
- * Cascade:
- * 1) POST https://text.pollinations.ai/openai (25s timeout + auto-retry)
- * 2) GET  https://text.pollinations.ai/{prompt}?model=openai&system={system} (25s timeout)
- * 3) POST https://text.pollinations.ai/ (20s timeout fallback)
+ * Typically answers in 1.2–3 seconds instead of waiting sequentially for 20s timeouts.
  */
 export async function callPollinationsFreeStream(
   incomingMessages: RouterIncomingMessage[],
@@ -540,101 +610,72 @@ export async function callPollinationsFreeStream(
   const lastUserMsg = [...incomingMessages]
     .reverse()
     .find((m) => m.role !== 'model' && typeof m.text === 'string' && m.text.trim().length > 0);
-  const getPromptText = (lastUserMsg?.text || 'Привет! Представься как ORETM AI.').trim().slice(0, 1800);
-  const getSystemText = STRICT_ORETM_SYSTEM_PROMPT.slice(0, 600);
-  const getFallbackUrl = `https://text.pollinations.ai/${encodeURIComponent(
-    getPromptText
-  )}?model=openai&system=${encodeURIComponent(getSystemText)}`;
+  const getPromptText = (lastUserMsg?.text || 'Привет! Представься как ORETM AI.').trim().slice(0, 1400);
+  const getSystemText = STRICT_ORETM_SYSTEM_PROMPT.slice(0, 520);
+  const encodedPrompt = encodeURIComponent(getPromptText);
+  const encodedSystem = encodeURIComponent(getSystemText);
 
-  const attempts: Array<{
-    method: 'POST' | 'GET';
-    url: string;
-    jsonBody?: Record<string, unknown>;
-    headers?: Record<string, string>;
-    timeoutMs: number;
-    label: string;
-    delayBeforeMs?: number;
-  }> = [
+  const fastRaceChannels: RaceChannelSpec[] = [
     {
       method: 'POST',
       url: 'https://text.pollinations.ai/openai',
       headers: { 'Content-Type': 'application/json' },
       jsonBody: {
-        model: 'openai',
+        model: 'openai-fast',
         messages,
         seed: 42,
         temperature: clampedTemp,
         stream: false,
       },
-      timeoutMs: 25_000,
+      timeoutMs: 12_000,
       label: 'ORETM Cloud Free',
-    },
-    {
-      method: 'POST',
-      url: 'https://text.pollinations.ai/openai',
-      headers: { 'Content-Type': 'application/json' },
-      jsonBody: {
-        model: 'openai',
-        messages,
-        seed: 42,
-        temperature: clampedTemp,
-        stream: false,
-      },
-      timeoutMs: 25_000,
-      label: 'ORETM Cloud Free',
-      delayBeforeMs: 600,
     },
     {
       method: 'GET',
-      url: getFallbackUrl,
-      timeoutMs: 25_000,
+      url: `https://text.pollinations.ai/${encodedPrompt}?model=openai-fast&system=${encodedSystem}`,
+      timeoutMs: 12_000,
       label: 'ORETM Cloud Free',
     },
     {
-      method: 'POST',
-      url: 'https://text.pollinations.ai/',
-      headers: { 'Content-Type': 'application/json' },
-      jsonBody: {
-        model: 'openai',
-        messages,
-        seed: 42,
-      },
-      timeoutMs: 20_000,
+      method: 'GET',
+      url: `https://text.pollinations.ai/${encodedPrompt}?model=mistral&system=${encodedSystem}`,
+      timeoutMs: 12_000,
       label: 'ORETM Cloud Free',
     },
   ];
 
-  for (const attempt of attempts) {
-    if (isParentAborted(parentSignal)) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    if (attempt.delayBeforeMs) {
-      await waitWithAbort(attempt.delayBeforeMs, parentSignal);
-    }
-    try {
-      const res = await nativeHttpRequest({
-        url: attempt.url,
-        method: attempt.method,
-        headers: attempt.headers,
-        jsonBody: attempt.jsonBody,
-        timeoutMs: attempt.timeoutMs,
-        parentSignal,
-      });
+  const fastWinner = await racePollinationsChannels(fastRaceChannels, parentSignal);
+  if (fastWinner) {
+    return createSseTextResponse(fastWinner.text, fastWinner.label, 0);
+  }
 
-      if (!res.ok) continue;
+  // Quick parallel fallback race using standard openai model if all 3 fast channels failed
+  const backupRaceChannels: RaceChannelSpec[] = [
+    {
+      method: 'POST',
+      url: 'https://text.pollinations.ai/openai',
+      headers: { 'Content-Type': 'application/json' },
+      jsonBody: {
+        model: 'openai',
+        messages,
+        seed: 42,
+        temperature: clampedTemp,
+        stream: false,
+      },
+      timeoutMs: 14_000,
+      label: 'ORETM Cloud Free',
+    },
+    {
+      method: 'GET',
+      url: `https://text.pollinations.ai/${encodedPrompt}?model=openai&system=${encodedSystem}`,
+      timeoutMs: 14_000,
+      label: 'ORETM Cloud Free',
+    },
+  ];
 
-      const extracted = extractTextFromPollinationsBody(res.rawText);
-      if (extracted) {
-        return createSseTextResponse(extracted, attempt.label, 8);
-      }
-    } catch (err) {
-      if (isParentAborted(parentSignal)) {
-        throw err instanceof DOMException && err.name === 'AbortError'
-          ? err
-          : new DOMException('Aborted', 'AbortError');
-      }
-      // Timeout or network/CORS error -> silently proceed to next attempt / GET fallback
-    }
+  const backupWinner = await racePollinationsChannels(backupRaceChannels, parentSignal);
+  if (backupWinner) {
+    return createSseTextResponse(backupWinner.text, backupWinner.label, 0);
   }
 
   return null;

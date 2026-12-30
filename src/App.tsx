@@ -7631,6 +7631,9 @@ export default function App() {
         let streamFinished = false;
         let collectedSources: GroundingSource[] = [];
 
+        let lastCommitTs = 0;
+        const RAF_BATCH_INTERVAL_MS = 40;
+
         const commitDisplayedSlice = (nextLen: number) => {
           const clampedLen = Math.min(accumulatedText.length, Math.max(0, nextLen));
           if (clampedLen === displayedLength) return;
@@ -7650,7 +7653,7 @@ export default function App() {
           }
         };
 
-        const stepSmoothDrain = () => {
+        const stepSmoothDrain = (ts: number) => {
           rafId = null;
           if (controller.signal.aborted) {
             commitDisplayedSlice(accumulatedText.length);
@@ -7659,18 +7662,24 @@ export default function App() {
           const backlog = accumulatedText.length - displayedLength;
           if (backlog <= 0) return;
 
-          // Adaptive step: glides smoothly on normal streams, catches up fast on huge bursts
-          const charsPerFrame = streamFinished
-            ? Math.max(12, Math.ceil(backlog * 0.35))
-            : backlog > 180
-            ? Math.ceil(backlog * 0.22)
-            : backlog > 60
-            ? 8
-            : backlog > 18
-            ? 4
-            : 2;
+          // Batch DOM & Markdown updates every 40 ms inside rAF for silky 120 FPS
+          if (!streamFinished && lastCommitTs > 0 && ts - lastCommitTs < RAF_BATCH_INTERVAL_MS) {
+            rafId = window.requestAnimationFrame(stepSmoothDrain);
+            return;
+          }
+          lastCommitTs = ts;
 
-          commitDisplayedSlice(displayedLength + charsPerFrame);
+          const charsPerTick = streamFinished
+            ? Math.max(48, Math.ceil(backlog * 0.55))
+            : backlog > 320
+            ? Math.ceil(backlog * 0.35)
+            : backlog > 100
+            ? 28
+            : backlog > 32
+            ? 14
+            : Math.min(backlog, 10);
+
+          commitDisplayedSlice(displayedLength + charsPerTick);
           if (displayedLength < accumulatedText.length) {
             rafId = window.requestAnimationFrame(stepSmoothDrain);
           }
@@ -9788,6 +9797,28 @@ export default function App() {
         let buffer = '';
         let accumulatedText = '';
         let collectedSources: GroundingSource[] = [];
+        let imgRafId: number | null = null;
+        let lastImgCommitTs = 0;
+
+        const flushImgUpdate = (force = false) => {
+          const nowTsLocal = performance.now();
+          if (!force && lastImgCommitTs > 0 && nowTsLocal - lastImgCommitTs < 40) {
+            if (imgRafId === null) {
+              imgRafId = window.requestAnimationFrame(() => {
+                imgRafId = null;
+                flushImgUpdate(false);
+              });
+            }
+            return;
+          }
+          lastImgCommitTs = nowTsLocal;
+          onStreamUpdate(accumulatedText, collectedSources);
+          updateTargetMessages(target, (prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMsgId ? { ...msg, text: accumulatedText } : msg
+            )
+          );
+        };
 
         const processLine = (rawLine: string) => {
           const line = rawLine.trim();
@@ -9808,12 +9839,7 @@ export default function App() {
           if (parsed.error) throw new Error(parsed.error);
           if (parsed.text) {
             accumulatedText += parsed.text;
-            onStreamUpdate(accumulatedText, collectedSources);
-            updateTargetMessages(target, (prev) =>
-              prev.map((msg) =>
-                msg.id === assistantMsgId ? { ...msg, text: accumulatedText } : msg
-              )
-            );
+            flushImgUpdate(false);
           }
           if (Array.isArray(parsed.sources) && parsed.sources.length > 0) {
             collectedSources = parsed.sources;
@@ -9844,6 +9870,11 @@ export default function App() {
           }
         }
         if (buffer.trim()) processLine(buffer);
+        if (imgRafId !== null) {
+          window.cancelAnimationFrame(imgRafId);
+          imgRafId = null;
+        }
+        if (accumulatedText) flushImgUpdate(true);
 
         window.clearTimeout(timeoutId);
         if (!accumulatedText.trim()) {

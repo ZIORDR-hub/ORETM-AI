@@ -1263,11 +1263,13 @@ export const MessageBubble = memo(function MessageBubble({
               onOpenInCodeStudio={onOpenInCodeStudio}
             />
             {isStreaming && (
-              <span
-                aria-hidden="true"
-                className="inline-block w-2 h-4 align-middle ml-1 rounded-xs animate-pulse"
-                style={{ backgroundColor: 'var(--m3-accent)' }}
-              />
+              <span className="inline-flex items-center gap-1.5 align-middle ml-1.5 text-[11.5px] font-medium text-[#5A5F72] dark:text-[#9FA4B5]">
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-2 h-4 rounded-xs animate-pulse"
+                  style={{ backgroundColor: 'var(--m3-accent)' }}
+                />
+              </span>
             )}
           </div>
         ) : isImageGenerating ? (
@@ -1288,82 +1290,90 @@ export const MessageBubble = memo(function MessageBubble({
 
           if (activeLoadingStyle === 'neon-wave') {
             return (
-              <div className="flex items-center gap-1.5 py-2.5 px-1" aria-label="ORETM AI">
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <span
-                    key={idx}
-                    className="w-1.5 h-5 rounded-full ai-neon-bar"
-                    style={{
-                      animationDelay: `${idx * 110}ms`,
-                      background:
-                        'linear-gradient(180deg, var(--m3-accent), var(--m3-accent-ink))',
-                      boxShadow: '0 0 10px var(--m3-accent)',
-                    }}
-                  />
-                ))}
+              <div className="flex items-center gap-2.5 py-2 px-1" aria-label="ORETM AI печатает...">
+                <div className="flex items-center gap-1">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <span
+                      key={idx}
+                      className="w-1.5 h-4 rounded-full ai-neon-bar"
+                      style={{
+                        animationDelay: `${idx * 100}ms`,
+                        background:
+                          'linear-gradient(180deg, var(--m3-accent), var(--m3-accent-ink))',
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5]">
+                  ORETM AI печатает...
+                </span>
               </div>
             );
           }
 
           if (activeLoadingStyle === 'ziordr-pulse') {
             return (
-              <div className="flex items-center gap-3 py-2" aria-label="ORETM AI">
-                <div className="relative w-7 h-7 flex items-center justify-center shrink-0">
-                  <span
-                    className="absolute inset-0 rounded-full animate-ping opacity-35"
-                    style={{ backgroundColor: 'var(--m3-accent)' }}
-                  />
-                  <span
-                    className="relative w-5 h-5 rounded-full flex items-center justify-center shadow-sm"
-                    style={{
-                      background:
-                        'linear-gradient(135deg, var(--m3-accent), var(--m3-accent-ink))',
-                    }}
-                  >
-                    <Sparkles className="w-2.5 h-2.5 text-white animate-pulse" />
-                  </span>
-                </div>
-                <span className="text-xs font-mono font-semibold tracking-wider uppercase opacity-80">
-                  ZIORDR · AI…
+              <div className="flex items-center gap-2.5 py-2" aria-label="ORETM AI печатает...">
+                <span
+                  className="relative w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, var(--m3-accent), var(--m3-accent-ink))',
+                  }}
+                >
+                  <Sparkles className="w-2.5 h-2.5 text-white animate-pulse" />
+                </span>
+                <span className="text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5]">
+                  ORETM AI печатает...
                 </span>
               </div>
             );
           }
 
           if (activeLoadingStyle === 'matrix') {
-            const glyphs = ['0', '1', 'アイ', 'オ', 'λ', '1', '0', 'ミ'];
+            const glyphs = ['0', '1', 'λ', '1', '0'];
             return (
               <div
-                className="flex items-center gap-1.5 py-2 px-2 rounded-xl bg-emerald-950/15 dark:bg-emerald-950/45 border border-emerald-500/25 w-fit"
-                aria-label="ORETM AI"
+                className="flex items-center gap-2 py-1.5 px-2.5 rounded-xl bg-emerald-950/15 dark:bg-emerald-950/40 border border-emerald-500/20 w-fit"
+                aria-label="ORETM AI печатает..."
               >
-                {glyphs.map((glyph, idx) => (
-                  <span
-                    key={idx}
-                    className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 ai-matrix-char"
-                    style={{ animationDelay: `${idx * 90}ms` }}
-                  >
-                    {glyph}
-                  </span>
-                ))}
+                <div className="flex items-center gap-1">
+                  {glyphs.map((glyph, idx) => (
+                    <span
+                      key={idx}
+                      className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 ai-matrix-char"
+                      style={{ animationDelay: `${idx * 90}ms` }}
+                    >
+                      {glyph}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  ORETM AI печатает...
+                </span>
               </div>
             );
           }
 
           return (
-            <div className="flex items-center gap-1.5 py-2" aria-label="ORETM AI">
-              <span
-                className="w-1.5 h-4 rounded-full m3-typing-bar"
-                style={{ animationDelay: '0ms', backgroundColor: 'var(--m3-accent-ink)' }}
-              />
-              <span
-                className="w-1.5 h-5 rounded-full m3-typing-bar"
-                style={{ animationDelay: '160ms', backgroundColor: 'var(--m3-accent-ink)' }}
-              />
-              <span
-                className="w-1.5 h-3.5 rounded-full m3-typing-bar"
-                style={{ animationDelay: '320ms', backgroundColor: 'var(--m3-accent-ink)' }}
-              />
+            <div className="flex items-center gap-2.5 py-2" aria-label="ORETM AI печатает...">
+              <div className="flex items-center gap-1 shrink-0">
+                <span
+                  className="w-1.5 h-3.5 rounded-full m3-typing-bar"
+                  style={{ animationDelay: '0ms', backgroundColor: 'var(--m3-accent-ink)' }}
+                />
+                <span
+                  className="w-1.5 h-4 rounded-full m3-typing-bar"
+                  style={{ animationDelay: '140ms', backgroundColor: 'var(--m3-accent-ink)' }}
+                />
+                <span
+                  className="w-1.5 h-3 rounded-full m3-typing-bar"
+                  style={{ animationDelay: '280ms', backgroundColor: 'var(--m3-accent-ink)' }}
+                />
+              </div>
+              <span className="text-xs font-medium text-[#5A5F72] dark:text-[#B5B8C5]">
+                ORETM AI печатает...
+              </span>
             </div>
           );
         })()}
@@ -1584,4 +1594,30 @@ export const MessageBubble = memo(function MessageBubble({
       {lightboxOverlay}
     </motion.div>
   );
-});
+}, (prev: MessageBubbleProps, next: MessageBubbleProps) =>
+  prev.message === next.message &&
+  prev.isStreaming === next.isStreaming &&
+  prev.isImageGenerating === next.isImageGenerating &&
+  prev.fontSize === next.fontSize &&
+  prev.voiceRate === next.voiceRate &&
+  prev.voicePitch === next.voicePitch &&
+  prev.voicePersona === next.voicePersona &&
+  prev.voiceModel === next.voiceModel &&
+  prev.voiceLanguage === next.voiceLanguage &&
+  prev.voiceDictionary === next.voiceDictionary &&
+  prev.designSystem === next.designSystem &&
+  prev.bubbleStyle === next.bubbleStyle &&
+  prev.loadingStyle === next.loadingStyle &&
+  prev.sendAnimation === next.sendAnimation &&
+  prev.replyAnimation === next.replyAnimation &&
+  prev.refreshRateHz === next.refreshRateHz &&
+  prev.animationEffect === next.animationEffect &&
+  prev.glassBlur === next.glassBlur &&
+  prev.glowEffect === next.glowEffect &&
+  prev.prettyEffects === next.prettyEffects &&
+  Boolean(prev.onRetry) === Boolean(next.onRetry) &&
+  Boolean(prev.onSaveToLibrary) === Boolean(next.onSaveToLibrary) &&
+  Boolean(prev.onOpenQuoteCard) === Boolean(next.onOpenQuoteCard) &&
+  Boolean(prev.onRegenerate) === Boolean(next.onRegenerate) &&
+  Boolean(prev.onTransformMessage) === Boolean(next.onTransformMessage)
+);
