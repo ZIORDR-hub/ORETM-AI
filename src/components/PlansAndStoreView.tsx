@@ -133,6 +133,10 @@ import {
   VipBrandIcon,
 } from './BrandIcons';
 import { playAppSound } from '../utils/soundEngine';
+import {
+  NewYearEventBanner,
+  type NewYearDailyGift,
+} from './NewYearEventBanner';
 import { RarityBadge } from './RarityBadge';
 import {
   COSMETIC_RARITY_META,
@@ -270,6 +274,9 @@ interface PlansAndStoreViewProps {
   onRedeemPromocode?: (code: string) => PromocodeRedeemHandlerResult;
   onToggleKebabTheme?: () => void;
   onToggleNewYearTheme?: () => void;
+  profileKey?: string;
+  isNewYearPlusActive?: boolean;
+  onClaimNewYearGift?: (gift: NewYearDailyGift) => void;
 }
 
 type StyleCategoryFilter =
@@ -382,6 +389,9 @@ export function PlansAndStoreView({
   onRedeemPromocode,
   onToggleKebabTheme,
   onToggleNewYearTheme,
+  profileKey,
+  isNewYearPlusActive = false,
+  onClaimNewYearGift,
 }: PlansAndStoreViewProps) {
   const resolvedInit = resolveInitialDepartments(initialTab);
   const [activeDept, setActiveDept] = useState<StoreDepartmentTab>(resolvedInit.dept);
@@ -816,7 +826,7 @@ export function PlansAndStoreView({
   const currentSc = socialCredit?.score ?? 100;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-3 sm:px-5 py-4 sm:py-5 space-y-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden">
+    <div className="mx-auto w-full max-w-5xl px-3 sm:px-5 pt-[max(16px,env(safe-area-inset-top))] py-4 sm:py-5 space-y-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden">
       {/* Material You Top Header + 7 Category Tabs */}
       <div className="rounded-[28px] m3-glass-surface bg-white/92 dark:bg-[#1A1C24]/92 border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1032,6 +1042,13 @@ export function PlansAndStoreView({
           </div>
         )}
       </div>
+
+      {/* Live New Year 2027 Countdown, Dec 27-31 Daily Gifts & Holiday Sound Pack */}
+      <NewYearEventBanner
+        profileKey={profileKey ?? activeGoogleProfile?.id ?? 'guest'}
+        isNewYearPlusActive={isNewYearPlusActive}
+        onClaimNewYearGift={onClaimNewYearGift}
+      />
 
       {/* Category Body */}
       <AnimatePresence mode="wait">

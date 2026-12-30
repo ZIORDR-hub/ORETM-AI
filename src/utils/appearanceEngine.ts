@@ -206,6 +206,10 @@ export function normalizeAiDepth(raw: unknown): AiDepthOption {
 export function normalizeOretmPersona(raw: unknown): OretmPersonaId {
   if (
     raw === 'standard' ||
+    raw === 'universal-genius' ||
+    raw === 'programmer' ||
+    raw === 'translator' ||
+    raw === 'ziordr-comedian' ||
     raw === 'denis-geographer' ||
     raw === 'artem-astronomer' ||
     raw === 'toxic-critic' ||

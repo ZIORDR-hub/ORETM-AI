@@ -10,6 +10,78 @@ interface CodeBlockProps {
   onOpenInCodeStudio?: (code: string, language: string) => void;
 }
 
+const CODE_KEYWORDS = new Set([
+  'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do', 'switch',
+  'case', 'break', 'continue', 'try', 'catch', 'finally', 'throw', 'new', 'class', 'extends',
+  'import', 'export', 'from', 'default', 'async', 'await', 'type', 'interface', 'enum', 'as',
+  'implements', 'public', 'private', 'protected', 'readonly', 'static', 'void', 'typeof',
+  'instanceof', 'in', 'of', 'def', 'elif', 'pass', 'with', 'lambda', 'yield', 'global',
+  'nonlocal', 'assert', 'del', 'raise', 'except', 'and', 'or', 'not', 'is', 'select', 'where',
+  'insert', 'update', 'delete', 'create', 'table', 'join', 'inner', 'left', 'right', 'group',
+  'order', 'by', 'limit', 'values', 'into', 'set', 'echo', 'fi', 'then', 'done', 'esac',
+  'struct', 'fn', 'pub', 'mut', 'match', 'impl', 'package', 'func', 'defer', 'chan', 'go',
+]);
+
+const CODE_LITERALS = new Set([
+  'true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'True', 'False', 'None', 'this', 'self',
+]);
+
+const CODE_TOKEN_REGEX =
+  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|<\/?[A-Za-z][\w-]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b(?=\s*\()|\b[A-Za-z_][A-Za-z0-9_]*\b|=>|===|!==|==|!=|<=|>=|&&|\|\||[{}()[\].,:;+\-*/%=<>!&|?])/g;
+
+function highlightCodeToNodes(code: string, language: string): React.ReactNode[] {
+  const lang = language.toLowerCase();
+  const isMarkup = lang === 'html' || lang === 'xml' || lang === 'svg' || lang === 'jsx' || lang === 'tsx';
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  CODE_TOKEN_REGEX.lastIndex = 0;
+  while ((match = CODE_TOKEN_REGEX.exec(code)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(code.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    const nextChar = code[match.index + token.length];
+    let color: string | undefined;
+
+    if (token.startsWith('//') || token.startsWith('/*') || (token.startsWith('#') && !isMarkup && lang !== 'css')) {
+      color = '#6F7A94';
+    } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
+      color = '#ECC48D';
+    } else if (token.startsWith('<') && token.length > 1 && /[A-Za-z/]/.test(token[1])) {
+      color = '#7FDBCA';
+    } else if (/^\d/.test(token)) {
+      color = '#F78C6C';
+    } else if (CODE_KEYWORDS.has(token)) {
+      color = '#C792EA';
+    } else if (CODE_LITERALS.has(token)) {
+      color = '#FF869A';
+    } else if (/[A-Za-z_]/.test(token[0]) && nextChar === '(') {
+      color = '#82AAFF';
+    } else if (/^(=>|===|!==|==|!=|<=|>=|&&|\|\||[=+\-*/%<>!&|?])$/.test(token)) {
+      color = '#89DDFF';
+    }
+
+    if (color) {
+      nodes.push(
+        <span key={key++} style={{ color }}>
+          {token}
+        </span>
+      );
+    } else {
+      nodes.push(token);
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < code.length) {
+    nodes.push(code.slice(lastIndex));
+  }
+  return nodes;
+}
+
 function CodeBlock({ language, code, onOpenInCodeStudio }: CodeBlockProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -36,15 +108,25 @@ function CodeBlock({ language, code, onOpenInCodeStudio }: CodeBlockProps) {
     }
   };
 
+  const langBadge = (language || 'code').toUpperCase();
+  const shouldHighlight = code.length <= 16000;
+
   return (
     <div
       dir="ltr"
-      className="my-3 rounded-[20px] overflow-hidden bg-[#12141B] dark:bg-[#0E1015] border border-black/[0.12] dark:border-white/[0.09] text-left"
+      className="my-3 rounded-[20px] overflow-hidden bg-[#12141B] dark:bg-[#0E1015] border border-black/[0.12] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.22)] text-left"
     >
       <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#1A1D27] dark:bg-[#161820] border-b border-white/[0.08]">
-        <span className="font-mono text-xs text-[#B5B8C5] tracking-tight truncate">
-          {language || 'code'}
-        </span>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]/80" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]/80" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F]/80" />
+          </div>
+          <span className="font-mono text-[11.5px] font-semibold text-[#C9D1E3] tracking-wide truncate">
+            {langBadge}
+          </span>
+        </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {onOpenInCodeStudio && (
             <button
@@ -82,8 +164,8 @@ function CodeBlock({ language, code, onOpenInCodeStudio }: CodeBlockProps) {
         </div>
       </div>
       <div className="overflow-x-auto p-4">
-        <pre className="m-0 font-mono text-[13px] leading-[1.6] text-[#E6E8F0]">
-          <code>{code}</code>
+        <pre className="m-0 font-mono text-[13px] leading-[1.62] text-[#E6E8F0]">
+          <code>{shouldHighlight ? highlightCodeToNodes(code, language) : code}</code>
         </pre>
       </div>
     </div>

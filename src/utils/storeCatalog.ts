@@ -1704,6 +1704,39 @@ export const STORE_CHAT_BACKGROUNDS: StoreChatBgMeta[] = [
       'radial-gradient(circle at 50% 18%, rgba(148,163,184,0.34), transparent 56%), radial-gradient(circle at 80% 82%, rgba(56,189,248,0.32), transparent 55%), linear-gradient(135deg, #0E1016, #181C26)',
     iconKey: 'shield',
   },
+  {
+    id: 'new-year-starlight-2027',
+    itemId: 'chatbg:new-year-starlight-2027',
+    name: 'Сияние Звезды 2027',
+    subtitle: 'Праздничный небесно-голубой градиент с морозными огнями',
+    tokenPrice: 120,
+    eurPrice: 5.49,
+    previewGradient:
+      'radial-gradient(circle at 22% 20%, rgba(181,220,255,0.58), transparent 55%), radial-gradient(circle at 78% 76%, rgba(37,99,235,0.52), transparent 55%), linear-gradient(135deg, #081A38, #12366E)',
+    iconKey: 'star',
+  },
+  {
+    id: 'frost-aurora-2027',
+    itemId: 'chatbg:frost-aurora-2027',
+    name: 'Ледяное Сияние',
+    subtitle: 'Хрустальный северный фон с мятной и голубой дымкой',
+    tokenPrice: 135,
+    eurPrice: 5.99,
+    previewGradient:
+      'radial-gradient(circle at 26% 18%, rgba(103,232,249,0.48), transparent 54%), radial-gradient(circle at 76% 80%, rgba(52,211,153,0.36), transparent 56%), linear-gradient(135deg, #061822, #0E3042)',
+    iconKey: 'snowflake',
+  },
+  {
+    id: 'champagne-confetti-2027',
+    itemId: 'chatbg:champagne-confetti-2027',
+    name: 'Золотое Конфетти 2027',
+    subtitle: 'Тёплые новогодние огни на глубоком бархатном фоне',
+    tokenPrice: 145,
+    eurPrice: 6.49,
+    previewGradient:
+      'radial-gradient(circle at 25% 24%, rgba(251,191,36,0.45), transparent 52%), radial-gradient(circle at 78% 72%, rgba(244,63,94,0.38), transparent 56%), linear-gradient(135deg, #180C1E, #2E1328)',
+    iconKey: 'gift',
+  },
 ];
 
 export interface StoreBubbleOfferMeta {
@@ -2386,6 +2419,36 @@ export const STORE_ORNAMENTS: StoreOrnamentMeta[] = [
     iconKey: 'fire',
     pillGradient: 'linear-gradient(135deg, #EF4444 0%, #F97316 100%)',
   },
+  {
+    id: 'ny-star-2027-badge',
+    itemId: 'ornament:ny-star-2027-badge',
+    name: 'Звезда ORETM 2027',
+    subtitle: 'Праздничный значок новой 8-лучевой синей звезды на профиле',
+    tokenPrice: 95,
+    eurPrice: 4.29,
+    iconKey: 'star',
+    pillGradient: 'linear-gradient(135deg, #3BA4FF 0%, #0744C8 100%)',
+  },
+  {
+    id: 'frost-crown-2027',
+    itemId: 'ornament:frost-crown-2027',
+    name: 'Ледяная Корона 2027',
+    subtitle: 'Сверкающий новогодний венец из морозного хрусталя',
+    tokenPrice: 165,
+    eurPrice: 7.29,
+    iconKey: 'snowflake',
+    pillGradient: 'linear-gradient(135deg, #67E8F9 0%, #2563EB 100%)',
+  },
+  {
+    id: 'ziordr-holiday-spark',
+    itemId: 'ornament:ziordr-holiday-spark',
+    name: 'Искра ZIORDR Studio',
+    subtitle: 'Золотой праздничный талисман новогоднего обновления',
+    tokenPrice: 125,
+    eurPrice: 5.49,
+    iconKey: 'zap',
+    pillGradient: 'linear-gradient(135deg, #FDE047 0%, #F59E0B 100%)',
+  },
 ];
 
 export function getStoreOrnamentMeta(
@@ -2445,6 +2508,10 @@ export const STORE_FRAME_PRICES: StoreFrameOfferMeta[] = [
   { frameId: 'golden-halo-frame', itemId: 'frame:golden-halo-frame', tokenPrice: 230, eurPrice: 9.99 },
   { frameId: 'pixel-prism-frame', itemId: 'frame:pixel-prism-frame', tokenPrice: 95, eurPrice: 4.29 },
   { frameId: 'toxic-neon-frame', itemId: 'frame:toxic-neon-frame', tokenPrice: 160, eurPrice: 7.19 },
+  { frameId: 'starlight-2027-frame', itemId: 'frame:starlight-2027-frame', tokenPrice: 140, eurPrice: 6.29 },
+  { frameId: 'frost-crystal-frame', itemId: 'frame:frost-crystal-frame', tokenPrice: 125, eurPrice: 5.49 },
+  { frameId: 'champagne-aura-frame', itemId: 'frame:champagne-aura-frame', tokenPrice: 185, eurPrice: 8.29 },
+  { frameId: 'ruby-garland-frame', itemId: 'frame:ruby-garland-frame', tokenPrice: 150, eurPrice: 6.79 },
 ];
 
 export interface StoreTitleOfferMeta {
@@ -2736,6 +2803,33 @@ export const STORE_TITLES: StoreTitleOfferMeta[] = [
     iconKey: 'trophy',
     tokenPrice: 210,
     eurPrice: 9.49,
+  },
+  {
+    id: 'new-year-2027-star',
+    itemId: 'title:new-year-2027-star',
+    titleValue: 'Звезда 2027',
+    subtitle: 'Официальный титул новогоднего обновления ORETM AI',
+    iconKey: 'star',
+    tokenPrice: 115,
+    eurPrice: 4.99,
+  },
+  {
+    id: 'frost-legend-2027',
+    itemId: 'title:frost-legend-2027',
+    titleValue: 'Легенда Зимы 2027',
+    subtitle: 'Для коллекционеров морозных рамок и фонов',
+    iconKey: 'snowflake',
+    tokenPrice: 145,
+    eurPrice: 6.49,
+  },
+  {
+    id: 'ziordr-winter-vip',
+    itemId: 'title:ziordr-winter-vip',
+    titleValue: 'Новогодний VIP ZIORDR',
+    subtitle: 'Элитный праздничный знак сообщества ORETM AI',
+    iconKey: 'crown',
+    tokenPrice: 175,
+    eurPrice: 7.79,
   },
 ];
 

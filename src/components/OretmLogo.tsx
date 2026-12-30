@@ -15,7 +15,7 @@ interface OretmLogoProps {
 function buildNinePetalFlowerPath(): string {
   const cx = 128;
   const cy = 128;
-  const steps = 54; // 6 segments per petal * 9 petals
+  const steps = 54;
   const pts: Array<{ x: number; y: number }> = [];
 
   for (let i = 0; i < steps; i++) {
@@ -49,10 +49,17 @@ function buildNinePetalFlowerPath(): string {
 
 const MATERIAL_YOU_FLOWER_PATH_9 = buildNinePetalFlowerPath();
 
+// Crisp 8-pointed blue star centered at (128, 128)
+const STAR_OUTER_PATH =
+  'M128.00 48.60 L139.48 100.28 L176.08 79.92 L155.72 116.52 L207.40 128.00 L155.72 139.48 L176.08 176.08 L139.48 155.72 L128.00 207.40 L116.52 155.72 L79.92 176.08 L100.28 139.48 L48.60 128.00 L100.28 116.52 L79.92 79.92 L116.52 100.28 Z';
+const STAR_FACET_PATH =
+  'M128.00 66.00 L136.40 107.70 L163.00 93.00 L148.30 119.60 L190.00 128.00 L148.30 136.40 L163.00 163.00 L136.40 148.30 L128.00 190.00 L119.60 148.30 L93.00 163.00 L107.70 136.40 L66.00 128.00 L107.70 119.60 L93.00 93.00 L119.60 107.70 Z';
+const STAR_CORE_PATH =
+  'M128.00 96.00 L135.40 120.60 L160.00 128.00 L135.40 135.40 L128.00 160.00 L120.60 135.40 L96.00 128.00 L120.60 120.60 Z';
+
 /**
- * Pure SVG recreation of the ORETM AI 3D isometric chat icon:
- * extruded cobalt-azure speech bubble behind a frosted matte-white front bubble.
- * Supports Standard (rounded square) and Android 13/14 Material You 9-petal Flower containers.
+ * Main ORETM AI brand emblem: 8-pointed royal-to-azure blue star
+ * on a soft sky-blue (#B5DCFF) rounded badge or Material You 9-petal flower container.
  */
 export function OretmLogo({
   className = '',
@@ -62,17 +69,17 @@ export function OretmLogo({
 }: OretmLogoProps) {
   const uid = useId().replace(/:/g, '');
 
-  const bgId = `oretm-bg-${uid}`;
-  const flowerBgId = `oretm-flower-${uid}`;
-  const blueSideId = `oretm-blue-side-${uid}`;
-  const blueFaceId = `oretm-blue-face-${uid}`;
-  const blueTailId = `oretm-blue-tail-${uid}`;
-  const whiteRimId = `oretm-white-rim-${uid}`;
-  const whiteFaceId = `oretm-white-face-${uid}`;
-  const shadowId = `oretm-drop-${uid}`;
+  const bgId = `oretm-star-bg-${uid}`;
+  const flowerBgId = `oretm-star-flower-${uid}`;
+  const starMainId = `oretm-star-main-${uid}`;
+  const starFacetId = `oretm-star-facet-${uid}`;
+  const starCoreId = `oretm-star-core-${uid}`;
+  const shadowId = `oretm-star-drop-${uid}`;
 
   const isExplicitStandard = shape === 'standard';
   const isExplicitFlower = shape === 'flower';
+
+  const emblemScale = !withBadgeBackground && !isExplicitFlower ? 1.18 : 1;
 
   return (
     <svg
@@ -85,47 +92,37 @@ export function OretmLogo({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={bgId} x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6AA8FA" />
-          <stop offset="100%" stopColor="#5D9DF5" />
+        <linearGradient id={bgId} x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C4E3FF" />
+          <stop offset="55%" stopColor="#B5DCFF" />
+          <stop offset="100%" stopColor="#9ED0FF" />
         </linearGradient>
 
         <linearGradient id={flowerBgId} x1="24" y1="18" x2="232" y2="238" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--m3-logo-flower-start, #C9DFFF)" />
-          <stop offset="100%" stopColor="var(--m3-logo-flower-end, #9EC5FF)" />
+          <stop offset="0%" stopColor="var(--m3-logo-flower-start, #CBE6FF)" />
+          <stop offset="100%" stopColor="var(--m3-logo-flower-end, #B5DCFF)" />
         </linearGradient>
 
-        <linearGradient id={blueSideId} x1="66" y1="62" x2="112" y2="188" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5CB3FF" />
-          <stop offset="45%" stopColor="#1B7BFF" />
-          <stop offset="100%" stopColor="#0044EA" />
+        <linearGradient id={starMainId} x1="48" y1="48" x2="208" y2="208" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3BA4FF" />
+          <stop offset="52%" stopColor="#1772F5" />
+          <stop offset="100%" stopColor="#0744C8" />
         </linearGradient>
 
-        <linearGradient id={blueFaceId} x1="158" y1="68" x2="86" y2="178" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1E82FF" />
-          <stop offset="55%" stopColor="#0E64F2" />
-          <stop offset="100%" stopColor="#0447DB" />
+        <linearGradient id={starFacetId} x1="128" y1="48" x2="128" y2="208" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7CD0FF" stopOpacity="0.72" />
+          <stop offset="50%" stopColor="#2286FA" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#052E96" stopOpacity="0.38" />
         </linearGradient>
 
-        <linearGradient id={blueTailId} x1="92" y1="166" x2="124" y2="202" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0048EC" />
-          <stop offset="100%" stopColor="#126EFF" />
+        <linearGradient id={starCoreId} x1="100" y1="96" x2="156" y2="160" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#DDF2FF" />
+          <stop offset="55%" stopColor="#6DBEFF" />
+          <stop offset="100%" stopColor="#1D7AF7" />
         </linearGradient>
 
-        <linearGradient id={whiteRimId} x1="108" y1="88" x2="172" y2="176" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="50%" stopColor="#E6F0FF" />
-          <stop offset="100%" stopColor="#C4DBFE" />
-        </linearGradient>
-
-        <linearGradient id={whiteFaceId} x1="178" y1="90" x2="118" y2="174" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-          <stop offset="55%" stopColor="#EDF4FF" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#D3E4FF" stopOpacity="0.92" />
-        </linearGradient>
-
-        <filter id={shadowId} x="-18%" y="-18%" width="142%" height="145%">
-          <feDropShadow dx="-4" dy="8" stdDeviation="7" floodColor="#002D9C" floodOpacity="0.34" />
+        <filter id={shadowId} x="-16%" y="-16%" width="132%" height="136%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#0B47B8" floodOpacity="0.26" />
         </filter>
       </defs>
 
@@ -147,76 +144,35 @@ export function OretmLogo({
         <path
           d={MATERIAL_YOU_FLOWER_PATH_9}
           fill={`url(#${flowerBgId})`}
-          stroke="rgba(255,255,255,0.48)"
+          stroke="rgba(255,255,255,0.52)"
           strokeWidth="2.5"
           className={isExplicitFlower ? undefined : 'oretm-auto-flower'}
         />
       )}
 
-      {/* Isometric 3D Speech Bubble Group */}
+      {/* 8-Pointed Blue Star Emblem */}
       <g
+        filter={`url(#${shadowId})`}
         transform={
-          isExplicitFlower
-            ? 'translate(128 128) scale(0.82) translate(-128 -128)'
+          emblemScale !== 1
+            ? `translate(128 128) scale(${emblemScale}) translate(-128 -128)`
+            : isExplicitFlower
+            ? 'translate(128 128) scale(0.92) translate(-128 -128)'
             : undefined
         }
         className={
           !isExplicitStandard && !isExplicitFlower ? 'oretm-emblem-group' : undefined
         }
       >
-        {/* Back Speech Tail (3D depth + side) */}
         <path
-          d="M86 164 L86 184 C86 190 90 194 96 196 L112 203 C117 205 123 203 127 198 L142 180 L110 162 Z"
-          fill={`url(#${blueTailId})`}
+          d={STAR_OUTER_PATH}
+          fill={`url(#${starMainId})`}
+          stroke="#0D55D6"
+          strokeWidth="2"
+          strokeLinejoin="round"
         />
-
-        {/* Back Extruded 3D Blue Body (Top & Left Bevel) */}
-        <path
-          d="M62 114 C62 96 71 83 84 76 L124 55 C135 49 147 50 156 56 L172 67 L170 144 L108 181 L81 174 C69 169 62 157 62 141 Z"
-          fill={`url(#${blueSideId})`}
-        />
-
-        {/* Blue Bubble Front Face */}
-        <path
-          d="M85 113 C85 98 94 87 107 81 L147 64 C162 58 178 68 178 85 L178 126 C178 140 169 152 156 158 L115 177 C99 184 85 173 85 156 Z"
-          fill={`url(#${blueFaceId})`}
-        />
-
-        {/* Subtle Inner Specular Highlight on Top Edge of Blue Bubble */}
-        <path
-          d="M89 80 L127 59 C136 54 146 54 155 59"
-          stroke="#89CAFF"
-          strokeOpacity="0.55"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-
-        {/* Front Frosted White Cloud/Bubble (3D Extruded Side + Matte Face) */}
-        <g filter={`url(#${shadowId})`}>
-          {/* Frosted 3D Side/Bottom Edge */}
-          <path
-            d="M104 128 C104 114 112 103 124 98 L161 81 C170 77 180 78 187 83 L194 88 L192 152 L134 182 L117 177 C109 173 104 164 104 153 Z"
-            fill={`url(#${whiteRimId})`}
-          />
-
-          {/* Frosted Matte Front Face */}
-          <path
-            d="M116 130 C116 116 124 106 137 100 L174 84 C188 78 202 87 202 103 L202 136 C202 149 194 160 181 166 L144 183 C129 190 116 180 116 164 Z"
-            fill={`url(#${whiteFaceId})`}
-            stroke="#FFFFFF"
-            strokeOpacity="0.85"
-            strokeWidth="2.2"
-          />
-
-          {/* Soft Frosted Inner Glow */}
-          <path
-            d="M126 117 C131 110 138 106 146 102 L175 90 C183 87 190 90 193 96"
-            stroke="#FFFFFF"
-            strokeOpacity="0.9"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </g>
+        <path d={STAR_FACET_PATH} fill={`url(#${starFacetId})`} />
+        <path d={STAR_CORE_PATH} fill={`url(#${starCoreId})`} fillOpacity="0.92" />
       </g>
     </svg>
   );

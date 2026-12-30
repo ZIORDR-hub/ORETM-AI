@@ -4847,6 +4847,26 @@ export function SettingsScreen({
                               desc: 'Дружелюбный, точный и сдержанный помощник',
                             },
                             {
+                              id: 'universal-genius' as OretmPersonaId,
+                              title: 'Универсальный гений',
+                              desc: 'Силён в анализе, науке, планах и креативе',
+                            },
+                            {
+                              id: 'programmer' as OretmPersonaId,
+                              title: 'Программист',
+                              desc: 'Чистый код, архитектура, отладка и алгоритмы',
+                            },
+                            {
+                              id: 'translator' as OretmPersonaId,
+                              title: 'Переводчик',
+                              desc: 'Точный и естественный перевод с учётом идиом',
+                            },
+                            {
+                              id: 'ziordr-comedian' as OretmPersonaId,
+                              title: 'Юморист ZIORDR',
+                              desc: 'Остроумные шутки и лёгкий тон без потери пользы',
+                            },
+                            {
                               id: 'mentor' as OretmPersonaId,
                               title: 'Строгий наставник',
                               desc: 'Чёткая структура, минимум воды, проверка фактов',

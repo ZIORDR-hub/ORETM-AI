@@ -145,6 +145,10 @@ const FRAME_RARITY_MAP: Record<string, CosmeticRarityId> = {
   'golden-halo-frame': 'legendary',
   'pixel-prism-frame': 'rare',
   'toxic-neon-frame': 'mythic',
+  'starlight-2027-frame': 'legendary',
+  'frost-crystal-frame': 'epic',
+  'champagne-aura-frame': 'legendary',
+  'ruby-garland-frame': 'epic',
 };
 
 export function getFrameRarity(frameId: string, legacyRarity?: string): CosmeticRarityId {

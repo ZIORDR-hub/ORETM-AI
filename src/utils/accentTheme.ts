@@ -165,6 +165,8 @@ export const ACCENT_PALETTES: AccentTokenSet[] = [
   createPastelPalette('pink', 'Розовый', '#FF9FEA', '#A32178'),
   createPastelPalette('orange', 'Оранжевый', '#FFC39F', '#AC4912'),
   createPastelPalette('banana', 'Банановый', '#FFEB9F', '#8E6A00'),
+  createPastelPalette('frost', 'Ледяной неон', '#8FE8FF', '#0C5D7A'),
+  createPastelPalette('crimson', 'Новогодний рубин', '#FF9EB0', '#9E1F3F'),
 ];
 
 export function normalizeAccentPalette(raw: unknown): AccentPalette {
@@ -174,7 +176,9 @@ export function normalizeAccentPalette(raw: unknown): AccentPalette {
     raw === 'purple' ||
     raw === 'pink' ||
     raw === 'orange' ||
-    raw === 'banana'
+    raw === 'banana' ||
+    raw === 'frost' ||
+    raw === 'crimson'
   ) {
     return raw;
   }

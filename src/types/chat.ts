@@ -16,7 +16,7 @@ export type OpenRouterModelId =
 
 export type InputMode = 'chat' | 'image' | 'video' | 'map' | 'music' | 'shopping' | 'gif';
 export type ThemeMode = 'dark' | 'light' | 'system';
-export type AccentPalette = 'blue' | 'green' | 'purple' | 'pink' | 'orange' | 'banana';
+export type AccentPalette = 'blue' | 'green' | 'purple' | 'pink' | 'orange' | 'banana' | 'frost' | 'crimson';
 export type IconStyleOption = 'material-you' | 'tonal' | 'outlined';
 export type LogoShapeOption = 'standard' | 'flower';
 export type VoicePersonaId =
@@ -95,6 +95,10 @@ export type AiDepthOption = 'fast' | 'balanced' | 'deep';
 export type OretmPersonaId =
   | 'classic'
   | 'standard'
+  | 'universal-genius'
+  | 'programmer'
+  | 'translator'
+  | 'ziordr-comedian'
   | 'denis-geographer'
   | 'artem-astronomer'
   | 'toxic-critic'

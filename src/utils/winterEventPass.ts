@@ -59,7 +59,11 @@ export type AvatarFrameId =
   | 'cyber-aurora-frame'
   | 'golden-halo-frame'
   | 'pixel-prism-frame'
-  | 'toxic-neon-frame';
+  | 'toxic-neon-frame'
+  | 'starlight-2027-frame'
+  | 'frost-crystal-frame'
+  | 'champagne-aura-frame'
+  | 'ruby-garland-frame';
 
 export interface AvatarFrameMeta {
   id: AvatarFrameId;
@@ -486,6 +490,42 @@ export const AVATAR_FRAMES: AvatarFrameMeta[] = [
     ringGradient: 'linear-gradient(135deg, #F43F5E 0%, #EC4899 50%, #8B5CF6 100%)',
     glowColor: 'rgba(244, 63, 94, 0.72)',
     description: 'Дерзкая ало-неоновая оправа мастера острых рецензий',
+  },
+  {
+    id: 'starlight-2027-frame',
+    name: 'Звёздный 2027',
+    rarity: 'Легендарная',
+    iconKey: 'star',
+    ringGradient: 'linear-gradient(135deg, #B5DCFF 0%, #2563EB 45%, #E0F2FE 100%)',
+    glowColor: 'rgba(96, 165, 250, 0.8)',
+    description: 'Праздничное кольцо 8-лучевой синей звезды ORETM AI 2027',
+  },
+  {
+    id: 'frost-crystal-frame',
+    name: 'Ледяной Кристалл',
+    rarity: 'Эпическая',
+    iconKey: 'snowflake',
+    ringGradient: 'linear-gradient(135deg, #67E8F9 0%, #38BDF8 50%, #FFFFFF 100%)',
+    glowColor: 'rgba(103, 232, 249, 0.74)',
+    description: 'Морозное сияние с неоновой голубой аурой вокруг аватара',
+  },
+  {
+    id: 'champagne-aura-frame',
+    name: 'Золотая Аура 2027',
+    rarity: 'Легендарная',
+    iconKey: 'crown',
+    ringGradient: 'linear-gradient(135deg, #FEF08A 0%, #F59E0B 55%, #FDE68A 100%)',
+    glowColor: 'rgba(251, 191, 36, 0.78)',
+    description: 'Тёплая праздничная аура новогоднего салюта и золота',
+  },
+  {
+    id: 'ruby-garland-frame',
+    name: 'Рубиновая Гирлянда',
+    rarity: 'Эпическая',
+    iconKey: 'gift',
+    ringGradient: 'linear-gradient(135deg, #FB7185 0%, #E11D48 50%, #10B981 100%)',
+    glowColor: 'rgba(251, 113, 133, 0.72)',
+    description: 'Яркая новогодняя неоновая оправа в рубиново-хвойных тонах',
   },
 ];
 

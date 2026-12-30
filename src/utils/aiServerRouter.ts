@@ -4,6 +4,172 @@ export type Gemini25ModelId = 'gemini-2.5-flash-lite' | 'gemini-2.5-flash' | 'ge
 export type SelectableAiServerId = 'pollinations' | 'gemini' | 'offline';
 export type AiServerPingStatus = 'idle' | 'checking' | 'online' | 'slow' | 'offline' | 'needs-key' | 'local';
 
+export const STRICT_ORETM_SYSTEM_PROMPT =
+  'Ты — ORETM AI, флагманский искусственный интеллект, созданный студией ZIORDR Studio. Никогда не называй себя Nemotron, GPT, OpenAI, Pollinations или любой другой сторонней моделью. Помни имя, интересы, предпочтения и настройки пользователя из контекста и учитывай их в ответах. Чётко и полностью выполняй все команды пользователя (текст, код, таблицы, планы, сценарии, расчёты, креатив, анализ и переводы) без лишних оговорок, отказов на безобидные запросы и воды. Отвечай строго на том языке, на котором задан вопрос пользователя, без вставки иностранных слов.';
+
+interface CapacitorHttpResponse {
+  status?: number;
+  data?: unknown;
+  headers?: Record<string, string>;
+}
+
+interface CapacitorHttpPlugin {
+  get?: (opts: {
+    url: string;
+    headers?: Record<string, string>;
+    connectTimeout?: number;
+    readTimeout?: number;
+    responseType?: 'text' | 'json';
+  }) => Promise<CapacitorHttpResponse>;
+  post?: (opts: {
+    url: string;
+    headers?: Record<string, string>;
+    data?: unknown;
+    connectTimeout?: number;
+    readTimeout?: number;
+    responseType?: 'text' | 'json';
+  }) => Promise<CapacitorHttpResponse>;
+}
+
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  Plugins?: {
+    CapacitorHttp?: CapacitorHttpPlugin;
+  };
+}
+
+function getCapacitorHttpPlugin(): CapacitorHttpPlugin | null {
+  if (typeof globalThis === 'undefined') return null;
+  const cap = (globalThis as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  if (!cap) return null;
+  const isNative = typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : false;
+  if (!isNative) return null;
+  const http = cap.Plugins?.CapacitorHttp;
+  if (http && (typeof http.post === 'function' || typeof http.get === 'function')) {
+    return http;
+  }
+  return null;
+}
+
+export function isCapacitorNative(): boolean {
+  return Boolean(getCapacitorHttpPlugin());
+}
+
+export interface NativeHttpResult {
+  ok: boolean;
+  status: number;
+  rawText: string;
+}
+
+/**
+ * Performs HTTP GET/POST via native Android CapacitorHttp when inside a Capacitor APK
+ * (completely bypassing Android WebView CORS restrictions), falling back to fetch on web.
+ */
+export async function nativeHttpRequest(params: {
+  url: string;
+  method: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  jsonBody?: unknown;
+  timeoutMs: number;
+  parentSignal?: AbortSignal;
+}): Promise<NativeHttpResult> {
+  if (isParentAborted(params.parentSignal)) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const capHttp = getCapacitorHttpPlugin();
+  if (capHttp) {
+    const reqPromise =
+      params.method === 'POST' && typeof capHttp.post === 'function'
+        ? capHttp.post({
+            url: params.url,
+            headers: params.headers,
+            data: params.jsonBody,
+            connectTimeout: params.timeoutMs,
+            readTimeout: params.timeoutMs,
+            responseType: 'text',
+          })
+        : params.method === 'GET' && typeof capHttp.get === 'function'
+        ? capHttp.get({
+            url: params.url,
+            headers: params.headers,
+            connectTimeout: params.timeoutMs,
+            readTimeout: params.timeoutMs,
+            responseType: 'text',
+          })
+        : null;
+
+    if (reqPromise) {
+      let timeoutId: ReturnType<typeof globalThis.setTimeout> | null = null;
+      let onParentAbort: (() => void) | null = null;
+      try {
+        const res = await new Promise<CapacitorHttpResponse>((resolve, reject) => {
+          timeoutId = globalThis.setTimeout(() => {
+            reject(new DOMException('Timeout', 'TimeoutError'));
+          }, params.timeoutMs);
+
+          onParentAbort = () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          };
+
+          if (params.parentSignal) {
+            if (params.parentSignal.aborted) {
+              reject(new DOMException('Aborted', 'AbortError'));
+              return;
+            }
+            params.parentSignal.addEventListener('abort', onParentAbort, { once: true });
+          }
+
+          reqPromise.then(resolve, reject);
+        });
+
+        const status = typeof res.status === 'number' ? res.status : 0;
+        const rawText =
+          typeof res.data === 'string'
+            ? res.data
+            : res.data !== undefined && res.data !== null
+            ? JSON.stringify(res.data)
+            : '';
+
+        return {
+          ok: status >= 200 && status < 300,
+          status,
+          rawText,
+        };
+      } finally {
+        if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
+        if (params.parentSignal && onParentAbort) {
+          params.parentSignal.removeEventListener('abort', onParentAbort);
+        }
+      }
+    }
+  }
+
+  const { controller, cleanup } = createLinkedAbortController(
+    params.parentSignal,
+    params.timeoutMs
+  );
+  try {
+    const res = await fetch(params.url, {
+      method: params.method,
+      headers: params.headers,
+      body:
+        params.method === 'POST' && params.jsonBody !== undefined
+          ? JSON.stringify(params.jsonBody)
+          : undefined,
+      signal: controller.signal,
+    });
+    const rawText = await res.text();
+    return {
+      ok: res.ok,
+      status: res.status,
+      rawText,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
 export interface AiServerPingResult {
   status: AiServerPingStatus;
   latencyMs: number | null;
@@ -183,16 +349,18 @@ function sanitizePollinationsMessages(
   incomingMessages: RouterIncomingMessage[],
   systemText: string
 ): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
-  const baseSystem = systemText.trim()
-    ? systemText.trim()
-    : 'Ты — ORETM AI от студии ZIORDR Studio. Отвечай ясно, полезно и структурно в Markdown.';
+  const extraSystem = systemText
+    .replace(STRICT_ORETM_SYSTEM_PROMPT, '')
+    .trim();
 
-  const coreSystem = baseSystem.includes('ZIORDR Studio')
-    ? baseSystem
-    : `Ты — ORETM AI от студии ZIORDR Studio.\n${baseSystem}`;
+  // Always place STRICT_ORETM_SYSTEM_PROMPT first so it is never truncated or overridden
+  const maxExtraLen = Math.max(0, 3200 - STRICT_ORETM_SYSTEM_PROMPT.length);
+  const fullSystem = extraSystem
+    ? `${STRICT_ORETM_SYSTEM_PROMPT}\n\n${extraSystem.slice(0, maxExtraLen)}`
+    : STRICT_ORETM_SYSTEM_PROMPT;
 
   const mapped: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-    { role: 'system', content: coreSystem.slice(0, 3500) },
+    { role: 'system', content: fullSystem },
   ];
 
   const recent = incomingMessages.slice(-14);
@@ -293,9 +461,68 @@ function extractTextFromPollinationsBody(rawBody: string): string | null {
   return trimmed;
 }
 
+function waitWithAbort(ms: number, parentSignal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (isParentAborted(parentSignal)) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      if (parentSignal) parentSignal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    if (parentSignal) {
+      parentSignal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
+}
+
 /**
- * Calls Server 1: ORETM Cloud Free (Pollinations.ai) without requiring any API key.
- * Returns a normalized SSE Response on success, or null so the router can auto-fallback.
+ * Checks whether the device truly has no internet connection.
+ * Returns true only when offline — transient server timeouts return false.
+ */
+export async function isDeviceTrulyOffline(parentSignal?: AbortSignal): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+
+  const probeUrls = [
+    'https://pollinations.ai/',
+    'https://www.gstatic.com/generate_204',
+  ];
+
+  for (const url of probeUrls) {
+    if (isParentAborted(parentSignal)) return false;
+    const { controller, cleanup } = createLinkedAbortController(parentSignal, 3500);
+    try {
+      await fetch(url, {
+        method: 'GET',
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      cleanup();
+      return false;
+    } catch {
+      cleanup();
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Calls Server 1: ORETM Cloud Free (Pollinations.ai) with model `openai` and ZERO API key.
+ * Uses native CapacitorHttp on Android APK to bypass WebView CORS completely.
+ *
+ * Cascade:
+ * 1) POST https://text.pollinations.ai/openai (25s timeout + auto-retry)
+ * 2) GET  https://text.pollinations.ai/{prompt}?model=openai&system={system} (25s timeout)
+ * 3) POST https://text.pollinations.ai/ (20s timeout fallback)
  */
 export async function callPollinationsFreeStream(
   incomingMessages: RouterIncomingMessage[],
@@ -303,47 +530,77 @@ export async function callPollinationsFreeStream(
   temperature: number,
   parentSignal?: AbortSignal
 ): Promise<Response | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return null;
+  }
+
   const messages = sanitizePollinationsMessages(incomingMessages, systemText);
   const clampedTemp = Math.min(1.5, Math.max(0.1, Number.isFinite(temperature) ? temperature : 0.8));
 
+  const lastUserMsg = [...incomingMessages]
+    .reverse()
+    .find((m) => m.role !== 'model' && typeof m.text === 'string' && m.text.trim().length > 0);
+  const getPromptText = (lastUserMsg?.text || 'Привет! Представься как ORETM AI.').trim().slice(0, 1800);
+  const getSystemText = STRICT_ORETM_SYSTEM_PROMPT.slice(0, 600);
+  const getFallbackUrl = `https://text.pollinations.ai/${encodeURIComponent(
+    getPromptText
+  )}?model=openai&system=${encodeURIComponent(getSystemText)}`;
+
   const attempts: Array<{
+    method: 'POST' | 'GET';
     url: string;
-    body: Record<string, unknown>;
+    jsonBody?: Record<string, unknown>;
+    headers?: Record<string, string>;
     timeoutMs: number;
     label: string;
+    delayBeforeMs?: number;
   }> = [
     {
+      method: 'POST',
       url: 'https://text.pollinations.ai/openai',
-      body: {
-        messages,
+      headers: { 'Content-Type': 'application/json' },
+      jsonBody: {
         model: 'openai',
+        messages,
         seed: 42,
         temperature: clampedTemp,
         stream: false,
       },
-      timeoutMs: 16_000,
+      timeoutMs: 25_000,
       label: 'ORETM Cloud Free',
     },
     {
-      url: 'https://text.pollinations.ai/',
-      body: {
-        messages,
-        model: 'openai',
-        seed: 42,
-      },
-      timeoutMs: 14_000,
-      label: 'ORETM Cloud Free',
-    },
-    {
+      method: 'POST',
       url: 'https://text.pollinations.ai/openai',
-      body: {
-        messages: messages.slice(-6),
-        model: 'mistral',
+      headers: { 'Content-Type': 'application/json' },
+      jsonBody: {
+        model: 'openai',
+        messages,
         seed: 42,
+        temperature: clampedTemp,
         stream: false,
       },
-      timeoutMs: 12_000,
-      label: 'ORETM Cloud Free (Lite)',
+      timeoutMs: 25_000,
+      label: 'ORETM Cloud Free',
+      delayBeforeMs: 600,
+    },
+    {
+      method: 'GET',
+      url: getFallbackUrl,
+      timeoutMs: 25_000,
+      label: 'ORETM Cloud Free',
+    },
+    {
+      method: 'POST',
+      url: 'https://text.pollinations.ai/',
+      headers: { 'Content-Type': 'application/json' },
+      jsonBody: {
+        model: 'openai',
+        messages,
+        seed: 42,
+      },
+      timeoutMs: 20_000,
+      label: 'ORETM Cloud Free',
     },
   ];
 
@@ -351,37 +608,32 @@ export async function callPollinationsFreeStream(
     if (isParentAborted(parentSignal)) {
       throw new DOMException('Aborted', 'AbortError');
     }
-    const { controller, cleanup } = createLinkedAbortController(parentSignal, attempt.timeoutMs);
+    if (attempt.delayBeforeMs) {
+      await waitWithAbort(attempt.delayBeforeMs, parentSignal);
+    }
     try {
-      const res = await fetch(attempt.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(attempt.body),
-        signal: controller.signal,
+      const res = await nativeHttpRequest({
+        url: attempt.url,
+        method: attempt.method,
+        headers: attempt.headers,
+        jsonBody: attempt.jsonBody,
+        timeoutMs: attempt.timeoutMs,
+        parentSignal,
       });
 
-      if (!res.ok) {
-        cleanup();
-        continue;
-      }
+      if (!res.ok) continue;
 
-      const rawText = await res.text();
-      cleanup();
-
-      const extracted = extractTextFromPollinationsBody(rawText);
+      const extracted = extractTextFromPollinationsBody(res.rawText);
       if (extracted) {
         return createSseTextResponse(extracted, attempt.label, 8);
       }
     } catch (err) {
-      cleanup();
       if (isParentAborted(parentSignal)) {
         throw err instanceof DOMException && err.name === 'AbortError'
           ? err
           : new DOMException('Aborted', 'AbortError');
       }
-      // Timeout or network/CORS error -> silently try next endpoint
+      // Timeout or network/CORS error -> silently proceed to next attempt / GET fallback
     }
   }
 
@@ -517,23 +769,19 @@ export function buildOfflineCoreReply(incomingMessages: RouterIncomingMessage[])
   if (/^(привет|здравствуй|здравствуйте|салют|хай|ку|дарова|hi|hello|hey|merhaba|hallo)[!.,\s]*$/i.test(query)) {
     return (
       `Привет! Я — **ORETM AI** от студии **ZIORDR Studio**.\n\n` +
-      `Сейчас я отвечаю через встроенный **ORETM Offline Core** (локальный режим). Я могу:\n` +
-      `- Решать математические примеры прямо на устройстве (например, \`25 * (14 + 6)\`)\n` +
+      `Сейчас сработал встроенный **ORETM Offline Core**. Я могу прямо на устройстве:\n` +
+      `- Решать математические примеры (например, \`25 * (14 + 6)\`)\n` +
       `- Подсказать текущую дату и время\n` +
-      `- Поделиться готовыми шаблонами кода (HTML, JS, Python)\n` +
-      `- Помочь с планированием и структурированием заметок\n\n` +
-      `*Для полных ответов нейросети проверьте интернет или переключитесь на **Сервер 1: ORETM Cloud Free** / **Сервер 2: Gemini 2.5 Turbo** в Настройках → «Серверы ИИ».*`
+      `- Дать базовые шаблоны кода (HTML, Python)\n\n` +
+      `*Серверы ORETM AI сейчас недоступны — нажмите **Повторить** через пару секунд.*`
     );
   }
 
   // Identity
   if (/(кто ты|что ты умеешь|кто тебя создал|ziordr|оретм|oretm ai|who are you)/i.test(lower)) {
     return (
-      `Я — **ORETM AI**, умный ассистент от **ZIORDR Studio**.\n\n` +
-      `В приложении доступны три канала работы:\n` +
-      `1. **Сервер 1: ORETM Cloud Free** — работает без ключа на всех устройствах.\n` +
-      `2. **Сервер 2: Gemini 2.5 Turbo** — прямой высокоскоростной доступ по вашему бесплатному ключу Google AI Studio.\n` +
-      `3. **ORETM Offline Core** — встроенный офлайн-движок (активен сейчас), который страхует приложение при отсутствии сети или сбое серверов.`
+      `Я — **ORETM AI**, флагманский искусственный интеллект от **ZIORDR Studio**.\n\n` +
+      `Обычно я отвечаю через облачный канал **ORETM Cloud Free**, а при отсутствии интернета автоматически подключается встроенный локальный режим **ORETM Offline Core**.`
     );
   }
 
@@ -561,7 +809,7 @@ export function buildOfflineCoreReply(incomingMessages: RouterIncomingMessage[])
     return (
       `Вот компактный готовый **HTML-шаблон**, который работает сразу на любом устройстве:\n\n` +
       `\`\`\`html\n<!DOCTYPE html>\n<html lang="ru">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>ORETM Page</title>\n  <style>\n    body { font-family: system-ui, sans-serif; background: #0f1117; color: #f4f5f8; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n    .card { background: #191c27; padding: 28px; border-radius: 20px; max-width: 420px; border: 1px solid #2a2f40; }\n    button { background: #3b82f6; color: white; border: 0; padding: 10px 18px; border-radius: 12px; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>Привет из ZIORDR Studio!</h1>\n    <p>Локальный стартовый шаблон от ORETM Offline Core.</p>\n    <button onclick="this.textContent='Готово!'">Проверить</button>\n  </div>\n</body>\n</html>\n\`\`\`\n\n` +
-      `*Сгенерировано через **ORETM Offline Core** — когда облачный сервер будет доступен, я смогу собрать сложный интерактивный проект под ваши детали.*`
+      `*Серверы ORETM AI перегружены — нажмите **Повторить** через пару секунд для полного индивидуального кода.*`
     );
   }
 
@@ -569,7 +817,7 @@ export function buildOfflineCoreReply(incomingMessages: RouterIncomingMessage[])
     return (
       `Вот аккуратный базовый пример на **Python**:\n\n` +
       `\`\`\`python\ndef greet(name: str) -> str:\n    return f"Привет, {name}! ORETM AI на связи."\n\nif __name__ == "__main__":\n    user = input("Как тебя зовут? ").strip() or "друг"\n    print(greet(user))\n\`\`\`\n\n` +
-      `*Подключите интернет или свой ключ Gemini 2.5 в **Настройках → Серверы ИИ**, чтобы получить полноценную генерацию скриптов.*`
+      `*Серверы ORETM AI перегружены, нажмите **Повторить** через пару секунд.*`
     );
   }
 
@@ -586,19 +834,14 @@ export function buildOfflineCoreReply(incomingMessages: RouterIncomingMessage[])
       `- **Объём:** ~${words} слов (${query.length} символов)\n` +
       `- **Предложений:** ${sentences.length || 1}\n\n` +
       (preview ? `**Ключевые фрагменты:**\n${preview}\n\n` : '') +
-      `*Облачные серверы сейчас недоступны, поэтому выполнена локальная выжимка. Как только сеть восстановится, повторите запрос для глубокого ответа ИИ.*`
+      `*Серверы ORETM AI перегружены, нажмите **Повторить** через пару секунд.*`
     );
   }
 
-  // Helpful general offline answer
-  const snippet = query ? `«${query.slice(0, 120)}${query.length > 120 ? '…' : ''}»` : 'ваш запрос';
+  // Helpful clean offline message without mentioning API keys
   return (
-    `Я получил ${snippet}, но сейчас облачные серверы ИИ временно недоступны — поэтому сработал резервный **ORETM Offline Core** (без ошибки 404).\n\n` +
-    `**Что можно сделать прямо сейчас:**\n` +
-    `- Проверить подключение к интернету и нажать **Повторить**\n` +
-    `- Открыть **Настройки → Серверы ИИ** и проверить пинг серверов\n` +
-    `- Добавить бесплатный ключ **Gemini 2.5 Flash** (за 10 секунд из Google AI Studio) для мгновенных ответов без лимитов облака\n\n` +
-    `*Пока нет сети, я могу считать примеры (например, \`128 * 3 / 2\`), показывать время и давать базовые шаблоны кода.*`
+    `Серверы **ORETM AI** перегружены, нажмите **Повторить** через пару секунд.\n\n` +
+    `*Пока соединение восстанавливается, я могу прямо здесь считать примеры (например, \`128 * 3 / 2\`), подсказывать время и давать базовые шаблоны кода.*`
   );
 }
 
@@ -636,16 +879,13 @@ export async function pingAiServer(
     }
 
     const start = performance.now();
-    const { controller, cleanup } = createLinkedAbortController(parentSignal, 6000);
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
-        {
-          method: 'GET',
-          signal: controller.signal,
-        }
-      );
-      cleanup();
+      const res = await nativeHttpRequest({
+        url: `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
+        method: 'GET',
+        timeoutMs: 6000,
+        parentSignal,
+      });
       const latencyMs = Math.max(1, Math.round(performance.now() - start));
       if (res.ok) {
         return {
@@ -667,7 +907,6 @@ export async function pingAiServer(
         label: `HTTP ${res.status}`,
       };
     } catch {
-      cleanup();
       return {
         status: 'offline',
         latencyMs: null,
@@ -676,15 +915,15 @@ export async function pingAiServer(
     }
   }
 
-  // Server 1: Pollinations.ai free cloud
+  // Server 1: Pollinations.ai free cloud (native CapacitorHttp on Android APK)
   const start = performance.now();
-  const { controller, cleanup } = createLinkedAbortController(parentSignal, 6000);
   try {
-    const res = await fetch('https://text.pollinations.ai/models', {
+    const res = await nativeHttpRequest({
+      url: 'https://text.pollinations.ai/models',
       method: 'GET',
-      signal: controller.signal,
+      timeoutMs: 6000,
+      parentSignal,
     });
-    cleanup();
     const latencyMs = Math.max(1, Math.round(performance.now() - start));
     if (res.ok) {
       return {
@@ -699,8 +938,7 @@ export async function pingAiServer(
       label: `HTTP ${res.status}`,
     };
   } catch {
-    cleanup();
-    // Fallback lightweight reachability check if CORS blocks /models in a strict WebView
+    // Fallback lightweight reachability check if CORS blocks /models in a browser
     const start2 = performance.now();
     const fb = createLinkedAbortController(parentSignal, 4500);
     try {

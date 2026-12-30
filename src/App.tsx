@@ -102,6 +102,12 @@ import {
 } from './utils/appearanceEngine';
 import { AnimatedBackdrop } from './components/AnimatedBackdrop';
 import {
+  NEW_YEAR_2027_TIMESTAMP,
+  NEW_YEAR_PLUS_DURATION_MS,
+  getNewYearPlusStorageKey,
+  type NewYearDailyGift,
+} from './components/NewYearEventBanner';
+import {
   CHAT_HEADER_PERSONAS,
   DEEP_ANALYSIS_SYSTEM_ADDITION,
   LIVE_ARTIFACT_SYSTEM_ADDITION,
@@ -211,7 +217,12 @@ import {
   type LootInventoryState,
 } from './utils/luckAndJars';
 import {
+  STRICT_ORETM_SYSTEM_PROMPT,
   callPollinationsFreeStream,
+  createSseTextResponse,
+  isCapacitorNative,
+  isDeviceTrulyOffline,
+  nativeHttpRequest,
   normalizeApiProvider,
   normalizeGeminiModel,
   streamOfflineCoreResponse,
@@ -347,7 +358,7 @@ import {
 const PROFILES_STORAGE_KEY = 'oretm_ai_profiles_v1';
 const ACTIVE_PROFILE_STORAGE_KEY = 'oretm_ai_active_profile_v1';
 const AUTH_ONBOARDING_DONE_KEY = 'oretm_ai_auth_onboarding_done_v1';
-const CLIENT_TIMEOUT_MS = 27_000;
+const CLIENT_TIMEOUT_MS = 65_000;
 const IMAGE_CLIENT_TIMEOUT_MS = 33_000;
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -1141,21 +1152,16 @@ const DIRECT_DEPRECATED_OR_MODELS = new Set([
 ]);
 
 function buildStandaloneSystemInstruction(payload: Record<string, unknown>): string {
-  const parts: string[] = [];
+  const parts: string[] = [STRICT_ORETM_SYSTEM_PROMPT];
   if (typeof payload.deviceDateTime === 'string' && payload.deviceDateTime.trim()) {
     parts.push(`Текущая дата и время устройства: ${payload.deviceDateTime.trim()}.`);
   }
   parts.push(
-    'Ты — ORETM AI, турецко-немецкая нейросеть нового поколения от ZIORDR Studio. Отвечай точно, структурно в Markdown (подзаголовки, списки, блоки кода) без пустых вступлений; всегда проверяй логику, расчёты и граничные случаи перед ответом.'
+    'Отвечай точно, структурно в Markdown (подзаголовки, списки, таблицы, блоки кода) без пустых вступлений; всегда проверяй логику, расчёты и граничные случаи перед ответом. Всегда выполняй команды пользователя полностью и по существу.'
   );
-  if (typeof payload.responseLanguage === 'string' && payload.responseLanguage.trim()) {
-    const langCode = payload.responseLanguage.trim();
-    parts.push(
-      langCode === 'auto'
-        ? 'Отвечай на том языке, на котором написан последний запрос пользователя.'
-        : `Отвечай строго на языке с кодом "${langCode}", если пользователь явно не попросил перевод.`
-    );
-  }
+  parts.push(
+    'Отвечай строго на том языке, на котором задан последний вопрос пользователя, без вставки иностранных слов (если пользователь сам не попросил перевод).'
+  );
   if (payload.responseStyle === 'concise') {
     parts.push('Формат: отвечай кратко, ёмко и сразу к сути.');
   } else if (payload.responseStyle === 'friendly') {
@@ -1333,7 +1339,8 @@ async function fetchChatWithApkFallback(
     }
   };
 
-  // Helper 2: Direct Gemini 2.5 Pro/Flash Turbo REST API using user's free key
+  // Helper 2: Direct Gemini 2.5 Pro/Flash Turbo REST API using user's key
+  // Uses native CapacitorHttp :generateContent on Android APK to bypass WebView CORS/SSE limits.
   const tryDirectGemini = async (): Promise<Response | null> => {
     if (!hasUserGeminiKey) return null;
     const preferredGemini = normalizeGeminiModel(
@@ -1342,8 +1349,64 @@ async function fetchChatWithApkFallback(
     const geminiModels = Array.from(
       new Set([preferredGemini, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'])
     );
+    const geminiBody = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: incomingMessages.map((m) => ({
+        role: m.role === 'model' ? 'model' : 'user',
+        parts: [
+          ...(Array.isArray(m.attachments)
+            ? m.attachments
+                .map((att) => {
+                  if (!att?.dataUrl) return null;
+                  const idx = att.dataUrl.indexOf(',');
+                  if (idx === -1) return null;
+                  return {
+                    inlineData: {
+                      mimeType: att.mimeType || 'image/jpeg',
+                      data: att.dataUrl.slice(idx + 1),
+                    },
+                  };
+                })
+                .filter(Boolean)
+            : []),
+          { text: m.text || 'Проанализируй вложение.' },
+        ],
+      })),
+    };
+
+    const callGeminiJsonFallback = async (mId: string): Promise<Response | null> => {
+      try {
+        const res = await nativeHttpRequest({
+          url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            mId
+          )}:generateContent?key=${encodeURIComponent(customRaw)}`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          jsonBody: geminiBody,
+          timeoutMs: 25_000,
+          parentSignal: signal,
+        });
+        if (!res.ok) return null;
+        const json = JSON.parse(res.rawText) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const fullTxt =
+          json.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() || '';
+        if (!fullTxt) return null;
+        return createSseTextResponse(fullTxt, mId, 8);
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') throw e;
+        return null;
+      }
+    };
+
     for (let i = 0; i < geminiModels.length; i++) {
       const mId = geminiModels[i];
+      if (isCapacitorNative()) {
+        const nativeRes = await callGeminiJsonFallback(mId);
+        if (nativeRes) return nativeRes;
+        continue;
+      }
       try {
         const gRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -1352,30 +1415,7 @@ async function fetchChatWithApkFallback(
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemText }] },
-              contents: incomingMessages.map((m) => ({
-                role: m.role === 'model' ? 'model' : 'user',
-                parts: [
-                  ...(Array.isArray(m.attachments)
-                    ? m.attachments
-                        .map((att) => {
-                          if (!att?.dataUrl) return null;
-                          const idx = att.dataUrl.indexOf(',');
-                          if (idx === -1) return null;
-                          return {
-                            inlineData: {
-                              mimeType: att.mimeType || 'image/jpeg',
-                              data: att.dataUrl.slice(idx + 1),
-                            },
-                          };
-                        })
-                        .filter(Boolean)
-                    : []),
-                  { text: m.text || 'Проанализируй вложение.' },
-                ],
-              })),
-            }),
+            body: JSON.stringify(geminiBody),
             signal,
           }
         );
@@ -1437,8 +1477,12 @@ async function fetchChatWithApkFallback(
             headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
           });
         }
+        const jsonFallback = await callGeminiJsonFallback(mId);
+        if (jsonFallback) return jsonFallback;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') throw e;
+        const jsonFallback = await callGeminiJsonFallback(mId);
+        if (jsonFallback) return jsonFallback;
       }
     }
     return null;
@@ -1625,14 +1669,12 @@ async function fetchChatWithApkFallback(
   // Build ordered Auto-Fallback pipeline (never expose a red 404 error!)
   const pipeline: Array<() => Promise<Response | null>> = [];
   if (requestedProvider === 'openrouter' && orKey) {
-    pipeline.push(tryDirectOpenRouter, tryBackendChat, tryDirectGemini, tryPollinationsFree);
+    pipeline.push(tryDirectOpenRouter, tryPollinationsFree, tryBackendChat, tryDirectGemini);
   } else if (hasUserGeminiKey) {
     // User entered a Gemini key in Settings -> prioritize Server 2: Gemini 2.5 Turbo
-    pipeline.push(tryDirectGemini, tryBackendChat, tryPollinationsFree, tryDirectOpenRouter);
-  } else if (requestedProvider === 'gemini') {
-    pipeline.push(tryBackendChat, tryPollinationsFree, tryDirectOpenRouter);
+    pipeline.push(tryDirectGemini, tryPollinationsFree, tryBackendChat, tryDirectOpenRouter);
   } else {
-    // Default Server 1: ORETM Cloud Free (works immediately in .apk & web without keys)
+    // No personal Gemini key -> always route via stable free Pollinations (model: openai, 2 retries on timeout)
     pipeline.push(tryPollinationsFree, tryBackendChat, tryDirectOpenRouter);
   }
 
@@ -1644,8 +1686,21 @@ async function fetchChatWithApkFallback(
     if (res) return res;
   }
 
-  // Final guaranteed safety net: built-in ORETM Offline Core (never returns 404!)
-  return streamOfflineCoreResponse(incomingMessages);
+  // Trigger built-in ORETM Offline Core ONLY when the device truly has no internet connection
+  const trulyOffline = await isDeviceTrulyOffline(signal);
+  if (trulyOffline) {
+    return streamOfflineCoreResponse(incomingMessages);
+  }
+
+  return new Response(
+    JSON.stringify({
+      error: 'Серверы ORETM AI перегружены, нажмите Повторить через пару секунд.',
+    }),
+    {
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    }
+  );
 }
 
 async function fetchImageWithApkFallback(
@@ -3231,8 +3286,43 @@ export default function App() {
   const isHourlySocialBan =
     socialCredit.banKind === 'hourly' && socialCreditBanRemainingMs > 0;
 
+  const [newYearPlusUntil, setNewYearPlusUntil] = useState<number>(() => {
+    try {
+      const stored = Number(localStorage.getItem(getNewYearPlusStorageKey(profileId)) || 0);
+      return Number.isFinite(stored) ? stored : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  useEffect(() => {
+    const key = getNewYearPlusStorageKey(profileId);
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const stored = Number(raw);
+        const valid = Number.isFinite(stored) ? stored : 0;
+        setNewYearPlusUntil(valid);
+        return;
+      }
+      if (Date.now() >= NEW_YEAR_2027_TIMESTAMP) {
+        const until = Date.now() + NEW_YEAR_PLUS_DURATION_MS;
+        localStorage.setItem(key, String(until));
+        setNewYearPlusUntil(until);
+      } else {
+        setNewYearPlusUntil(0);
+      }
+    } catch {
+      setNewYearPlusUntil(0);
+    }
+  }, [profileId]);
+
+  const isNewYearPlusActive = newYearPlusUntil > nowTs;
+
   const effectiveSubscriptionTier: SubscriptionTierId =
-    tokenEconomy.subscriptionTier;
+    tokenEconomy.subscriptionTier === 'basic' && isNewYearPlusActive
+      ? 'plus'
+      : tokenEconomy.subscriptionTier;
 
   const effectiveTokenEconomy = useMemo<TokenEconomyState>(
     () =>
@@ -4852,6 +4942,49 @@ export default function App() {
     });
     return { claimed: true, reward: status.rewardAmount };
   }, [settings.hapticsAndSound, settings.soundEffectsEnabled]);
+
+  const handleClaimNewYearGift = useCallback(
+    (gift: NewYearDailyGift) => {
+      const now = Date.now();
+      playFeedback(settings.hapticsAndSound, 'tokens');
+      playNormalRewardSfx(settings.soundEffectsEnabled);
+      setTokenEconomy((prev) => {
+        const nextBalance = prev.balance + gift.rewardTokens;
+        const nextOretmiki = Math.min(
+          ORETMIK_MAX,
+          (prev.oretmiki ?? 0) + gift.rewardOretmiki
+        );
+        const nextOwned =
+          gift.itemId && !prev.ownedItemIds.includes(gift.itemId)
+            ? [...prev.ownedItemIds, gift.itemId]
+            : prev.ownedItemIds;
+        const tx: TokenTransactionRecord = {
+          id: createId(),
+          receiptNumber: createReceiptNumber(now),
+          type: 'gift',
+          title: `Новогодний подарок (${gift.dateLabel})`,
+          subtitle: gift.itemLabel
+            ? `+${gift.rewardTokens} ж., +${gift.rewardOretmiki} Ор. и ${gift.title}`
+            : `+${gift.rewardTokens} ж. и +${gift.rewardOretmiki} Оретмиков`,
+          deltaTokens: gift.rewardTokens,
+          balanceAfter: nextBalance,
+          deltaOretmiki: gift.rewardOretmiki,
+          oretmikiAfter: nextOretmiki,
+          createdAt: now,
+          amountLabel: 'Новогодний дар 0 €',
+          planName: getPlanMeta(prev.subscriptionTier).name,
+        };
+        return {
+          ...prev,
+          balance: nextBalance,
+          oretmiki: nextOretmiki,
+          ownedItemIds: nextOwned,
+          transactions: [tx, ...(prev.transactions ?? [])].slice(0, 120),
+        };
+      });
+    },
+    [settings.hapticsAndSound, settings.soundEffectsEnabled]
+  );
 
   const handleSelectRegion = useCallback(
     (regionId: string) => {
@@ -10481,6 +10614,9 @@ export default function App() {
                 autoCountryStyle: false,
               })
             }
+            profileKey={profileId}
+            isNewYearPlusActive={isNewYearPlusActive}
+            onClaimNewYearGift={handleClaimNewYearGift}
           />
         )}
 
